@@ -155,19 +155,26 @@
   }
 {%- endstyle -%}
 
+{%- if section.settings.prepare_title != blank -%}
 <h2 class="keyword-prepare-title" id="benefits" anchor="{{ section.settings.anchor | escape }}"
 style="
 --pc-padding-bottom:{{ section.settings.pc_padding_bottom }};--mb-padding-bottom:{{ section.settings.mb_padding_bottom }};
 --pc-padding-top:{{ section.settings.pc_padding_top }};--mb-padding-top:{{ section.settings.mb_padding_top }};
 "
 >{{- section.settings.prepare_title | escape -}}</h2>
+{%- endif -%}
 {%- if section.settings.sub != blank -%}
  <div class="keyword-prepare-sub keyword-sub">{{ section.settings.sub }}</div>
 {%- endif -%}
 <div class="keyword-prepare-tab">
-  <div class="children">
+  <div class="children" role="tablist" aria-label="Tabs">
     {% for block in section.blocks %}
-      <h3 class="tab {% if forloop.index0 == 0 %} tab-active {%endif%} tab-with-{{ section.settings.line_tab_number | number }}">
+      <h3 class="tab {% if forloop.index0 == 0 %} tab-active {%endif%} tab-with-{{ section.settings.line_tab_number | number }}"
+          role="tab"
+          tabindex="{% if forloop.index0 == 0 %}0{% else %}-1{% endif %}"
+          aria-selected="{% if forloop.index0 == 0 %}true{% else %}false{% endif %}"
+          id="tab-{{ section.id }}-{{ forloop.index }}"
+      >
         {{- block.settings.tab | escape -}}
       </h3>
     {% endfor %}
@@ -180,17 +187,21 @@ style="
         <div
           class="swiper-slide swiper-no-swiping content"
           style="background:url('{{ block.settings.background_img | image_url: width: 2000 }}'); "
+          role="tabpanel"
+          aria-labelledby="tab-{{ section.id }}-{{ forloop.index }}"
         >
           <div class="title" style="color: {{block.settings.font_color}}">{{ block.settings.content }}</div>
-          <div class="image"><img src="{{ block.settings.content_img | image_url: width: 2000 }}" loading="lazy" alt="{{block.settings.content_img.alt}}"></div>
+          <div class="image"><img src="{{ block.settings.content_img | image_url: width: 2000 }}" loading="lazy" alt="{{ block.settings.content_img.alt | default: '' }}"></div>
         </div>
       {% else %}
         <div
           class="swiper-slide swiper-no-swiping content"
           style="background-color: {{block.settings.background_color}}"
+          role="tabpanel"
+          aria-labelledby="tab-{{ section.id }}-{{ forloop.index }}"
         >
           <div class="title" style="color: {{block.settings.font_color}}">{{ block.settings.content }}</div>
-          <div class="image"><img src="{{ block.settings.content_img | image_url: width: 2000 }}" loading="lazy" alt="{{block.settings.content_img.alt}}"></div>
+          <div class="image"><img src="{{ block.settings.content_img | image_url: width: 2000 }}" loading="lazy" alt="{{ block.settings.content_img.alt | default: '' }}"></div>
         </div>
       {% endif %}
     {% endfor %}
@@ -240,6 +251,13 @@ style="
             title: val.textContent.trim(),
           },
         });
+
+        tabs.forEach(function (item) {
+          item.setAttribute('aria-selected', 'false');
+          item.setAttribute('tabindex', '-1');
+        });
+        val.setAttribute('aria-selected', 'true');
+        val.setAttribute('tabindex', '0');
       });
     });
 
@@ -250,6 +268,28 @@ style="
           activeTab.classList.remove('tab-active');
         });
         e.target.classList.add('tab-active');
+      });
+    });
+
+    // Keyboard navigation: left/right arrow keys, enter/space
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener('keydown', function (e) {
+        var newIndex = i;
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          newIndex = (i + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          newIndex = (i - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          tab.click();
+          return;
+        } else {
+          return;
+        }
+        tabs[newIndex].focus();
+        tabs[newIndex].click();
       });
     });
   }

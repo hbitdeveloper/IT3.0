@@ -1,0 +1,396 @@
+{% liquid
+  assign desktop_image = block.settings.desktop_image
+  assign mobile_image = block.settings.mobile_image | default: desktop_image
+  assign image_padding = block.settings.card_image_padding
+  assign mobile_image_padding = block.settings.card_image_padding_mobile | at_least: 0 | at_most: 48
+  assign mobile_image_gutter = mobile_image_padding | times: 2 | plus: 32
+  assign card_background_image = block.settings.card_background_image
+  assign card_background_image_mobile = block.settings.card_background_image_mobile
+%}
+
+<div class="interactive-game-theme" style="background-color: {{ block.settings.background_color | default: 'transparent' }};" {{ block.shopify_attributes }}>
+  <div
+    class="interactive-game-theme__inner game-entry__content section-container-lg"
+    {% if block.settings.padding_block != blank %}
+      style="--game-theme-padding-block: {{ block.settings.padding_block | at_least: 0 }}px;"
+    {% endif %}
+  >
+    {% if block.settings.title != blank %}
+      <h2
+        class="interactive-game-theme__copy{% unless block.settings.title_wrap %} interactive-game-theme__copy--single-line{% endunless %}"
+        style="--game-theme-size-desktop: {{ block.settings.title_size_desktop }}px; --game-theme-size-mobile: {{ block.settings.title_size_mobile }}px; color: {{ block.settings.title_color }}; font-weight: {{ block.settings.title_weight }}; margin-block: {{ block.settings.title_margin_top }}px {{ block.settings.title_margin_bottom }}px; text-align: {{ block.settings.title_align }};"
+      >
+        {% if block.settings.title_wrap %}{{ block.settings.title | escape | newline_to_br }}{% else %}{{ block.settings.title | escape }}{% endif %}
+      </h2>
+    {% endif %}
+
+    <div
+      class="interactive-game-theme__card"
+      style="margin-block: {{ block.settings.card_margin_top }}px {{ block.settings.card_margin_bottom }}px; background-color: {{ block.settings.card_background_color }};{% if card_background_image != blank %} --game-theme-card-background-desktop: url('{{ card_background_image | image_url: width: 1920 }}');{% endif %}{% if card_background_image_mobile != blank %} --game-theme-card-background-mobile: url('{{ card_background_image_mobile | image_url: width: 1200 }}');{% endif %} border-color: {{ block.settings.card_border_color }}; border-radius: {{ block.settings.card_radius }}px;"
+    >
+      {% if mobile_image != blank %}
+        {% capture image_sizes %}(max-width: 600px) calc(100vw - {{ mobile_image_gutter }}px), (max-width: 1450px) 48vw, 680px{% endcapture %}
+        <div class="interactive-game-theme__image{% if desktop_image == blank %} interactive-game-theme__image--mobile-only{% endif %}" style="--game-theme-image-padding-desktop: {{ image_padding }}px; --game-theme-image-padding-mobile: {{ mobile_image_padding }}px;">
+          <picture
+            class="interactive-game-theme__picture"
+            style="--game-theme-image-mobile-ratio: {{ mobile_image.aspect_ratio }};"
+          >
+            <source
+              media="(max-width: 600px)"
+              srcset="{{ mobile_image | image_url: width: 480 }} 480w, {{ mobile_image | image_url: width: 768 }} 768w, {{ mobile_image | image_url: width: 1200 }} 1200w"
+              sizes="calc(100vw - {{ mobile_image_gutter }}px)"
+            >
+            {{ desktop_image | default: mobile_image | image_url: width: 1440 | image_tag: widths: '360, 480, 720, 960, 1200, 1440', sizes: image_sizes, loading: 'lazy' }}
+          </picture>
+        </div>
+      {% endif %}
+      {% if desktop_image == blank %}
+        <div class="interactive-game-theme__image-placeholder">{% if request.design_mode %}请上传游戏主题图片。{% endif %}</div>
+      {% endif %}
+
+      {% capture card_padding_style %}
+        {% assign card_padding_sides = 'top,right,bottom,left' | split: ',' %}
+        {% for side in card_padding_sides %}
+          {% assign padding_key = 'card_padding_' | append: side %}
+          {% if block.settings[padding_key] != blank %}
+            --game-theme-card-padding-{{ side }}: {{ block.settings[padding_key] | at_least: 0 }}px;
+          {% endif %}
+        {% endfor %}
+      {% endcapture %}
+      {% assign card_padding_style = card_padding_style | strip %}
+      <div
+        class="interactive-game-theme__card-content"
+        {% if card_padding_style != blank %}
+          style="{{ card_padding_style }}"
+        {% endif %}
+      >
+        <div class="interactive-game-theme__card-info">
+          {% if block.settings.badge_text != blank %}
+            <div>
+              <span
+                class="interactive-game-theme__badge"
+                style="--game-theme-size-desktop: {{ block.settings.badge_size_desktop }}px; --game-theme-size-mobile: {{ block.settings.badge_size_mobile }}px; min-height: {{ block.settings.badge_height }}px; border-radius: {{ block.settings.badge_radius }}px; padding-inline: {{ block.settings.badge_padding_inline }}px; font-weight: {{ block.settings.badge_weight }}; background-color: {{ block.settings.badge_color | default: 'transparent' }}; color: {{ block.settings.badge_text_color }}; {% if block.settings.badge_border_color != blank %}border: 1px solid {{ block.settings.badge_border_color }};{% endif %} margin-block: {{ block.settings.badge_margin_top }}px {{ block.settings.badge_margin_bottom }}px;"
+              >{{ block.settings.badge_text | escape }}</span>
+            </div>
+          {% endif %}
+
+          {% if block.settings.card_title != blank or block.settings.card_subtitle != blank %}
+            <div class="interactive-game-theme__card-text">
+              {% if block.settings.card_title != blank %}
+                <h3
+                  class="interactive-game-theme__copy"
+                  style="--game-theme-size-desktop: {{ block.settings.card_title_size_desktop }}px; --game-theme-size-mobile: {{ block.settings.card_title_size_mobile }}px; color: {{ block.settings.card_title_color }}; font-weight: {{ block.settings.card_title_weight }}; margin-block: {{ block.settings.card_title_margin_top }}px {{ block.settings.card_title_margin_bottom }}px;"
+                >{{ block.settings.card_title | escape | newline_to_br }}</h3>
+              {% endif %}
+              {% if block.settings.card_subtitle != blank %}
+                <p
+                  class="interactive-game-theme__copy"
+                  style="--game-theme-size-desktop: {{ block.settings.card_subtitle_size_desktop }}px; --game-theme-size-mobile: {{ block.settings.card_subtitle_size_mobile }}px; color: {{ block.settings.card_subtitle_color }}; font-weight: {{ block.settings.card_subtitle_weight }}; margin-block: {{ block.settings.card_subtitle_margin_top }}px {{ block.settings.card_subtitle_margin_bottom }}px;"
+                >{{ block.settings.card_subtitle | escape | newline_to_br }}</p>
+              {% endif %}
+            </div>
+          {% elsif request.design_mode %}
+            <div>请填写游戏主题卡片的标题或副标题。</div>
+          {% endif %}
+        </div>
+        {% if block.settings.button_text != blank %}
+          <div class="interactive-game-theme__actions">
+            <jds-button
+              class="interactive-game-theme__button"
+              href="#"
+              kind="custom"
+              variant="primary"
+              style="
+                --jds-btn-custom-color: {{ block.settings.button_color }};
+                --jds-btn-primary-custom-text-color: {{ block.settings.button_text_color }};
+                --jds-btn-border-radius: {{ block.settings.button_radius }}px;
+                --game-theme-button-height: {{ block.settings.button_height }}px;
+                --game-theme-button-padding-inline: {{ block.settings.button_padding_inline }}px;
+                --game-theme-button-border-color: {{ block.settings.button_border_color }};
+                --game-theme-button-icon-gap: {{ block.settings.button_icon_gap }}px;
+                --game-theme-button-weight: {{ block.settings.button_weight }};
+                {% if block.settings.button_size_desktop != blank %}
+                  --game-theme-button-size-desktop: {{ block.settings.button_size_desktop | at_least: 10 }}px;
+                {% endif %}
+                {% if block.settings.button_size_mobile != blank %}
+                  --game-theme-button-size-mobile: {{ block.settings.button_size_mobile | at_least: 10 }}px;
+                {% endif %}
+              "
+            >
+              <span class="interactive-game-theme__button-content">
+                <span>{{ block.settings.button_text | escape }}</span>
+                <span aria-hidden="true">↑</span>
+              </span>
+            </jds-button>
+          </div>
+        {% elsif request.design_mode %}
+          <div>请填写回到顶部按钮文案。</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% style %}
+    .interactive-game-theme {
+      color: #f4f8fb;
+    }
+
+    .interactive-game-theme__inner {
+      box-sizing: border-box;
+      margin-inline: auto;
+      padding: var(--game-theme-padding-block, 32px) var(--game-container-content-gutter);
+    }
+
+    .interactive-game-theme__copy {
+      margin: 0;
+      font-size: var(--game-theme-size-desktop);
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .interactive-game-theme__copy--single-line {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .interactive-game-theme__card {
+      display: flex;
+      overflow: hidden;
+      border: 1px solid;
+      background-image: var(--game-theme-card-background-desktop, none);
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+
+    .interactive-game-theme__image,
+    .interactive-game-theme__image-placeholder {
+      position: relative;
+      flex: 0 0 48%;
+      min-width: 0;
+    }
+
+    .interactive-game-theme__image {
+      display: grid;
+      box-sizing: border-box;
+      aspect-ratio: 1074 / 492;
+      padding: var(--game-theme-image-padding-desktop);
+    }
+
+    .interactive-game-theme__image--mobile-only {
+      display: none;
+    }
+
+    .interactive-game-theme__picture {
+      position: relative;
+    }
+
+    .interactive-game-theme__picture img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .interactive-game-theme__image-placeholder {
+      display: grid;
+      place-items: center;
+    }
+
+    .interactive-game-theme__card-content {
+      --game-theme-card-padding: 20px;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 0;
+      padding:
+        var(--game-theme-card-padding-top, var(--game-theme-card-padding))
+        var(--game-theme-card-padding-right, var(--game-theme-card-padding))
+        var(--game-theme-card-padding-bottom, var(--game-theme-card-padding))
+        var(--game-theme-card-padding-left, var(--game-theme-card-padding));
+    }
+
+    .interactive-game-theme__card-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .interactive-game-theme__badge {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      box-sizing: border-box;
+      font-size: var(--game-theme-size-desktop);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .interactive-game-theme__card-text {
+      display: grid;
+    }
+
+    .interactive-game-theme__button {
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .interactive-game-theme__button::part(button) {
+      width: auto;
+      max-width: 100%;
+      min-height: var(--game-theme-button-height);
+      height: auto;
+      padding: 10px var(--game-theme-button-padding-inline);
+      border: 1px solid var(--game-theme-button-border-color);
+    }
+
+    .interactive-game-theme__button::part(button):focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
+    .interactive-game-theme__button::part(label) {
+      white-space: normal;
+    }
+
+    .interactive-game-theme__button-content {
+      display: flex;
+      align-items: center;
+      gap: var(--game-theme-button-icon-gap);
+      text-align: start;
+      font-size: var(--game-theme-button-size-desktop, inherit);
+      font-weight: var(--game-theme-button-weight);
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 600px) {
+      .interactive-game-theme__inner {
+        padding-block: var(--game-theme-padding-block, 24px);
+      }
+
+      .interactive-game-theme__copy,
+      .interactive-game-theme__badge {
+        font-size: var(--game-theme-size-mobile);
+      }
+
+      .interactive-game-theme__card {
+        flex-direction: column;
+        background-image: var(--game-theme-card-background-mobile, none);
+      }
+
+      .interactive-game-theme__image,
+      .interactive-game-theme__image-placeholder {
+        flex: none;
+      }
+
+      .interactive-game-theme__image {
+        aspect-ratio: auto;
+        padding: var(--game-theme-image-padding-mobile);
+      }
+
+      .interactive-game-theme__image--mobile-only {
+        display: grid;
+      }
+
+      .interactive-game-theme__image-placeholder:empty,
+      .interactive-game-theme__image--mobile-only + .interactive-game-theme__image-placeholder {
+        display: none;
+      }
+
+      .interactive-game-theme__picture,
+      .interactive-game-theme__image-placeholder {
+        aspect-ratio: var(--game-theme-image-mobile-ratio, 1074 / 492);
+      }
+
+      .interactive-game-theme__card-content {
+        --game-theme-card-padding: 16px;
+      }
+
+      .interactive-game-theme__button-content {
+        font-size: var(--game-theme-button-size-mobile, inherit);
+      }
+    }
+  {% endstyle %}
+</div>
+
+{% schema %}
+{
+  "name": "小游戏主题",
+  "tag": null,
+  "settings": [
+    { "type": "color", "id": "background_color", "label": "模块背景色", "info": "留空时为透明。" },
+    { "type": "number", "id": "padding_block", "label": "上下内边距（px）", "info": "填写后上下两侧使用同一个值。留空时 PC 各 32px，移动端各 24px。" },
+    { "type": "header", "content": "标题" },
+    { "type": "textarea", "id": "title", "label": "标题", "default": "Christmas Game Calendar" },
+    { "type": "range", "id": "title_size_desktop", "label": "PC 字号", "min": 12, "max": 72, "step": 1, "unit": "px", "default": 38 },
+    { "type": "range", "id": "title_size_mobile", "label": "移动端字号", "min": 12, "max": 48, "step": 1, "unit": "px", "default": 26 },
+    { "type": "range", "id": "title_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 700 },
+    { "type": "color", "id": "title_color", "label": "文字颜色", "default": "#f4f8fb" },
+    { "type": "checkbox", "id": "title_wrap", "label": "允许换行", "default": true },
+    { "type": "text_alignment", "id": "title_align", "label": "对齐方式", "default": "left" },
+    { "type": "range", "id": "title_margin_top", "label": "上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "title_margin_bottom", "label": "下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 32 },
+    { "type": "header", "content": "主题卡片" },
+    { "type": "range", "id": "card_margin_top", "label": "上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "card_margin_bottom", "label": "下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "color", "id": "card_background_color", "label": "背景色", "default": "#ffffff" },
+    { "type": "image_picker", "id": "card_background_image", "label": "PC 背景图", "info": "居中铺满整张主题卡片，留空时显示背景色。" },
+    { "type": "image_picker", "id": "card_background_image_mobile", "label": "移动端背景图", "info": "居中铺满整张主题卡片，留空时显示背景色。" },
+    { "type": "color", "id": "card_border_color", "label": "边框颜色", "default": "#456779" },
+    { "type": "range", "id": "card_radius", "label": "圆角", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 0 },
+    { "type": "header", "content": "主题卡片图片" },
+    { "type": "image_picker", "id": "desktop_image", "label": "PC 图片", "info": "建议使用约 2.18:1 的图片，例如 1080 × 495 px。" },
+    { "type": "image_picker", "id": "mobile_image", "label": "移动端图片", "info": "图片按原始比例显示，留空时使用 PC 图片。" },
+    { "type": "range", "id": "card_image_padding", "label": "PC 图片四周内边距", "min": 0, "max": 48, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "card_image_padding_mobile", "label": "移动端图片四周内边距", "min": 0, "max": 48, "step": 1, "unit": "px", "default": 0 },
+    { "type": "header", "content": "主题卡片信息" },
+    { "type": "number", "id": "card_padding_top", "label": "上内边距（px）", "info": "各项留空时，PC 为 20px，移动端为 16px。" },
+    { "type": "number", "id": "card_padding_bottom", "label": "下内边距（px）" },
+    { "type": "number", "id": "card_padding_left", "label": "左内边距（px）" },
+    { "type": "number", "id": "card_padding_right", "label": "右内边距（px）" },
+    { "type": "header", "content": "主题卡片标签" },
+    { "type": "text", "id": "badge_text", "label": "标签文案", "default": "Five-Level Challenge" },
+    { "type": "color", "id": "badge_color", "label": "标签背景色" },
+    { "type": "color", "id": "badge_text_color", "label": "标签文字颜色", "default": "#242f20" },
+    { "type": "color", "id": "badge_border_color", "label": "标签边框颜色" },
+    { "type": "range", "id": "badge_height", "label": "标签最小高度", "min": 16, "max": 64, "step": 1, "unit": "px", "default": 27 },
+    { "type": "range", "id": "badge_radius", "label": "标签圆角", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 3 },
+    { "type": "range", "id": "badge_padding_inline", "label": "标签左右内边距", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 8 },
+    { "type": "range", "id": "badge_size_desktop", "label": "标签 PC 字号", "min": 10, "max": 28, "step": 1, "unit": "px", "default": 12 },
+    { "type": "range", "id": "badge_size_mobile", "label": "标签移动端字号", "min": 10, "max": 28, "step": 1, "unit": "px", "default": 12 },
+    { "type": "range", "id": "badge_weight", "label": "标签字重", "min": 100, "max": 900, "step": 100, "default": 400 },
+    { "type": "range", "id": "badge_margin_top", "label": "标签上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "badge_margin_bottom", "label": "标签下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 16 },
+    { "type": "header", "content": "主题卡片标题" },
+    { "type": "textarea", "id": "card_title", "label": "标题", "default": "Christmas Light-Up Night" },
+    { "type": "range", "id": "card_title_size_desktop", "label": "PC 字号", "min": 12, "max": 48, "step": 1, "unit": "px", "default": 20 },
+    { "type": "range", "id": "card_title_size_mobile", "label": "移动端字号", "min": 12, "max": 40, "step": 1, "unit": "px", "default": 18 },
+    { "type": "color", "id": "card_title_color", "label": "文字颜色", "default": "#122437" },
+    { "type": "range", "id": "card_title_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 700 },
+    { "type": "range", "id": "card_title_margin_top", "label": "上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "card_title_margin_bottom", "label": "下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 8 },
+    { "type": "header", "content": "主题卡片副标题" },
+    { "type": "textarea", "id": "card_subtitle", "label": "副标题", "default": "Rotate the panels to bring Jackery power to five snowy homes." },
+    { "type": "range", "id": "card_subtitle_size_desktop", "label": "PC 字号", "min": 10, "max": 36, "step": 1, "unit": "px", "default": 14 },
+    { "type": "range", "id": "card_subtitle_size_mobile", "label": "移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 13 },
+    { "type": "color", "id": "card_subtitle_color", "label": "文字颜色", "default": "#243749" },
+    { "type": "range", "id": "card_subtitle_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400 },
+    { "type": "range", "id": "card_subtitle_margin_top", "label": "上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "card_subtitle_margin_bottom", "label": "下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "header", "content": "主题卡片按钮" },
+    { "type": "text", "id": "button_text", "label": "按钮文案", "default": "Back to Top" },
+    { "type": "range", "id": "button_icon_gap", "label": "文字与箭头间距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 8 },
+    { "type": "color", "id": "button_color", "label": "背景色", "default": "#b3323a" },
+    { "type": "color", "id": "button_text_color", "label": "文字颜色", "default": "#fffbf3" },
+    { "type": "color", "id": "button_border_color", "label": "边框颜色", "default": "#d9a45e" },
+    { "type": "range", "id": "button_height", "label": "最小高度", "min": 32, "max": 96, "step": 1, "unit": "px", "default": 44 },
+    { "type": "range", "id": "button_radius", "label": "圆角", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 6 },
+    { "type": "range", "id": "button_padding_inline", "label": "左右内边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 16 },
+    { "type": "number", "id": "button_size_desktop", "label": "PC 字号（px）", "info": "留空时使用主题按钮字号。" },
+    { "type": "number", "id": "button_size_mobile", "label": "移动端字号（px）", "info": "留空时使用主题按钮字号。" },
+    { "type": "range", "id": "button_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 600 }
+  ]
+}
+{% endschema %}
