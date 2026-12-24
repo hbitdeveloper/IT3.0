@@ -1,0 +1,422 @@
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+  {% render 'size-radius', settings: block.settings %}
+{%- endcapture -%}
+
+{%-liquid
+  assign pcimage = block.settings.poster_pc
+  assign pcimage_ratio = '56.25%'
+  assign mimage = block.settings.poster_mb
+  assign mbimage_ratio = '177.7%'
+  assign placeholder_id_prefix = 'tab-slide-placeholder-' | append: block.id | append: '-'
+  assign placeholder_id_attr_prefix = 'id="' | append: placeholder_id_prefix
+  assign placeholder_url_prefix = 'url(#' | append: placeholder_id_prefix
+  assign placeholder_href_prefix = 'href="#' | append: placeholder_id_prefix
+
+  assign img_pc_h = block.settings.pc_height
+  assign img_pc_w = 1920
+
+  assign img_mb_h = block.settings.mb_height
+  assign img_mb_w = 750
+
+  if pcimage
+    assign pcimage_ratio = 1 | divided_by: pcimage.aspect_ratio | times: 100 | append: '%'
+    if block.settings.pc_media_fill
+      assign img_pc_w = 1920
+    else
+      assign img_pc_w = img_pc_h | times: pcimage.aspect_ratio
+    endif
+  endif
+
+  if mimage
+    assign img_mb_w = img_mb_h | times: mimage.aspect_ratio
+    assign mbimage_ratio = 1 | divided_by: mimage.aspect_ratio | times: 100 | append: '%'
+    if block.settings.mb_media_fill
+      assign img_mb_w = 750
+    else
+      assign img_mb_w = img_mb_h | times: mimage.aspect_ratio
+    endif
+  endif
+
+  unless block.settings.pc_media_fill
+    if block.settings.pc_height < 0
+      assign imgHeightPc = pcimage.height | default: 640
+    else
+      assign imgHeightPc = block.settings.pc_height
+    endif
+
+    if block.settings.fixed_height
+        assign imgHeightPc = imgHeightPc | append: 'px'
+    else
+        assign imgHeightPc = imgHeightPc  | divided_by: 16.0 | append: 'rem'
+    endif
+  endunless
+
+  unless block.settings.mb_media_fill
+    if block.settings.mb_height < 0
+      assign imgHeightMb = mimage.height | default: 500
+    else
+      assign imgHeightMb = block.settings.mb_height
+    endif
+    assign imgHeightMb = imgHeightMb | divided_by: 32.0 | append: 'rem'
+  endunless
+
+-%}
+
+<div
+  class="v-blocks-1000v2-tab-swiper-slide-item relative section-padding blocks-radius max-w-full overflow-hidden {{block.settings.page_width}}"
+  {{ block.shopify_attributes }}
+  data-img_pc_w="{{ img_pc_w }}"
+  style="{{ style }}">
+    <div
+      class="block blocks-image-wrap relative overflow-hidden  pb-[var(--mb-height)] lg:pb-[var(--pc-height)]" 
+      style="--pc-height:{% if block.settings.pc_media_fill %}{{ pcimage_ratio}}{% else %}{{ imgHeightPc }}{% endif %};--mb-height: {% if block.settings.mb_media_fill %}{{ mbimage_ratio}}{% else %}{{ imgHeightMb }}{% endif %};"
+    >
+        {%- if pcimage != blank or mimage != blank -%}
+            {%- assign render_pc_img_width = img_pc_w | default: 1920 -%}
+            {%- assign render_mb_img_width = img_mb_w | default: 750 -%}
+            {%- assign render_alt = pcimage.alt | default: 'jackery' -%}
+            {%- assign render_load_scene = block.settings.load_scene | default: 'default' -%}
+            {% render 'diff-end-img',
+              picture_class:'',
+              class: 'blocks-radius blocks-image-pic w-full h-full top-0 left-0 absolute object-cover',
+              anchor: block.settings.anchor,
+              pc_img: pcimage,
+              mb_img: mimage,
+              pc_img_width: render_pc_img_width,
+              mb_img_width: render_mb_img_width,
+              placeholder_name: 'hero-apparel-1',
+              placeholder_id_prefix: placeholder_id_prefix,
+              alt: render_alt,
+              load_scene: render_load_scene,
+            %}
+        {%- else -%}
+          {%- capture raw_placeholder_svg_markup -%}
+            {{ 'hero-apparel-1' | placeholder_svg_tag: 'placeholder-svg placeholder w-full h-full top-0 left-0 absolute object-cover' }}
+          {%- endcapture -%}
+          {{ raw_placeholder_svg_markup
+            | replace: 'id="', placeholder_id_attr_prefix
+            | replace: 'url(#', placeholder_url_prefix
+            | replace: 'href="#', placeholder_href_prefix
+          }}
+        {%- endif -%}
+    </div>
+    {% content_for 'blocks' %}
+</div>
+
+{% schema %}
+{
+  "name": "V5-图文Slide-Item",
+  "blocks": [
+    {
+      "type": "_1000v2_tab_swiper_slide_float"
+    }
+  ],
+  "settings": [
+    {
+      "type": "select",
+      "id": "page_width",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "options": [
+        {
+          "value": "section-container",
+          "label": "版心/1200px"
+        },
+        {
+            "value": "section-container-lg",
+            "label": "大版心/1320px"
+        },
+        {
+          "value": "w-full",
+          "label": "铺满/100%"
+        }
+      ],
+      "default": "w-full",
+      "label": "组件宽度"
+    },
+    {
+      "type": "header",
+      "content": "PC图片配置"
+    },
+    { "type": "image_picker", "id": "poster_pc", "label": "图片地址"},
+    {
+      "type": "checkbox",
+      "id": "pc_media_fill",
+      "label": "PC端媒体资源比例适配",
+      "default": false
+    },
+    {
+      "type": "number",
+      "id": "pc_height",
+      "label": "图片高度",
+      "default": 640,
+      "visible_if": "{{ block.settings.pc_media_fill == false }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "fixed_height",
+      "label": "固定图片高度",
+      "info": "当屏幕宽度在1025-1439之间时，默认情况下图片高度会等比缩小，开启后图片高度不随屏幕宽度变化而变化",
+      "default": false,
+      "visible_if": "{{ block.settings.pc_media_fill == false }}"
+    },
+    {
+      "type": "header",
+      "content": "MB图片配置"
+    },
+    { "type": "image_picker", "id": "poster_mb", "label": "图片地址"},
+    {
+      "type": "checkbox",
+      "id": "mb_media_fill",
+      "label": "MB端媒体资源比例适配",
+      "default": false
+    },
+    {
+      "type": "number",
+      "id": "mb_height",
+      "label": "图片高度",
+      "default": 1192,
+      "visible_if": "{{ block.settings.mb_media_fill == false }}"
+    },
+    {
+      "type": "header",
+      "content": "图片加载场景配置"
+    },
+    {
+      "type": "select",
+      "id": "load_scene",
+      "label": "图片加载场景",
+      "options": [
+        { "value": "lcp", "label": "首屏关键图（LCP）" },
+        { "value": "default", "label": "普通图（默认）" },
+        { "value": "defer", "label": "次要/延后图" }
+      ],
+      "default": "default",
+    },
+    {
+      "type": "paragraph",
+      "content": "1. 首屏关键图（LCP）:用于首页主 KV、首屏主图"
+    },
+    {
+      "type": "paragraph",
+      "content": "2. 普通图（默认）：用于绝大多数图片（列表、内容图）"
+    },
+    {
+      "type": "paragraph",
+      "content": "3. 次要/延后图（低优先级）：用于轮播非首张、备用图、装饰图"
+    },
+    {
+      "type": "header",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "content": "PC边距"
+    },
+    {
+      "type": "number",
+      "id": "padding_top",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "label": "上边距",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_bottom",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "label": "下边距",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_left",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_right",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "label": "右边距",
+      "default": 0
+    },
+
+    {
+      "type": "header",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "content": "MB边距"
+    },
+    {
+      "type": "select",
+      "id": "mb_padding_type",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "options": [
+        {
+          "value": "default",
+          "label": "默认"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ],
+      "default": "default",
+      "label": "MB边距"
+    },
+    {
+      "type": "number",
+      "id": "padding_top_mb",
+      "label": "上边距",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_padding_type == 'custom' }}",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_bottom_mb",
+      "label": "下边距",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_padding_type == 'custom' }}",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_left_mb",
+      "label": "左边距",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_padding_type == 'custom' }}",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "padding_right_mb",
+      "label": "右边距",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_padding_type == 'custom' }}",
+      "default": 0
+    },
+
+    {
+      "type": "header",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "content": "圆角"
+    },
+    {
+      "type": "range",
+      "id": "radius_1",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "左上角圆角",
+      "default": 0,
+      "info": "移动端默认为设置的数值×0.75"
+    },
+    {
+      "type": "range",
+      "id": "radius_2",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "右上角圆角",
+      "default": 0,
+      "info": "移动端默认为设置的数值×0.75"
+    },
+    {
+      "type": "range",
+      "id": "radius_3",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "右下角圆角",
+      "default": 0,
+      "info": "移动端默认为设置的数值×0.75"
+    },
+    {
+      "type": "range",
+      "id": "radius_4",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "左下角圆角",
+      "default": 0,
+      "info": "移动端默认为设置的数值×0.75"
+    },
+
+    {
+      "type": "header",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "content": "MB圆角"
+    },
+    {
+      "type": "select",
+      "id": "mb_radius_type",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "options": [
+        {
+          "value": "default",
+          "label": "默认"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ],
+      "default": "default",
+      "label": "MB圆角"
+    },
+    {
+      "type": "range",
+      "id": "radius_mb_1",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_radius_type == 'custom' }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "左上角圆角",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "radius_mb_2",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_radius_type == 'custom' }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "右上角圆角",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "radius_mb_3",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_radius_type == 'custom' }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "右下角圆角",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "radius_mb_4",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_radius_type == 'custom' }}",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "label": "左下角圆角",
+      "default": 0
+    },
+
+  ],
+  "presets": [
+    {
+      "name": "V5-图文Slide-Item",
+      "category": "V-Tabs Items",
+    }
+  ]
+}
+{% endschema %}
