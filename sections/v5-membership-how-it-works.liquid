@@ -33,7 +33,7 @@
     <div class="jds-h2 mb-10 text-center">{{ section.settings.title }}</div>
     <div class="module-box flex flex-col lg:flex-row items-start gap-4 lg:gap-6">
       {% for item in section.blocks %}
-        <div class="item-box flex flex-1 flex-col items-start pl-4 pt-6 pb-8 lg:pl-4 lg:py-6 lg:pr-10 border-b last:border-b-0 lg:border-b-0 lg:border-r last:lg:border-r-0 border-[#C6C7C8] border-solid" style="height:-webkit-fill-available;">
+        <div class="item-box flex flex-1 flex-col items-start pl-4 pt-6 pb-8 lg:pl-4 lg:py-6 lg:pr-10 border-b last:border-b-0 lg:border-b-0 lg:border-r last:lg:border-r-0 border-[#C6C7C8] border-solid">
           <jds-badge class="mb-10" size="medium" variant="solid" kind="neutral">{{ item.settings.step }}</jds-badge>
           <div class="jds-h4 mb-6">{{ item.settings.title }}</div>
           <div class="jds-b2 mb-6">{{ item.settings.desc }}</div>
@@ -45,6 +45,7 @@
           -%}
           <jds-button
             class="btn-anchor {{ hide_class }}"
+            data-step="{{ item.settings.step | escape }}"
             {% if is_login and item.settings.btn_anchor != blank and item.settings.btn_action == 'jump' %}
               data-anchor="{{ item.settings.btn_anchor | escape }}"
             {% endif %}
@@ -63,6 +64,32 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function () {
+    var section = document.querySelector('.v5-membership-how-it-works');
+    if (!section) return;
+    // How It Works 按钮埋点：登录态跳转 / 未登录弹登录框，点击均上报 GA4 事件
+    section.addEventListener('click', function (e) {
+      var btn = e.target.closest('.btn-anchor');
+      if (!btn) return;
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event_parameters: null });
+      window.dataLayer.push({
+        event: 'ga4Event',
+        event_name: 'membership_page_user_clicks',
+        event_parameters: {
+          current_page: window.location.href,
+          page_group: 'membership',
+          module: 'how_it_works',
+          position: btn.dataset.step || '',
+          button_name: (btn.textContent || '').trim(),
+          status: {% if is_login %}'logged_in'{% else %}'tourist'{% endif %}
+        }
+      });
+    });
+  })();
+</script>
 
 {% schema %}
 {

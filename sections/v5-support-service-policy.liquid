@@ -28,7 +28,7 @@
           <div class="desc-container">
 
             {%- if block.settings.icon_image != blank -%}
-              <img class="v5-support-service-policy__icon-image" src="{{ block.settings.icon_image | image_url }}" alt="{{ block.settings.title | escape }}">
+              <img class="v5-support-service-policy__icon-image" src="{{ block.settings.icon_image | image_url }}" alt="{{ block.settings.title | escape }}" width="48" height="48">
             {%- else -%}
               {{ 'product-1' | placeholder_svg_tag: 'v5-support-service-policy__icon-image' }}
             {%- endif -%}
@@ -37,8 +37,32 @@
               <div class="v5-support-service-policy__item-title">{{ block.settings.title }}</div>
               <div class="v5-support-service-policy__item-desc">{{ block.settings.description }}</div>
               {%- if block.settings.link != blank -%}
+                {%- liquid
+                  assign policy_link = block.settings.link | strip
+
+                  if request.origin != blank and policy_link contains request.origin
+                    assign policy_link = policy_link | remove_first: request.origin
+                  endif
+
+                  if shop.secure_url != blank and policy_link contains shop.secure_url
+                    assign policy_link = policy_link | remove_first: shop.secure_url
+                  endif
+
+                  if shop.url != blank and policy_link contains shop.url
+                    assign policy_link = policy_link | remove_first: shop.url
+                  endif
+
+                  assign policy_link_first_char = policy_link | slice: 0, 1
+                  assign locale_code = request.locale.iso_code | downcase
+                  assign policy_link_first_segment = policy_link | split: '/' | slice: 1, 1 | first | downcase
+
+                  if policy_link_first_char == '/' and locale_code != 'en' and policy_link_first_segment != locale_code
+                    assign policy_link = routes.root | append: policy_link
+                    assign policy_link = policy_link | replace: '//', '/'
+                  endif
+                -%}
                 <div class="v5-support-service-policy__button-wrap">
-                  <jds-button href="{{ block.settings.link }}" size="medium" variant="text" icon="arrow-right">{{ section.settings.button_text }}</jds-button>
+                  <jds-button href="{{ policy_link }}" size="medium" variant="text" icon="arrow-right">{{ section.settings.button_text }}</jds-button>
                 </div>
               {%- endif -%}
             </div>
@@ -50,6 +74,7 @@
   </div>
 </div>
 
+<script src="{{ 'sections-v5-support-service-policy.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
 {
@@ -84,12 +109,12 @@
       "name": "V5-Support Service Policy",
       "category": "V5.0 Support",
       "blocks": [
-        { "type": "policy_item", "settings": { "title": "Tracking My Order", "description": "<p>Get real-time updates on your shipment status.</p>", "link": "https://www.jackery.com/pages/policy" } },
-        { "type": "policy_item", "settings": { "title": "Extend Your Warranty", "description": "<p>Learn about our shipping options and delivery times.</p>", "link": "https://www.jackery.com/pages/policy" } },
-        { "type": "policy_item", "settings": { "title": "Return & Refund", "description": "<p>Understand our return and refund process.</p>", "link": "https://www.jackery.com/pages/policy" } },
-        { "type": "policy_item", "settings": { "title": "Help to Choose", "description": "<p>Smart selection guide to find vour ideal product. xxxxxxxxxxxxour ideal product.</p>", "link": "https://www.jackery.com/pages/policy" } },
-        { "type": "policy_item", "settings": { "title": "How to Buy", "description": "<p>Step-by-step purchasing instructions.</p>", "link": "https://www.jackery.com/pages/policy" } },
-        { "type": "policy_item", "settings": { "title": "Where to Buy", "description": "<p>Find out about our payment methods and security.</p>", "link": "https://www.jackery.com/pages/policy" } }
+        { "type": "policy_item", "settings": { "title": "Tracking My Order", "description": "<p>Get real-time updates on your shipment status.</p>", "link": "/pages/policy" } },
+        { "type": "policy_item", "settings": { "title": "Extend Your Warranty", "description": "<p>Learn about our shipping options and delivery times.</p>", "link": "/pages/policy" } },
+        { "type": "policy_item", "settings": { "title": "Return & Refund", "description": "<p>Understand our return and refund process.</p>", "link": "/pages/policy" } },
+        { "type": "policy_item", "settings": { "title": "Help to Choose", "description": "<p>Smart selection guide to find vour ideal product. xxxxxxxxxxxxour ideal product.</p>", "link": "/pages/policy" } },
+        { "type": "policy_item", "settings": { "title": "How to Buy", "description": "<p>Step-by-step purchasing instructions.</p>", "link": "/pages/policy" } },
+        { "type": "policy_item", "settings": { "title": "Where to Buy", "description": "<p>Find out about our payment methods and security.</p>", "link": "/pages/policy" } }
       ]
     }
   ]

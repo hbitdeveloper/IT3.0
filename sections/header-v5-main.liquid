@@ -105,7 +105,30 @@
         transform: rotate(-90deg);
     }
 </style>
-{{ 'drawer-dialog.css' | asset_url | stylesheet_tag }}
+
+{% comment %} 内嵌 drawer-dialog 关键样式 {% endcomment %}
+<style>
+    drawer-dialog {
+        position: fixed;
+        visibility: hidden;
+        z-index: -1;
+    }
+    .menu-toggle-subitem,
+    menu-toggle .v5-shop-card--mobile {
+        visibility: hidden;
+    }
+    {% comment %}
+        下级节点 visibility 优先级高于父节点，如果由 snippets-v5-shop-menu.css 先加载完成，或者 hover 导航栏改变内部可见性，会在首屏出现 drawer 内容
+        这里改成非 open 状态时 opacity 为 0，在前端展示上高于 visibility（display-none 会影响动画）
+    {% endcomment %}
+    drawer-dialog:not([open]) {
+        opacity: 0;
+    }
+</style>
+
+<link rel="preload" href="{{ 'drawer-dialog.css' | asset_url }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript>{{- 'drawer-dialog.css' | asset_url | stylesheet_tag }}</noscript>
+
 {%-liquid
     assign btn_block = section.blocks | where: 'type', "btns_block" | first
     assign navigation_block = section.blocks | where: 'type', "navigation" | first
@@ -158,10 +181,10 @@
         -%}
 
         {% assign help_label = btn_block.settings.help_label | escape %}
-        <div {{ btn_block.shopify_attributes }} class="header-btns flex items-center h-full gap-x-8 lg:flex-row-reverse">
+        <div {{ btn_block.shopify_attributes }} class="header-btns flex items-center h-full gap-x-8 lg:flex-row-reverse [&>a:focus-visible]:outline [&>a:focus-visible]:outline-2 [&>a:focus-visible]:-outline-offset-2 [&>a:focus-visible]:outline-blue-600">
             {%- if help_label != blank -%}
-                <a 
-                    class="background-text-main background-text-main font-semibold text-white text-base v5-header-help-btn{% if btn_block.settings.help_link_bg != blank %} relative h-10{% else %} px-4 py-2 header-v5-btn{% endif %}" 
+                <a
+                    class="jky-ipad-text background-text-main background-text-main font-semibold header-v5-btn text-white text-base v5-header-help-btn{% if btn_block.settings.help_link_bg != blank %} relative h-10{% else %} px-4 py-2 header-v5-btn{% endif %}"
                     href="{{ btn_block.settings.help_link }}"
                     aria-label="{{ help_label }}"
                     data-ga-event="5.0_top_nav_user_clicks"
@@ -171,9 +194,9 @@
                     data-ga-params-link="{{ btn_block.settings.help_link }}"
                 >
                     {%- if btn_block.settings.help_link_bg != blank -%}
-                        {%- 
-                            render 'responsive-image', 
-                            image: btn_block.settings.help_link_bg, 
+                        {%-
+                            render 'responsive-image',
+                            image: btn_block.settings.help_link_bg,
                             width: 600,
                             image_class: "h-full w-auto",
                             alt: help_label,
@@ -184,12 +207,11 @@
                     {%- endif -%}
                 </a>
             {%- endif -%}
-
             {%- if is_show == true -%}
                 {%- if btn_block.settings.live_link != blank -%}
-                    <a 
+                    <a
                         href="{{ btn_block.settings.live_link }}" 
-                        class="flex gap-x-2"
+                        class="flex items-center gap-x-2 min-h-6"
                         aria-label="{{ btn_block.settings.live_label | default: 'Live' | escape }}"
                         data-ga-event="5.0_top_nav_user_clicks"
                         data-ga-params-module="Activity Entry"
@@ -213,9 +235,9 @@
                 {%- endif -%}
             {%- else -%}
                 {%- if btn_block.settings.unlive_link != blank -%}
-                    <a 
+                    <a
                         href="{{ btn_block.settings.unlive_link }}" 
-                        class="flex gap-x-2"
+                        class="flex items-center gap-x-2 min-h-6"
                         aria-label="{{ btn_block.settings.unlive_label | default: 'Live' | escape }}"
                         data-ga-event="5.0_top_nav_user_clicks"
                         data-ga-params-module="Activity Entry"
@@ -233,11 +255,16 @@
                         {%- endif -%}
                         
                         {%- if btn_block.settings.unlive_label != blank -%}
-                            <span style="--color-text-main: {{ section.settings.text_color | default: '#242f20' }};" class="font-semibold text-base color-text-main flex items-center color-text-main">{{ btn_block.settings.unlive_label | escape }}</span>
+                            <span 
+                                style="--color-text-main: {{ section.settings.text_color | default: '#242f20' }};" 
+                                class="jky-ipad-text font-semibold text-base color-text-main flex items-center color-text-main">
+                                {{ btn_block.settings.unlive_label | escape }}
+                            </span>
                         {%- endif -%}
                     </a>
                 {%- endif -%}
             {%- endif -%}
+
         </div>
     {%- endif -%}
 {%- endcapture -%}
@@ -246,18 +273,18 @@
 {%- capture mobile_menu_content_main -%}{%- endcapture -%}
 
 <div class="v5-header-main section-container-lg flex items-center justify-between">
-    <a 
+    <a
         href="{{ routes.root_url }}"  
-        class="v5-header-logo h-full flex items-center lg:mr-20 mr-5" 
+        class="v5-header-logo h-full flex items-center lg:mr-10 mr-5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
         aria-label="Jackery home"
         data-ga-event="5.0_top_nav_user_clicks"
         data-ga-params-module="Home Logo"
         data-ga-params-button_name="Logo"
         data-ga-action="click"
         data-ga-params-link="{{ routes.root_url }}"
-    >{%- render 'icon-logo', height: 27, class: 'lg:h-7 h-5', color: 'var(--color-text-accent)' -%}</a>
+    >{%- render 'icon-logo', height: 27, class: 'lg:h-7 h-5', color: '#FD5000' -%}</a>
 
-    <div class="flex-1 h-full lg:block hidden">
+    <div class="flex-1 h-full lg:block hidden [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:-outline-offset-2 [&_:focus-visible]:outline-blue-600">
         <div class="flex items-center h-full">
             {%- for block in section.blocks -%}
                 {%- case block.type -%}
@@ -312,7 +339,7 @@
 
     {{ btn_block_dom }}
 
-    <jky-header-actions style="--color-main: {{ section.settings.text_color | default: '#242f20' }};" class="lg:hidden flex h-full items-center flex-1 justify-end">
+    <jky-header-actions style="--color-main: {{ section.settings.text_color | default: '#242f20' }};" class="lg:hidden flex h-full items-center flex-1 justify-end [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:-outline-offset-2 [&_:focus-visible]:outline-blue-600">
         {% comment %} search {% endcomment %}
          <div class="h-full flex items-center gap-x-4">
             {% comment %} search {% endcomment %}
@@ -332,7 +359,8 @@
             <div class="h-full flex items-center hide_top_index">
                 <menu-down class="text-white relative select-none" style="position: static;">
                     <div 
-                        trigger 
+                        trigger
+                        role="button" tabindex="0" aria-expanded="false" aria-label="{{ 'customer.account.title' | t | escape }}"
                         class="lg:h-12 flex items-center list-none cursor-pointer relative"
                         data-ga-event="5.0_top_nav_user_clicks"
                         data-ga-action="click"
@@ -342,7 +370,7 @@
                         data-ga-params-link="NULL"
                     >
                         <div class="trigger--summery h-full flex items-center">
-                            {%- render 'icon-user', class: 'icon-user', width: 20, height: 20, color: 'var(--color-main)' -%}
+                            {%- render 'icon-user', class: 'icon-user w-5 h-5', width: 20, height: 20, color: 'var(--color-main)' -%}
                         </div>
                     </div>
 
@@ -359,36 +387,68 @@
                                 {%- endif -%}
                             {%- endfor -%}
 
-                            <div class="menu-down--header-user_actions mt-6 flex flex-col gap-y-2">
-                                {%- if customer == blank -%}
-                                    {% comment %} 快捷登录 {% endcomment %}
-                                    {%- if settings.quick_login == true -%}
-                                        <a role="button" aria-label="{{'sections.header.free_password_login' | t}}" href="javascript:void(0);" class="header-v5-btn v5-btn--password-free text-sm w-full rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'password-free-login'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
-                                            <span class="line-clamp-1">{{'sections.header.free_password_login' | t}}</span>
+                            {%- if settings.use_new_account == true -%}
+                                <div class="menu-down--header-user_actions mt-6 flex flex-col gap-y-2">
+                                    {%- if customer == blank -%}
+                                        {% comment %} 跳转account登录 {% endcomment %}
+                                            <div style="border: solid 1px transparent;" data-register-act="Account-Register" on:click="#jky-account/open?content=register" role="button" tabindex="0" aria-label="{{ 'customer.register.title' | t }}" class="header-v5-btn text-sm w-full h-9 flex justify-center items-center flex-1 text-white bg-primary cursor-pointer px-2 py-2">
+                                                <span class="line-clamp-1">{{ 'customer.register.title' | t }}</span>
+                                            </div>
+
+                                            {% comment %} 跳转account注册 {% endcomment %}
+                                            <div style="border: solid 1px var(--brand-color);" data-register-act="Account-Register" on:click="#jky-account/open?content=login" role="button" tabindex="0" aria-label="{{ 'customer.log_in' | t }}" class="header-v5-btn text-sm w-full line-clamp-1 h-9 flex justify-center items-center flex-1 bg-white text-primary cursor-pointer px-2 py-2">
+                                                <span class="line-clamp-1">{{ 'customer.log_in' | t }}</span>
+                                            </div>
+                                    {%- else -%}
+                                        {% comment %} 跳转用户中心 {% endcomment %}
+                                            <a data-account style="border: solid 1px transparent;" aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm w-full h-9 flex justify-center items-center flex-1 text-white bg-primary cursor-pointer px-2 py-2">
+                                                <span class="line-clamp-1">{{ 'customer.account.title' | t }}</span>
+                                            </a>
+
+                                        {% comment %} 退出登录 {% endcomment %}
+                                        <a style="border: solid 1px var(--brand-color);" aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm w-full line-clamp-1 h-9 flex justify-center items-center flex-1 bg-white text-primary cursor-pointer px-2 py-2">
+                                            <span class="line-clamp-1">{{ 'customer.log_out' | t }}</span>
                                         </a>
                                     {%- endif -%}
+                                </div>
+                            {%- else -%}
+                                <div class="menu-down--header-user_actions mt-6 flex flex-col gap-y-2">
+                                    {%- if customer == blank -%}
+                                        {% comment %} 快捷登录 {% endcomment %}
+                                        {%- if settings.quick_login == true -%}
+                                            <a role="button" aria-label="{{'sections.header.free_password_login' | t}}" href="javascript:void(0);" class="header-v5-btn v5-btn--password-free text-sm w-full rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'password-free-login'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
+                                                <span class="line-clamp-1">{{'sections.header.free_password_login' | t}}</span>
+                                            </a>
+                                        {%- endif -%}
 
-                                    {% comment %} 跳转account登录 {% endcomment %}
-                                        <a aria-label="{{ 'customer.log_in' | t }}" href='{{ account_url | append: "/login?cr=" | append: shop_cr | append: "&redirect_url=" | append: account_url | append: "/account/overview" }}' class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'account-login'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
-                                            <span class="line-clamp-1">{{ 'customer.log_in' | t }}</span>
-                                        </a>
+                                        {% comment %} 跳转account登录 {% endcomment %}
+                                            <a aria-label="{{ 'customer.log_in' | t }}" href='{{ account_url | append: "/login?cr=" | append: shop_cr | append: "&redirect_url=" | append: account_url | append: "/account/overview" }}' class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'account-login'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
+                                                <span class="line-clamp-1">{{ 'customer.log_in' | t }}</span>
+                                            </a>
 
-                                        {% comment %} 跳转account注册 {% endcomment %}
-                                        <a aria-label="{{ 'customer.register.title' | t }}" href='{{ account_url | append: "/register?cr=" | append: shop_cr }}' class="header-v5-btn text-sm w-full line-clamp-1 rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'account-sign'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
-                                            <span class="line-clamp-1">{{ 'customer.register.title' | t }}</span>
-                                        </a>
-                                {%- else -%}
-                                    {% comment %} 跳转用户中心 {% endcomment %}
-                                        <a aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center header-v5-btn--secondery color-text-weak">
-                                            <span class="line-clamp-1">{{ 'customer.account.title' | t }}</span>
-                                        </a>
+                                            {% comment %} 跳转account注册 {% endcomment %}
+                                            <a aria-label="{{ 'customer.register.title' | t }}" href='{{ account_url | append: "/register?cr=" | append: shop_cr }}' class="header-v5-btn text-sm w-full line-clamp-1 rounded h-9 flex justify-center items-center color-text-weak {%if section.settings.primary_button == 'account-sign'%}bg-primary !text-white font-semibold {% else %}header-v5-btn--secondery{% endif %}">
+                                                <span class="line-clamp-1">{{ 'customer.register.title' | t }}</span>
+                                            </a>
+                                    {%- else -%}
+                                        {% comment %} 跳转用户中心 {% endcomment %}
+                                            <a aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center header-v5-btn--secondery color-text-weak">
+                                                <span class="line-clamp-1">{{ 'customer.account.title' | t }}</span>
+                                            </a>
 
-                                    {% comment %} 退出登录 {% endcomment %}
-                                    <a aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center header-v5-btn--secondery color-text-weak">
-                                        <span class="line-clamp-1">{{ 'customer.log_out' | t }}</span>
-                                    </a>
-                                {%- endif -%}
-                            </div>
+                                        {% comment %} 退出登录 {% endcomment %}
+                                        <a aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center header-v5-btn--secondery color-text-weak">
+                                            <span class="line-clamp-1">{{ 'customer.log_out' | t }}</span>
+                                        </a>
+                                    {%- endif -%}
+                                </div>
+                            {%- endif -%}
+
+                            {%- if customer == blank and section.settings.privacy_notice != blank -%}
+                                <div class="mt-2 break-words color-text-info text-xs [&_p]:m-0 [&_a]:underline">
+                                    {{ section.settings.privacy_notice }}
+                                </div>
+                            {%- endif -%}
                         </div>
                     </div>
                 </menu-down>
@@ -405,33 +465,47 @@
                     data-ga-params-button_name="NULL"
                     data-ga-params-link="NULL"
                 >
-                    {% if settings.cart_type == 'page' %}
-                        <a href="{{ routes.cart_url }}" aria-label="Cart" class="v5-header-actions--cart header-actions-item header-actions--cart relative flex items-center" id="cart-icon-v5-menu-main">
-                    {% else %}
-                        <div class="v5-header-actions--cart header-actions-item header-actions--cart relative translate-y-0.5" id="cart-icon-v5-menu-main" role="button" tabindex="0" aria-label="Cart">
-                    {% endif %}
-                        {%- render 'icon-cart', width: 29, height: 22, color: 'var(--color-main)' -%}
-                        {%- if cart != empty -%}
-                            <div style="left: unset;" class="cart-count-bubble absolute rounded-lg flex text-xs h-4 min-w-4 bg-black justify-center items-center right-0 -top-1">
-                                {%- if cart.item_count < 100 -%}
-                                    <span aria-hidden="true">{{ cart.item_count }}</span>
-                                {%- else -%}
-                                    <span aria-hidden="true">99+</span>
-                                {%- endif -%}
-                                <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+                    {%- if settings.cart_type == 'drawer' and settings.use_new_cart == true -%}
+                        {%- render 'jky-cart-icon', color: 'var(--color-main)', class: 'p-1' -%}
+                    {%- else -%}
+                        {% if settings.cart_type == 'page' %}
+                            <a href="{{ routes.cart_url }}" aria-label="Cart" class="v5-header-actions--cart header-actions-item header-actions--cart relative flex items-center" id="cart-icon-v5-menu-main">
+                        {% else %}
+                            <div class="v5-header-actions--cart header-actions-item header-actions--cart relative translate-y-0.5" id="cart-icon-v5-menu-main" role="button" tabindex="0" aria-label="Cart">
+                        {% endif %}
+                            {%- render 'icon-cart', class: 'w-7 h-[1.375rem]', width: 29, height: 22, color: 'var(--color-main)' -%}
+                            {%- if cart != empty -%}
+                                <div class="cart-count-bubble absolute rounded-lg flex text-xs h-4 min-w-4 bg-black justify-center items-center">
+                                    {%- if cart.item_count < 100 -%}
+                                        <span aria-hidden="true">{{ cart.item_count }}</span>
+                                    {%- else -%}
+                                        <span aria-hidden="true">99+</span>
+                                    {%- endif -%}
+                                    <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+                                    {%- style -%}
+                                        @media screen and (max-width: 1024px) {
+                                            .cart-count-bubble {
+                                                top: -0.5rem;
+                                                left: auto;
+                                                right: -0.25rem
+                                            }
+                                        }
+                                    {%- endstyle -%}
+                                </div>
+                            {%- endif -%}
+                        {% if settings.cart_type == 'page' %}
+                            </a>
+                        {% else %}
                             </div>
-                        {%- endif -%}
-                    {% if settings.cart_type == 'page' %}
-                        </a>
-                    {% else %}
-                        </div>
-                    {% endif %}
+                        {% endif %}
+                    {%- endif -%}
                 </div>
             {%- endunless -%}
 
             {%- if section.settings.country_select_header == true -%}
                 <div 
                     class="hide_top_index v5-header-actions--global h-full flex lg:hidden items-center cursor-pointer"
+                    role="button" tabindex="0" aria-label="{{ 'general.action_text.local_change_heading' | t | escape }}" aria-haspopup="dialog"
                     data-ga-event="5.0_top_nav_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="Function Menu"
@@ -439,7 +513,7 @@
                     data-ga-params-button_name="NULL"
                     data-ga-params-link="NULL"
                 >
-                    {%- render 'icon-global', width: 22, height: 22, color: 'var(--color-main)', class: 'translate-y-0.5 global--icon' -%}
+                    {%- render 'icon-global', width: 20, height: 20, color: 'var(--color-main)', class: 'translate-y-0.5 global--icon  w-5 h-5' -%}
                     {%- if area_block.settings.show_area_name == true -%}
                         {%- render 'iso-code', class: 'text-base font-semibold' -%}
                     {%- endif -%}
@@ -447,8 +521,10 @@
             {%- endif -%}
 
             <drawer-opener data-drawer="#Drawer__header_main" class="h-full flex items-center">
-                <div 
-                    class="v5-menu-opener--mobile drawer-opener--trigger w-4 h-4 flex flex-col justify-between cursor-pointer"
+                <button type="button"
+                    class="v5-menu-opener--mobile drawer-opener--trigger w-4 h-4 flex flex-col justify-between cursor-pointer border-0 bg-transparent p-0"
+                    aria-label="{{ 'sections.header.menu' | t | escape }}"
+                    aria-controls="Drawer__header_main" aria-haspopup="dialog" aria-expanded="false"
                     data-ga-event="5.0_top_nav_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="Function Menu"
@@ -459,14 +535,14 @@
                     <span class="background-text-main block w-full transition-all duration-300 ease-in-out transform origin-center"></span>
                     <span class="background-text-main block w-full transition-all duration-300 ease-in-out transform origin-center"></span>
                     <span class="background-text-main block w-full transition-all duration-300 ease-in-out transform origin-center"></span>
-                </div>
+                </button>
             </drawer-opener>
         </div>
     </jky-header-actions>
 
 
     {% comment %} 移动端菜单 - 二级主体 {% endcomment %}
-    <drawer-dialog data-close-all style="--drawer-top: var(--header-pos-bottom);" id="Drawer__header_main" placement="right">
+    <drawer-dialog data-close-all style="--drawer-top: var(--header-pos-bottom);" id="Drawer__header_main" placement="right" role="dialog" aria-modal="true" aria-label="{{ 'sections.header.menu' | t | escape }}" tabindex="-1">
         <div class="drawer__overlay"></div>
         <div class="drawer__content">
             <div class="section-container-lg pt-5 pb-5 v5-menu-mobile-content flex flex-col gap-y-6">
@@ -504,7 +580,7 @@
                 {%- endif -%}
 
                 {%- unless section.settings.country_select_header -%}
-                    <div class="v5-header-actions--global v5-header-actions--global__inner h-full flex lg:hidden items-center cursor-pointer">
+                    <div class="v5-header-actions--global v5-header-actions--global__inner h-full flex lg:hidden items-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" role="button" tabindex="0" aria-label="{{ 'general.action_text.local_change_heading' | t | escape }}" aria-haspopup="dialog">
                         {%- render 'icon-global', width: 22, height: 22, color: 'var(--color-text-main)' -%}
                         {%- render 'iso-code', class: 'text-base font-semibold' -%}
                     </div>
@@ -549,7 +625,7 @@
                                                     {%- if child.links.size > 0 -%}
                                                         <div class="flex flex-col gap-y-4 text-base px-3">
                                                             {%- for childlink in child.links -%}
-                                                                <a 
+                                                                <a
                                                                     class="color-text-main text-base font-normal" 
                                                                     href="{{ childlink.url }}"
                                                                     data-ga-event="5.0_top_nav_user_clicks"
@@ -576,11 +652,11 @@
 </div>
 
 <script src="{{ 'header-v5.js' | asset_url }}" async></script>
-<script src="{{ 'menu-down.js' | asset_url }}" defer></script>
-<script src="{{ 'drawer-dialog.js' | asset_url }}" defer></script>
-<script src="{{ 'menu-toggle.js' | asset_url }}" defer></script>
-<script src="{{ 'v5-header-search.js' | asset_url }}" defer></script>
-<script src="{{ 'v5-pictext-cate.js' | asset_url }}" defer></script>
+<script src="{{ 'menu-down.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'drawer-dialog.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'menu-toggle.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'v5-header-search.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'v5-pictext-cate.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 <script src="{{ 'v5-shop-menu.js' | asset_url }}" async></script>
 
 {% schema %}
@@ -651,6 +727,7 @@
         { "type": "text", "id": "user_menu_info_3", "label": "用户菜单信息列表-3" },
         { "type": "text", "id": "user_menu_info_4", "label": "用户菜单信息列表-4" },
         { "type": "text", "id": "user_menu_info_5", "label": "用户菜单信息列表-5" },
+        { "type": "richtext", "id": "privacy_notice", "label": "隐私告知文案" },
         {
             "type": "header",
             "content": "多语言配置"
@@ -708,7 +785,7 @@
         {
             "type": "text_menu",
             "name": "文本菜单",
-            "limit": 2,
+            "limit": 4,
             "settings": [
                 {"type": "link_list", "id": "menu_list", "label": "Menu", "info": "空白菜单项的链接请配置'#'占位"},
                 {"type": "text", "id": "menu_tag", "label": "菜单标签"},

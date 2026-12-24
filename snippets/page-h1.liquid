@@ -10,7 +10,7 @@
   支持的页面模板类型:
   - 普通页面 (page.*)
   - 博客默认页面 (blog)
-  - 产品系列页面 (collection*)
+  - 产品系列页面 (collection*)：跳过隐藏H1输出
   - 首页 (index)
   - 其他页面类型
 {%- enddoc -%}
@@ -19,6 +19,7 @@
   # 初始化模板标记
   assign is_blog_template = false
   assign is_product_template = false
+  assign is_author_metaobject_template = false
 
   # 博客聚合页、分类页、分类详情页、博客详情页均有 显示的H1内容
   assign blog_pages = 'page.blog-v3-index,page.blog-v3-category-list,blog.blog-v3-category-detail,article,article.new,article.new-for-jp' | split: ','
@@ -30,9 +31,14 @@
   if template == 'product' or template contains 'product.'
     assign is_product_template = true
   endif
+
+  # 作者元对象页由 seo-author-template 输出可见 H1，无需全局隐藏 H1
+  if request.page_type == 'metaobject' and metaobject.system.type == 'blog_author_information'
+    assign is_author_metaobject_template = true
+  endif
 %}
 
-{% if is_blog_template == false and is_product_template == false %}
+{% if is_blog_template == false and is_product_template == false and is_author_metaobject_template == false %}
   {% if template contains 'page.' %}
     {% comment %} 普通页面：使用页面标题作为H1内容 {% endcomment %}
     <h1 class="hide">{{ page.title }}</h1>
@@ -40,8 +46,7 @@
     {% comment %} 博客系列默认模板页：使用博客标题作为H1内容 {% endcomment %}
     <h1 class="hide">{{ blog.title }}</h1>
   {% elsif template contains 'collection' %}
-    {% comment %} 产品系列页面：使用系列名称作为H1内容 {% endcomment %}
-    <h1 class="hide">{{ collection.title }}</h1>
+    {% comment %} 产品系列页面：由页面区块提供可见H1，此处不输出隐藏H1 {% endcomment %}
   {% elsif template == 'index' %}
     {% comment %} 首页：使用商店名称作为H1内容 {% endcomment %}
     <h1 class="hide">{{ shop.name }}</h1>

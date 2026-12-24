@@ -1,0 +1,232 @@
+{%- comment -%}
+  公共分期弹窗：添加到 overlay-group 后由各页面入口共用。
+  section.settings 管理自有文案与整体样式，block.settings 管理供应商接入参数。
+  商品、变体和金额由调用入口传入；product 仅供 Shop Pay 服务端表单渲染。
+{%- endcomment -%}
+
+
+{% stylesheet %}
+  installment-overview { display: block; color: #242f20; }
+  installment-overview [hidden] { display: none !important; }
+  /* 普通布局使用 Tailwind；这里处理官方组件内部样式、Shadow Parts 和后台富文本。 */
+  installment-overview klarna-placement { display: block; width: 100%; }
+  installment-overview klarna-placement::part(osm-container) { box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; gap: 10px; align-items: center; }
+  installment-overview klarna-placement::part(osm-badge-container) { flex-shrink: 0; margin: 0; }
+  installment-overview klarna-placement::part(osm-badge) { display: block; width: 64px; height: auto; }
+  installment-overview klarna-placement::part(osm-message) { min-width: 0; margin: 0; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+  installment-overview klarna-placement::part(osm-cta) { font-size: inherit; line-height: inherit; }
+  /* Paidy 自带固定宽度和底部留白，只在本弹窗内归一化，不影响官方详情弹窗。 */
+  installment-overview ._paidy-promotional-messaging { width: 100% !important; max-width: 100%; margin: 0 !important; padding: 0 !important; }
+  installment-overview ._paidy-promotional-messaging > div > div { padding: 0 !important; overflow-wrap: anywhere; }
+  /* Splitit 沿用弹窗字体，颜色通过官方属性传入，保留详情入口和品牌图标。 */
+  installment-overview spt-one-liner { display: block; width: 100%; min-width: 0; font-family: inherit; }
+  /* 仅调整官方 badge 的公开类名，详情弹窗继续使用 Alma 原生样式。 */
+  installment-overview [data-installment-host] .alma-payment-plans-container { box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 4px 0; border: 0; font-family: inherit; color: #242f20; }
+  installment-overview [data-installment-host] .alma-payment-plans-eligibility-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  installment-overview [data-installment-host] .alma-payment-plans-eligibility-options { display: flex; flex-wrap: wrap; min-width: 0; gap: 6px; }
+  installment-overview [data-installment-host] .alma-payment-plans-eligibility-options [role="option"] { min-width: 36px; min-height: 32px; margin: 0; font-family: inherit; font-size: 12px; line-height: 1.2; }
+  installment-overview [data-installment-host] .alma-payment-plans-payment-info { margin-top: 8px; font-family: inherit; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+  installment-overview [data-installment-host] .alma-payment-plans-payment-info p { margin: 0; font-size: inherit; line-height: inherit; }
+  installment-overview [data-installment-host] .alma-payment-plans-payment-info p + p { margin-top: 4px; }
+  installment-overview [data-installment-host] .alma-payment-plans-container [role="option"]:focus-visible,
+  installment-overview [data-installment-host] .alma-payment-plans-know-more-action:focus-visible,
+  installment-overview [data-installment-host] .alma-payment-plans-payment-info:focus-visible { outline: 2px solid #242f20; outline-offset: 2px; }
+  /* 空行退出布局但保留 SDK 可测量的宽度，异步生成内容后可以自动恢复。 */
+  installment-overview [data-installment-empty-row],
+  installment-overview [data-installment-loading-row] { position: absolute; inset-inline: 0; top: 0; opacity: 0; pointer-events: none; }
+  installment-overview jds-dialog {
+    --jds-dialog-bg: #fefeff;
+    --jds-dialog-fg: #242f20;
+    --jds-dialog-radius: 0;
+    --jds-dialog-min-height: 0;
+    --jds-dialog-max-height: calc(100dvh - 64px);
+    --jds-dialog-overlay-bg: rgba(0, 0, 0, 0.67);
+  }
+  /* 标题留在固定区域，正文单独收缩和滚动，不依赖标题的固定高度。 */
+  installment-overview jds-dialog::part(dialog-content) { display: flex; flex-direction: column; min-height: 0; max-height: var(--jds-dialog-max-height); margin: 0; padding: 0; overflow: hidden; }
+  installment-overview .installment-overview__body { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+  /* 自有文案按设计稿限定字号和行高，避免主题标题与富文本默认样式覆盖。 */
+  installment-overview .installment-overview__body h3 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
+  installment-overview .installment-overview__description { font-size: 16px; font-weight: 400; line-height: 1.2; }
+  installment-overview .installment-overview__benefits { padding: 16px; font-size: 14px; font-weight: 400; line-height: 1.2; }
+  installment-overview .installment-overview__note { font-size: 12px; font-weight: 400; line-height: 1.2; }
+  installment-overview jds-dialog::part(dialog-title) {
+    box-sizing: border-box;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-height: 70px;
+    margin: 0;
+    padding: 16px 86px 16px 32px;
+    border-bottom: 1px solid #e5e5e5;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #242f20;
+  }
+  installment-overview jds-dialog::part(dialog-close) { top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; font-size: 24px; color: #242f20; }
+  installment-overview .jds-rte p { margin: 0; font-size: inherit; line-height: inherit; letter-spacing: 0; }
+  installment-overview .installment-overview__benefits p { color: rgba(0, 0, 0, 0.52); }
+  installment-overview .installment-overview__benefits p + p { margin-top: 4px; }
+  installment-overview .installment-overview__benefits p + p:has(strong) { margin-top: 12px; }
+  installment-overview .installment-overview__benefits strong { font-weight: 600; color: #242f20; }
+  @media (max-width: 1023.98px) {
+    /* 移动端沿用 extra 弹窗的底部展开交互，铺满屏宽并保留设计稿底部 40px 留白。 */
+    installment-overview jds-dialog { --jds-dialog-width: 100vw !important; --jds-dialog-max-height: calc(100dvh - 32px); --jds-dialog-overlay-bg: rgba(0, 0, 0, 0.7); }
+    installment-overview jds-dialog[open="true"]::part(dialog-container) { animation: installment-overview-slide-in 550ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    installment-overview jds-dialog::part(dialog-title) { min-height: 52px; padding: 16px 68px 12px 16px; font-size: 18px; }
+    installment-overview jds-dialog::part(dialog-close) { top: 4px; right: 4px; font-size: 20px; }
+    installment-overview .installment-overview__body { gap: 16px; }
+    installment-overview .installment-overview__body h3 { font-size: 16px; line-height: 1.2; }
+    installment-overview .installment-overview__description { font-size: 14px; }
+    installment-overview .installment-overview__benefits { font-size: 12px; }
+    installment-overview .installment-overview__benefits p + p:has(strong) { margin-top: 8px; }
+  }
+  @keyframes installment-overview-slide-in {
+    from { translate: 0 100%; }
+    to { translate: 0 0; }
+  }
+  @media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+    installment-overview jds-dialog[open="true"]::part(dialog-container) { animation: none; }
+  }
+{% endstylesheet %}
+
+<installment-overview
+  id="InstallmentOverview-{{ section.id }}"
+  data-section-id="{{ section.id }}"
+  data-amount="0"
+  data-currency="{{ cart.currency.iso_code | default: shop.currency }}"
+  data-country="{{ localization.country.iso_code }}"
+  data-shop-country="{{ shop.address.country_code }}"
+  data-locale="{{ request.locale.iso_code }}"
+  {% if shop.id == 55005249633 %}data-klarna-locale="de-DE"{% endif %}
+  style="--installment-width: {{ section.settings.dialog_width }}px;"
+>
+  <template data-installment-variants>[]</template>
+  <jds-dialog
+    id="InstallmentDialog-{{ section.id }}"
+    size="extra"
+    caption="{{ section.settings.title | escape }}"
+    aria-label="{{ section.settings.title | escape }}"
+    showclose=""
+    closeicon="close"
+    disablebodyscroll=""
+    style="--jds-dialog-index: 20000; --jds-dialog-width: var(--installment-width);"
+    data-installment-dialog
+  >
+    <div class="installment-overview__body flex flex-col gap-3 px-4 pt-4 pb-10 lg:px-8 lg:pt-6" tabindex="0" role="region" aria-label="{{ section.settings.title | escape }}">
+      <div class="flex flex-col gap-4 lg:gap-8">
+        <div class="flex flex-col gap-3 lg:gap-4">
+          <div class="flex flex-col gap-1.5 lg:gap-3">
+            {%- if section.settings.intro_title != blank -%}<h3 class="m-0 text-base lg:text-[20px] leading-[1.2] lg:leading-[1.1] font-semibold">{{ section.settings.intro_title }}</h3>{%- endif -%}
+            <div class="jds-rte installment-overview__description text-sm lg:text-base leading-[1.2] text-[#595959] lg:opacity-80">{{ section.settings.intro_text }}</div>
+          </div>
+      <div class="installment-overview__plans relative flex flex-col gap-3" data-installment-plans>
+        {%- comment -%} 按后台可见区块顺序展示，具体可用方案由官方组件判断。 {%- endcomment -%}
+        {%- for block in section.blocks -%}
+          {%- liquid
+            # 默认公开标识仅供测试店铺使用，其他店铺使用后台配置或已有 App。
+            assign installment_public_key = block.settings.public_key | strip
+            if installment_public_key == blank and shop.id == 55005249633
+              case block.settings.provider
+                when 'affirm'
+                  assign installment_public_key = 'CG00QHEOOXN9D9NI'
+                when 'paypal'
+                  assign installment_public_key = 'ARZonRAsVMfD8rt6AxLm-ykCYjzcNI7RE1DHtzk_FZNuYVQEBkdTaJ1l4oq4sciMofWaNM_owWP92VMz'
+                when 'klarna'
+                  assign installment_public_key = 'ac2331f4-16bb-5da0-92ca-905d42d651f2'
+              endcase
+            endif
+            # 仅参考文件指定的店铺使用该代理地址，其他店铺优先复用自身 App 注入。
+            assign installment_splitit_script = ''
+            if block.settings.provider == 'splitit' and shop.id == 55005249633
+              assign installment_splitit_script = 'https://cdn.shopify.com/proxy/6da4c7acd8056454fa088038cdfbba4216fa9acf2c292a9c3a4905a58e39a8e1/web-components.splitit.com/upstream.js?shop=jackeryuk.myshopify.com&sp-cache-control=cHVibGljLCBtYXgtYWdlPTkwMA'
+            endif
+          -%}
+          <div class="installment-overview__plan min-w-0 min-h-[38px] rounded-[6px] border border-solid border-[#c3c3be] px-2 py-1.5 text-xs lg:text-sm leading-[1.2]" data-installment-provider data-public-key="{{ installment_public_key | escape }}" data-splitit-default-script="{{ installment_splitit_script | escape }}" data-config="{{ block.settings | json | escape }}" {{ block.shopify_attributes }} hidden>
+            <div id="InstallmentHost-{{ section.id }}-{{ block.id }}" class="min-w-0" data-installment-host>
+              {%- comment -%} Shop Pay 按入口商品地址请求原生表单，其余供应商由 SDK 挂载。 {%- endcomment -%}
+              {%- if block.settings.provider == 'shop_pay' and product != blank -%}
+                {%- assign installment_form_id = 'InstallmentForm-' | append: section.id | append: '-' | append: block.id -%}
+                <div data-installment-payment-terms data-product-id="{{ product.id }}">
+                  {%- form 'product', product, id: installment_form_id -%}
+                    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+                    {{ form | payment_terms }}
+                  {%- endform -%}
+                </div>
+              {%- endif -%}
+            </div>
+          </div>
+        {%- endfor -%}
+      </div>
+      <p class="m-0 text-sm text-[#595959]" data-installment-loading role="status" aria-live="polite" hidden>{{ section.settings.loading_text }}</p>
+      <p class="m-0 text-sm" data-installment-empty role="status" hidden>{{ section.settings.empty_text }}</p>
+        </div>
+      {%- comment -%} 优势说明和底部备注均由后台富文本配置，不拼接进服务商的官方文案。 {%- endcomment -%}
+        <div class="flex flex-col gap-3 lg:gap-4">
+          {%- if section.settings.benefits_title != blank -%}<h3 class="m-0 text-base lg:text-[20px] leading-[1.2] lg:leading-[1.1] font-semibold">{{ section.settings.benefits_title }}</h3>{%- endif -%}
+          {%- if section.settings.benefits_text != blank -%}<div class="jds-rte installment-overview__benefits bg-[#f5f5f3] p-4 text-xs lg:text-sm leading-[1.2]">{{ section.settings.benefits_text }}</div>{%- endif -%}
+        </div>
+      </div>
+      {%- if section.settings.note != blank -%}<div class="jds-rte installment-overview__note text-xs leading-[1.2] text-black/65">{{ section.settings.note }}</div>{%- endif -%}
+    </div>
+  </jds-dialog>
+</installment-overview>
+<script src="{{ 'installment-overview.js' | asset_url }}" defer></script>
+
+
+{% schema %}
+{
+  "name": "统一分期概览",
+  "limit": 1,
+  "settings": [
+    { "type": "paragraph", "content": "添加到 overlay-group。各分期需先在店铺开通；下方分期区块可通过编辑器隐藏或显示，并拖动排序，同一供应商只展示第一个可见区块。币种和语言自动从 Liquid 获取，已有 SDK 优先复用，新初始化默认使用正式环境。" },
+    { "type": "text", "id": "title", "label": "弹窗标题", "default": "Overview of Installment Plans" },
+    { "type": "text", "id": "intro_title", "label": "介绍标题", "default": "Pay over time with flexible installment options." },
+    { "type": "richtext", "id": "intro_text", "label": "介绍正文", "default": "<p>Choose a payment plan that works for you and spread the cost of your purchase into smaller payments.</p>" },
+    { "type": "text", "id": "benefits_title", "label": "优势标题", "default": "Why Pay Over Time?" },
+    { "type": "richtext", "id": "benefits_text", "label": "优势说明", "default": "<p><strong>Lower upfront cost</strong></p><p>Spread your purchase into smaller payments instead of paying the full amount upfront.</p><p><strong>Flexible payment plans</strong></p><p>Choose from available payment options based on your purchase and eligibility.</p><p><strong>Simple checkout experience</strong></p><p>Your payment is processed securely through the selected payment provider.</p><p><strong>Secure payments</strong></p><p>Your payment is processed securely through the selected payment provider.</p>" },
+    { "type": "richtext", "id": "note", "label": "底部备注", "default": "<p>Please note: Installment options, payment terms, interest rates, fees, and eligibility vary by payment provider, market, purchase amount, and customer. Available options will be shown at checkout. Approval is subject to the applicable provider’s terms and conditions.</p>" },
+    { "type": "text", "id": "loading_text", "label": "加载中文案", "default": "Loading payment plans…" },
+    { "type": "text", "id": "empty_text", "label": "无可用方案文案", "default": "No installment plans are available for this selection." },
+    { "type": "range", "id": "dialog_width", "label": "PC 弹窗宽度", "min": 400, "max": 800, "step": 20, "unit": "px", "default": 640 }
+  ],
+  "max_blocks": 7,
+  "blocks": [
+    {
+      "type": "provider",
+      "name": "分期供应商",
+      "settings": [
+        { "type": "select", "id": "provider", "label": "供应商", "options": [
+          { "value": "affirm", "label": "Affirm" },
+          { "value": "klarna", "label": "Klarna" },
+          { "value": "paidy", "label": "Paidy" },
+          { "value": "paypal", "label": "PayPal Pay Later" },
+          { "value": "shop_pay", "label": "Shop Pay Installments" },
+          { "value": "splitit", "label": "Splitit" },
+          { "value": "alma", "label": "Alma" }
+        ], "default": "affirm" },
+        { "type": "text", "id": "public_key", "label": "公开 Client ID / API Key（覆盖值）", "info": "仅测试店铺留空时使用内置默认公开标识。其他店铺填写本站公开标识或复用已有 App / SDK 配置。仅填写公开标识。", "visible_if": "{{ block.settings.provider == 'affirm' or block.settings.provider == 'klarna' or block.settings.provider == 'paypal' }}" },
+        { "type": "checkbox", "id": "paidy_six", "label": "Paidy 支持 6 期", "default": true, "visible_if": "{{ block.settings.provider == 'paidy' }}" },
+        { "type": "checkbox", "id": "paidy_twelve", "label": "Paidy 支持 12 期", "default": true, "visible_if": "{{ block.settings.provider == 'paidy' }}" },
+        { "type": "url", "id": "splitit_script", "label": "Splitit 组件脚本地址（覆盖值）", "info": "优先复用本站已有组件或脚本。留空时参考文件指定店铺使用默认地址，其他店铺等待 App 注入；仅未接入时填写本站脚本地址。", "visible_if": "{{ block.settings.provider == 'splitit' }}" },
+        { "type": "range", "id": "installments", "label": "Splitit 分期期数", "min": 2, "max": 24, "step": 1, "default": 6, "visible_if": "{{ block.settings.provider == 'splitit' }}" },
+        { "type": "text", "id": "splitit_text", "label": "Splitit 分期文案", "default": "Pay with Splitit: {price}/month for {installments} months.", "info": "{price} 为官方生成的每期金额（含货币符号），{installments} 为配置的期数。留空使用默认文案，切换变体时金额自动更新。", "visible_if": "{{ block.settings.provider == 'splitit' }}" },
+        { "type": "text", "id": "merchant_id", "label": "Alma Merchant ID", "info": "分期方案由官方组件根据商户配置和当前金额生成。", "visible_if": "{{ block.settings.provider == 'alma' }}" }
+      ]
+    }
+  ],
+  "presets": [{
+    "name": "统一分期概览",
+    "blocks": [
+      { "type": "provider", "name": "Affirm", "settings": { "provider": "affirm" } },
+      { "type": "provider", "name": "klarna", "settings": { "provider": "klarna" } },
+      { "type": "provider", "name": "Paidy", "settings": { "provider": "paidy" } },
+      { "type": "provider", "name": "Paypal", "settings": { "provider": "paypal" } },
+      { "type": "provider", "name": "Shop Pay", "settings": { "provider": "shop_pay" } },
+      { "type": "provider", "name": "Splitit", "settings": { "provider": "splitit" } },
+      { "type": "provider", "name": "Alma", "settings": { "provider": "alma" } }
+    ]
+  }]
+}
+{% endschema %}

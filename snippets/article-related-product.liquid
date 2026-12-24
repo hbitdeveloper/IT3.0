@@ -1,0 +1,93 @@
+{% doc %}
+  Renders an article related product using a configured variant.
+  @param {metaobject} item - Related product entry.
+  @param {string} index - Unique swiper index.
+{% enddoc %}
+{%- liquid
+  assign variant = item.variant.value
+  assign product = variant.product
+  assign product_title = item.title.value | default: product.title
+  assign product_link = product.url | append: '?variant=' | append: variant.id
+  assign product_images = product.images
+  if variant.featured_image
+    assign variant_images = product.images | where: 'id', variant.featured_image.id
+    assign other_images = product.images | reject: 'id', variant.featured_image.id
+    assign product_images = variant_images | concat: other_images
+  endif
+-%}
+<div class="lg:flex justify-between mb-60 lg:a-mb-16 article-product" data-related-product-rendered data-article-product-carousel data-variant-id="{{ variant.id }}" data-sku="{{ variant.sku }}">
+  <div class="swiper-content">
+    <div class="article-product-fallback">
+      <div class="h-60 lg:a-h-34"></div>
+      {% assign preview_image = product_images | first %}
+      {% if preview_image %}
+        <a href="{{ product_link }}" class="article-product-preview" data-product-image-loading>
+          <img class="w-670 h-670 lg:a-w-380 lg:a-h-380" src="{{ preview_image | image_url: width: 670 }}" alt="{{ preview_image.alt | default: product_title }}" loading="lazy" decoding="async" fetchpriority="low" width="670" height="670">
+        </a>
+      {% endif %}
+      <div class="h-60 lg:a-h-34"></div>
+    </div>
+    <swiper-container
+      class="w-full lg:a-w-380 swiper-{{ index }}"
+      data-article-product-swiper
+      init="false"
+      events-prefix="swiper"
+      loop="true"
+      pagination="true"
+      autoplay-delay="5000"
+      autoplay-disable-on-interaction="false"
+      pagination-type="fraction"
+      style="--swiper-navigation-color: #a5a4a4; --swiper-pagination-color: var(--jds-color-primary);"
+    >
+      {% for image in product_images %}
+        <swiper-slide>
+          <a href="{{ product_link }}">
+            <img class="w-670 h-670 lg:a-w-380 lg:a-h-380" src="{{ image | image_url: width: 670 }}" alt="{{ image.alt | default: product_title }}" loading="lazy" decoding="async" fetchpriority="low" width="670" height="670">
+          </a>
+        </swiper-slide>
+      {% endfor %}
+      <div class="h-60 lg:a-h-34" slot="container-start"></div>
+      <div class="h-60 lg:a-h-34" slot="container-end"></div>
+    </swiper-container>
+    {% if product_images.size > 1 %}
+      <div class="swiper-buttons">
+        <jds-button data-index="{{ index }}" class="swiper-button swiper-button-prev-new" label="Previous" aria-label="Previous"><jds-icon name="arrow-left" class="icon-arrow"></jds-icon></jds-button>
+        <jds-button data-index="{{ index }}" class="swiper-button swiper-button-next-new" label="Next" aria-label="Next"><jds-icon name="arrow-right" class="icon-arrow"></jds-icon></jds-button>
+      </div>
+    {% endif %}
+  </div>
+  <div class="lg:a-w-380 mt-60 lg:a-mt-34 lg:a-mb-34 lg:flex flex-col justify-between swiper-bottom">
+    <div>
+      <a href="{{ product_link }}" class="block">
+        <div class="font-600 text-[#333333] text-34 leading-50 lg:a-text-24 lg:a-leading-32 line-clamp-3">{{ product_title }}</div>
+      </a>
+      <div class="swiper-des mt-3 text-26 leading-38 lg:a-text-16 font-500 lg:a-leading-24 text-[#666] lg:a-mt-13 line-clamp-7 product-{{ index }}-description">
+        {% if item.description.value and item.description.value != blank %}
+          {{ item.description.value | newline_to_br }}
+        {% else %}
+          <div class="rte">{{ product.description }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {%- assign product_btn = blog.metafields.custom.product_btn.value -%}
+    {%- assign product_price = blog.metafields.custom.product_price.value -%}
+    {%- if product_btn != false or product_price == true -%}
+      <div class="article-product-purchase">
+        {%- if product_price == true -%}
+          <div class="article-product-price">
+            <span>{{ variant.price | money }}</span>
+            {%- if variant.compare_at_price > variant.price -%}
+              <del>{{ variant.compare_at_price | money }}</del>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+        {%- if product_btn != false -%}
+          <div class="article-product-actions">
+            <jds-button class="add-to-cart" data-id="{{ variant.id }}" data-sku="{{ variant.sku }}" data-title="{{ product.title }}" data-add-to-cart {% unless variant.available %}disabled{% endunless %}>{{ settings.article_add_to_cart }}</jds-button>
+            <a href="{{ product_link }}" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" class="product-left-btn" data-id="{{ variant.id }}" data-sku="{{ variant.sku }}" data-ga-event="blog_detail_page_user_clicks" data-ga-action="click" data-ga-params-module="Blog Product Display" data-ga-params-title="{{ article.title }}" data-ga-params-position="{{ product.title }}" data-ga-params-button_name="{{ settings.article_learn_more }}" data-ga-params-link="{{ product_link }}">{{ settings.article_learn_more }}</a>
+          </div>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+  </div>
+</div>
