@@ -56,6 +56,7 @@
     if block.settings.full_width
       assign btn_custom_style = btn_custom_style | append: '--jds-btn-display: block;'
     endif
+
     # 智能选购弹窗
     assign enable_smart_recommend = false
     if block.settings.dialog_type == 'special' and block.settings.special_dialog_type == 'smart_recommend'
@@ -70,11 +71,16 @@
   endif
 -%}
 
+{% comment %} 开启自定义按钮内边距时，直接将左右内边距清零，用于与上方文案左对齐 {% endcomment %}
+{%- if block.settings.custom_btn_padding and block.settings.variant == 'text' -%}
+  {%- capture btn_pad_vars -%}--jds-btn-{{ block.settings.size | default: 'large' }}-padding-horizontal: 0px;{%- endcapture -%}
+{%- endif -%}
+
 {% if show_module == true %}
   <div id="{{ block.id }}" {{ block.shopify_attributes }} class="block-btn-and-dialog {{ custom_class }}">
     <jds-button
       class="section-padding {{ animated_class }} {{ disable_on_hover_class }}"
-      style="{{ btn_custom_style }}{{ style }}"
+      style="{{ btn_custom_style }}{{ style }}{{ btn_pad_vars }}"
       variant="{{block.settings.variant}}"
       kind="{{block.settings.kind}}"
       size="{{block.settings.size}}"
@@ -102,7 +108,7 @@
       {% render 'plugin-v5-help-you-choose-modal-global', compare_id: block.settings.smart_recommend_compare_id  %}
     {% endif %}
 
-    <script>
+    <script type="module">
       document.addEventListener('DOMContentLoaded', () => {
         const button = document.querySelector('#{{ block.id }} jds-button');
         if (!button) return;
@@ -136,6 +142,43 @@
         }
 
         button.addEventListener('click', () => {
+          // 取按钮文案（jds-button 的 label / 渲染内容，均可作为 button_name）
+          const btnText = button.getAttribute('label') || (button.textContent || '').trim() || {{ block.settings.content | json }};
+          /**
+           * 取 banner_name：按钮之前最近的 v-heading-content 副标题文案
+           * 1. 优先在所属 V-Tabs 容器 / section 内查找（避免跨区块误取）
+           * 2. 同一作用域内取「文档顺序中最靠前且位于按钮之前」的副标题
+           * 3. 没有副标题时回退到标题文案
+           */
+          const getBannerName = (el) => {
+            if (!el) return '';
+            const scope = el.closest('.blocks-tabs-sections') || el.closest('.shopify-section') || document.body;
+            const pick = (selector) => {
+              const items = Array.from(scope.querySelectorAll(selector));
+              // 从后往前找最后一个位于 button 之前的节点，即为「前面最近的一个」
+              for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                if (!item) continue;
+                const elFollowsItem = (item.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+                if (elFollowsItem) {
+                  const headings = item.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]');
+                  const texts = Array.from(headings).map((heading) => (heading.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+                  return [...new Set(texts.length ? texts : [(item.textContent || '').replace(/\s+/g, ' ').trim()])].join(' ');
+                }
+              }
+              return '';
+            };
+            return pick('.blocks-content-subheading') || pick('.blocks-content-heading') || '';
+          };
+          const bannerName = getBannerName(button);
+
+          // 数据埋码
+          gaPushDataLayer('global_component_click', {
+            "module": "content_banner",
+            "button_name": btnText,
+            "banner_name": bannerName
+          })
+
           if ({{ use_block_dialog_logic | json }} !== true) return;
           if ('{{ block.settings.dialog_type }}' === 'common') {
             document.querySelector('jds-dialog#{{ block.id }}')?.setAttribute('open', true);
@@ -305,6 +348,14 @@
       "id": "full_width",
       "label": "是否全宽按钮",
       "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "custom_btn_padding",
+      "label": "按钮边距",
+      "default": false,
+      "info": "开启后按钮左右内边距为0",
+      "visible_if": "{{ block.settings.variant == 'text' }}"
     },
     {
       "type": "text",
