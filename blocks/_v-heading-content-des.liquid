@@ -8,7 +8,7 @@
 
   # 判断是否为德国、法国、荷兰站点
   assign is_eu_site = false
-  if shop.id == 57272172741 or shop.id == 64525172955 or shop.id == 75730714917 or shop.id == 69511053598 or shop.id == 6506092962
+  if shop.id == 57272172741 or shop.id == 64525172955 or shop.id == 75730714917 or shop.id == 69511053598 or shop.id == 65060929623
     assign is_eu_site = true
   endif
 
@@ -23,6 +23,16 @@
   endif
 
   if show_module == true
+    capture pc_heading_html
+      render 'v-richtext-inline-content', content: block.settings.heading
+    endcapture
+    assign pc_heading_html = pc_heading_html | strip
+
+    capture mb_heading_html
+      render 'v-richtext-inline-content', content: block.settings.mb_heading
+    endcapture
+    assign mb_heading_html = mb_heading_html | strip
+
     # 历史数据配置 转换为 新class
     capture text_size
       render 'v-font-size-class', fs: block.settings.heading_size, default_class: 'text_b1'
@@ -30,7 +40,12 @@
 
     # 排版
     assign pc_heading_class = text_size | strip
+    # 自定义行高
+    assign pc_line_height = block.settings.line_height
+
     assign mb_heading_class = block.settings.mb_heading_size
+    # 自定义行高
+    assign mb_line_height = block.settings.mb_line_height
 
     assign mb_content_type = block.settings.mb_content_type | default: 'default'
     if mb_content_type == 'default'
@@ -106,26 +121,26 @@
   >
     <div class="flex flex-wrap items-center gap-x-2 gap-y-2 {{ justify_class }}">
       <div
-        class="hidden lg:inline-block jds-rte {{ pc_heading_class }}"
+        class="hidden lg:inline-block jds-rte km-desc-pc {{ pc_heading_class }} {% if pc_line_height != blank and pc_line_height > 1 %}!leading-[var(--line-height)]{% endif %}"
         {% if pc_style != blank %}
-          style="{{ pc_style }}"
+          style="{{ pc_style }};{% if pc_line_height != blank and pc_line_height > 1 %}--line-height: {{ pc_line_height }};{% endif %}"
         {% endif %}
       >
-        {{ block.settings.heading | newline_to_br }}
+        {{ pc_heading_html }}
       </div>
       <div
-        class="inline-block lg:hidden jds-rte {{ mb_heading_class }}"
+        class="inline-block lg:hidden jds-rte km-desc-mb {{ mb_heading_class }} {% if mb_line_height != blank and mb_line_height > 1 %}!leading-[var(--mb-line-height)]{% endif %}"
         {% if mb_style != blank %}
-          style="{{ mb_style }}"
+          style="{{ mb_style }};{% if mb_line_height != blank and mb_line_height > 1 %}--mb-line-height: {{ mb_line_height }};{% endif %}"
         {% endif %}
       >
-        {{ block.settings.mb_heading | newline_to_br }}
+        {{ mb_heading_html }}
       </div>
       {%- if desc_suffix_image != blank -%}
         <div class="shrink-0">
           <img
             src="{{ desc_suffix_image | image_url: width: 160 }}"
-            alt="{{ desc_suffix_image.alt | escape }}"
+            alt="{{ desc_suffix_image.alt | default: '' | escape }}"
             loading="lazy"
             class="block h-auto max-w-full"
           >
@@ -343,6 +358,12 @@
       "label": "字号"
     },
     {
+      "type": "number",
+      "id": "line_height",
+      "label": "自定义行高",
+      "info": "不设置将使用选中字号的行高。值必须大于1才生效"
+    },
+    {
       "type": "select",
       "id": "font_weight",
       "options": [
@@ -410,6 +431,13 @@
       ],
       "default": "jds-rte-b1",
       "label": "MB字号",
+      "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_content_type == 'custom' }}"
+    },
+    {
+      "type": "number",
+      "id": "mb_line_height",
+      "label": "MB自定义行高",
+      "info": "不设置将使用选中字号的行高。值必须大于1才生效",
       "visible_if": "{{ settings.customize_vcomponents == true and block.settings.mb_content_type == 'custom' }}"
     },
     {

@@ -1,0 +1,596 @@
+
+{%- liquid
+  assign b = block.settings
+  assign pause_all_dom = '#mfj-' | append: section.id
+
+  # PC 栅格：按 V5 版心 1320px 计算（不随 swiper 拉满 100vw 变化）
+  # 4=小(3张) 6=中(2张) 8=大(1.5张) 12=超大(1张)
+  assign pc_cols = b.pc_grid_cols | default: 4
+  if pc_cols == '12'
+    assign pc_per_row = 1
+  elsif pc_cols == '8'
+    assign pc_per_row = 1.5
+  elsif pc_cols == '6'
+    assign pc_per_row = 2
+  else
+    assign pc_per_row = 3
+  endif
+  assign pc_gap_total = pc_per_row | minus: 1.0 | times: 24
+  assign pc_w_px = 1320 | minus: pc_gap_total | divided_by: pc_per_row
+
+  assign pc_video = b.video
+  assign pc_poster = b.poster
+  if b.poster == blank
+    assign pc_poster = b.video.preview_image
+  endif
+
+  assign mb_video = b.mobile_video
+  assign mb_poster = b.mobile_poster
+  if b.mobile_poster == blank
+    assign mb_poster = b.mobile_video.preview_image
+  endif
+
+  assign media_alt = b.media_alt | default: pc_poster.alt | default: 'video poster' | escape
+
+  # 图标：分端上传，一端未传则 fallback 到另一端
+  assign pc_icon = b.pc_icon_img
+  assign mb_icon = b.mb_icon_img
+  if pc_icon == blank and mb_icon != blank
+    assign pc_icon = mb_icon
+  endif
+  if mb_icon == blank and pc_icon != blank
+    assign mb_icon = pc_icon
+  endif
+
+  # 图标对齐 class
+  assign icon_align_class = 'mr-auto'
+  if b.icon_align == 'center'
+    assign icon_align_class = 'mx-auto'
+  elsif b.icon_align == 'right'
+    assign icon_align_class = 'ml-auto'
+  endif
+
+  assign vdlg_pc_full = b.dialog_video_pc
+  assign vdlg_pc_youtube = b.dialog_video_pc_youtube
+  assign vdlg_mb_full = b.dialog_video_mb
+  assign vdlg_mb_youtube = b.dialog_video_mb_youtube
+  assign vdlg_muted = b.dialog_video_muted
+  assign vdlg_ratio = b.dialog_ratio | default: '16_9'
+
+  if vdlg_pc_youtube != blank
+    capture vdlg_pc_tag
+      echo '<iframe style="width:100%;height:100%;object-fit:contain;" src="https://www.youtube.com/embed/' | append: vdlg_pc_youtube.id | append: '?enablejsapi=1&autoplay=1&branding=0&cc_load_policy=0&autohide=0&modestbranding=1&playsinline=1&rel=0&showinfo=0&controls=1'
+      if vdlg_muted
+        echo '&mute=1'
+      endif
+      echo '" class="js-youtube" allow="autoplay; encrypted-media" allowfullscreen title="' | append: media_alt | append: '"></iframe>'
+    endcapture
+  elsif vdlg_pc_full != blank
+    capture vdlg_pc_tag
+      echo vdlg_pc_full | video_tag: image_size: '1102x', autoplay: true, muted: vdlg_muted, controls: true, controlsList: 'nodownload', style: 'width:100%;height:100%;object-fit:contain;'
+    endcapture
+  endif
+
+  if vdlg_mb_youtube != blank
+    capture vdlg_mb_tag
+      echo '<iframe style="width:100%;height:100%;object-fit:contain;" src="https://www.youtube.com/embed/' | append: vdlg_mb_youtube.id | append: '?enablejsapi=1&autoplay=1&branding=0&cc_load_policy=0&autohide=0&modestbranding=1&playsinline=1&rel=0&showinfo=0&controls=1'
+      if vdlg_muted
+        echo '&mute=1'
+      endif
+      echo '" class="js-youtube" allow="autoplay; encrypted-media" allowfullscreen title="' | append: media_alt | append: '"></iframe>'
+    endcapture
+  elsif vdlg_mb_full != blank
+    capture vdlg_mb_tag
+      echo vdlg_mb_full | video_tag: image_size: '750x', autoplay: true, muted: vdlg_muted, controls: true, controlsList: 'nodownload', style: 'width:100%;height:100%;object-fit:contain;'
+    endcapture
+  endif
+-%}
+
+<style>
+    #{{ block.id }} .video-play-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    @media (max-width: 1023.98px) {
+        #{{ block.id }} .video-play-btn svg,
+        #{{ block.id }} .video-play-btn span {
+            opacity: 0.7;
+        }
+    }
+    @media (min-width: 1024px) {
+        #{{ block.id }} .video-play-btn {
+            display: none !important;
+        }
+    }
+
+    /* 隐藏 viewport-video 的浮动操作按钮（静音/暂停），双端都不展示 */
+    #{{ block.id }} .video-turn-on-btn,
+    #{{ block.id }} .video-turn-off-btn,
+    #{{ block.id }} .video-turn-pause-btn,
+    #{{ block.id }} .video-turn-play-btn {
+        display: none !important;
+    }
+
+    /* PC 悬浮播放：本地视频铺满卡片（无上下黑边）、由中心向外扩散 */
+    @media (min-width: 1024px) {
+        #{{ block.id }} viewport-video video {
+            transform: scale(1);
+            transform-origin: center center;
+            transition: transform 0.6s ease;
+            will-change: transform;
+        }
+        #{{ block.id }}.is-video-hovering viewport-video video {
+            object-fit: cover;
+            transform: scale(1.1);
+        }
+    }
+
+    #{{ block.id }} .km-card-content {
+        pointer-events: none;
+    }
+    #{{ block.id }} .km-card-content .blocks-button-group {
+        pointer-events: auto;
+    }
+
+    /* 标题/描述 2 行省略号：分端应用避免覆盖 hidden/inline-block 切换 */
+    @media (min-width: 1024px) {
+        #{{ block.id }} .km-card-content .km-desc-pc,
+        #{{ block.id }} .km-card-content .km-title-pc {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
+        }
+    }
+    @media (max-width: 1023.98px) {
+        #{{ block.id }} .km-card-content .km-desc-mb,
+        #{{ block.id }} .km-card-content .km-title-mb {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
+        }
+    }
+
+    /* ===== 弹窗视频播放器样式（全局：dialog 由 JS append 到 body，不在卡片 DOM 内） ===== */
+    jds-dialog.v5-know-more-video-dialog::part(close-button) {
+        position: fixed;
+        z-index: calc(var(--jds-dialog-index) + 1);
+        cursor: pointer;
+        color: rgba(255, 255, 255, 0.5);
+    }
+    jds-dialog.v5-know-more-video-dialog::part(content-wrap) {
+        position: fixed;
+        z-index: calc(var(--jds-dialog-index) + 1);
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: rgba(0, 0, 0, 1);
+    }
+    @media (min-width: 1024px) {
+        jds-dialog.v5-know-more-video-dialog::part(close-button) {
+            right: 1.5rem;
+            top: 1.5rem;
+            font-size: 2.5rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.pc_ratio_16_9::part(content-wrap) {
+            width: 68.875rem;
+            height: 38.75rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.pc_ratio_1_1::part(content-wrap) {
+            width: 38.75rem;
+            height: 38.75rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.pc_ratio_9_16::part(content-wrap) {
+            width: 21.796875rem;
+            height: 38.75rem;
+        }
+    }
+    @media (max-width: 1023.98px) {
+        jds-dialog.v5-know-more-video-dialog::part(close-button) {
+            right: 1.25rem;
+            top: 1.25rem;
+            font-size: 2.5rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.mb_ratio_16_9::part(content-wrap) {
+            width: 23.4375rem;
+            height: 13.18359375rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.mb_ratio_1_1::part(content-wrap) {
+            width: 23.4375rem;
+            height: 23.4375rem;
+        }
+        jds-dialog.v5-know-more-video-dialog.mb_ratio_9_16::part(content-wrap) {
+            width: 17.578125rem;
+            height: 31.25rem;
+        }
+    }
+</style>
+
+<div
+  id="{{ block.id }}"
+  class="swiper-slide h-[22.5rem] lg:h-[33.5rem] w-[16.875rem] overflow-hidden relative shrink-0"
+  style="--pc-w: {{ pc_w_px | divided_by: 16 | append: 'rem' }};"
+  {{ block.shopify_attributes }}
+>
+    {% comment %} ===== 媒体层（仅本地视频） ===== {% endcomment %}
+    <div class="video-box hidden lg:block w-full h-full">
+        {%- if pc_video != blank -%}
+            {%- render 'viewport-video',
+                pauseAllDOM: pause_all_dom,
+                url: pc_video,
+                observe: false,
+                poster: pc_poster,
+                autoplay: false,
+                loop: section.settings.video_loop,
+                controls: false,
+                show_muted_button: true,
+                show_pause_button: true
+            -%}
+        {%- elsif pc_poster != blank -%}
+            <img class="w-full h-full object-cover" src="{{ pc_poster | image_url: width: 656 }}" alt="{{ media_alt }}" loading="lazy" width="656" height="368">
+        {%- else -%}
+            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-full h-full' }}
+        {%- endif -%}
+    </div>
+
+    <div class="video-box block lg:hidden w-full h-full">
+        {%- if mb_video != blank -%}
+            {%- render 'viewport-video',
+                pauseAllDOM: pause_all_dom,
+                url: mb_video,
+                observe: false,
+                poster: mb_poster,
+                autoplay: false,
+                loop: section.settings.video_loop,
+                controls: false,
+                show_muted_button: true,
+                show_pause_button: true
+            -%}
+        {%- elsif mb_poster != blank -%}
+            <img class="w-full h-full object-cover" src="{{ mb_poster | image_url: width: 540 }}" alt="{{ media_alt }}" loading="lazy" width="540" height="304">
+        {%- else -%}
+            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-full h-full' }}
+        {%- endif -%}
+    </div>
+
+    {%- if b.show_mask -%}
+        {%- assign mask_alpha = b.mask_opacity | default: 60 | divided_by: 100.0 -%}
+        <div class="absolute inset-x-0 bottom-0 h-1/2 z-[1] pointer-events-none"
+             style="background: linear-gradient(to top, {{ b.mask_color | default: '#000000' }} 0%, transparent 100%); opacity: {{ mask_alpha }};"></div>
+    {%- endif -%}
+
+    <div
+      class="km-card-content absolute z-[2] left-4 right-4 bottom-4 lg:left-6 lg:right-6 lg:bottom-6"
+      data-video-dialog-ratio="{{ vdlg_ratio }}"
+      data-video-dialog-muted="{{ vdlg_muted }}"
+    >
+        {%- if vdlg_pc_tag != blank -%}<template pc-video>{{ vdlg_pc_tag }}</template>{%- endif -%}
+        {%- if vdlg_mb_tag != blank -%}<template mb-video>{{ vdlg_mb_tag }}</template>{%- endif -%}
+        {%- if pc_icon != blank or mb_icon != blank -%}
+          {%- assign fallback_icon = pc_icon | default: mb_icon -%}
+          <picture>
+            {%- if pc_icon != blank -%}
+              <source media="(min-width: 1024px)" srcset="{{ pc_icon | image_url: height: 68 }}">
+            {%- endif -%}
+            {%- if mb_icon != blank -%}
+              <source media="(max-width: 1023.98px)" srcset="{{ mb_icon | image_url: height: 68 }}">
+            {%- endif -%}
+            <img
+              src="{{ fallback_icon | image_url: height: 68 }}"
+              alt="{{ fallback_icon.alt | default: media_alt | escape }}"
+              width="{{ fallback_icon.width }}"
+              height="{{ fallback_icon.height }}"
+              class="block h-[1.5rem] lg:h-[2rem] w-auto object-contain {{ icon_align_class }}"
+              loading="lazy"
+              decoding="async"
+            >
+          </picture>
+        {%- endif -%}
+        {% content_for 'blocks' %}
+    </div>
+</div>
+
+{% schema %}
+{
+  "name": "视频卡片",
+  "tag": null,
+  "blocks": [{ "type": "v-heading-content" }, { "type": "_button-group" }],
+  "settings": [
+    {
+      "type": "text",
+      "id": "media_alt",
+      "label": "媒体 alt 文案",
+      "info": "用于封面图 alt 与弹窗视频标题，不配置时取封面图自带 alt"
+    },
+    {
+      "type": "header",
+      "content": "icon/logo图标设置"
+    },
+    {
+      "type": "image_picker",
+      "id": "pc_icon_img",
+      "label": "PC端图标",
+      "info": "PC端高度 32px，MB端高度 24px，宽度按比例自适应（内容上方）"
+    },
+    {
+      "type": "image_picker",
+      "id": "mb_icon_img",
+      "label": "MB端图标",
+      "info": "MB端高度 24px，PC端高度 32px，宽度按比例自适应（内容上方）"
+    },
+    {
+      "type": "select",
+      "id": "icon_align",
+      "label": "图标对齐方式",
+      "options": [
+        { "value": "left", "label": "左对齐" },
+        { "value": "center", "label": "居中" },
+        { "value": "right", "label": "右对齐" }
+      ],
+      "default": "left",
+      "visible_if": "{{ block.settings.pc_icon_img != blank or block.settings.mb_icon_img != blank }}"
+    },
+    {
+      "type": "header",
+      "content": "PC端预览视频配置(只支持本地视频)"
+    },
+    {
+      "type": "video",
+      "id": "video",
+      "label": "视频",
+      "info": "建议10M以内，支持 MP4、WEBM、MOV 格式"
+    },
+    {
+      "type": "image_picker",
+      "id": "poster",
+      "label": "视频封面图",
+      "info": "不配置默认取视频封面（仅本地视频有效），建议尺寸：424 x 536"
+    },
+    {
+      "type": "header",
+      "content": "M端预览视频配置(只支持本地视频)"
+    },
+    {
+      "type": "video",
+      "id": "mobile_video",
+      "label": "视频"
+    },
+    {
+      "type": "image_picker",
+      "id": "mobile_poster",
+      "label": "视频封面图",
+      "info": "不配置默认取视频封面（仅本地视频有效），建议尺寸：540 x 720"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_dialog_video",
+      "label": "启用弹窗视频配置",
+      "info": "配合按钮组配置弹框",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "弹窗视频配置",
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "select",
+      "id": "dialog_ratio",
+      "label": "弹窗视频比例",
+      "options": [
+        { "value": "16_9", "label": "16:9 横版" },
+        { "value": "1_1", "label": "1:1 方形" },
+        { "value": "9_16", "label": "9:16 竖版" }
+      ],
+      "default": "16_9",
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "dialog_video_muted",
+      "label": "弹窗视频静音播放",
+      "default": true,
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "video",
+      "id": "dialog_video_pc",
+      "label": "PC弹窗视频（本地）",
+      "info": "与 Youtube 二选一，同时配置时优先 Youtube；未配置时 PC 端兜底使用 MB 视频",
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "video_url",
+      "id": "dialog_video_pc_youtube",
+      "label": "PC弹窗视频（Youtube）",
+      "accept": ["youtube"],
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "video",
+      "id": "dialog_video_mb",
+      "label": "MB弹窗视频（本地）",
+      "info": "与 Youtube 二选一，同时配置时优先 Youtube；未配置时 MB 端兜底使用 PC 视频",
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "video_url",
+      "id": "dialog_video_mb_youtube",
+      "label": "MB弹窗视频（Youtube）",
+      "accept": ["youtube"],
+      "visible_if": "{{ block.settings.enable_dialog_video == true }}"
+    },
+    {
+      "type": "header",
+      "content": "卡片大小（仅PC端，H5为固定宽度轮播）"
+    },
+    {
+      "type": "select",
+      "id": "pc_grid_cols",
+      "label": "PC端",
+      "options": [
+        { "value": "4", "label": "小" },
+        { "value": "6", "label": "中" },
+        { "value": "8", "label": "大" },
+        { "value": "12", "label": "超大" }
+      ],
+      "default": "4"
+    },
+    {
+      "type": "header",
+      "content": "蒙版设置"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_mask",
+      "label": "显示自下向上蒙版",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "mask_color",
+      "label": "蒙版颜色",
+      "default": "#000000"
+    },
+    {
+      "type": "range",
+      "id": "mask_opacity",
+      "label": "蒙版不透明度",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "%",
+      "default": 60
+    }
+  ],
+  "presets": [
+    {
+      "name": "视频卡片",
+      "settings": {
+        "pc_icon_img": "shopify://shop_images/Vector.svg",
+        "icon_align": "left",
+        "pc_grid_cols": "4",
+        "show_mask": true,
+        "mask_color": "#000000",
+        "mask_opacity": 60
+      },
+      "blocks": [
+        {
+          "type": "v-heading-content",
+          "settings": {
+            "page_width": "w-full",
+            "content_width": "content_full",
+            "padding_top": 0,
+            "padding_bottom": 0,
+            "padding_left": 0,
+            "padding_right": 0,
+            "mb_padding_type": "custom",
+            "padding_top_mb": 0,
+            "padding_bottom_mb": 0,
+            "padding_left_mb": 0,
+            "padding_right_mb": 0,
+            "radius_1": 0,
+            "radius_2": 0,
+            "radius_3": 0,
+            "radius_4": 0
+          },
+          "blocks": [
+            {
+              "type": "_v-heading-content-heading",
+              "settings": {
+                "heading": "<p>卡片标题pc</p>",
+                "mb_heading": "<p>卡片标题m</p>",
+                "padding_top": 8,
+                "padding_bottom": 8,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "default",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0,
+                "alignment": "left",
+                "alignment_mb": "left",
+                "text_color": "#ffffff",
+                "heading_size": "heading_4",
+                "mb_content_type": "custom",
+                "mb_heading_size": "heading_5"
+              }
+            },
+            {
+              "type": "_v-heading-content-des",
+              "settings": {
+                "heading": "<p>卡片描述文案pc</p>",
+                "mb_heading": "<p>卡片描述文案m</p>",
+                "padding_top": 0,
+                "padding_bottom": 8,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "default",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0,
+                "alignment": "left",
+                "alignment_mb": "left",
+                "text_color": "#ffffff",
+                "heading_size": "text_b2",
+                "mb_content_type": "custom",
+                "mb_heading_size": "jds-rte-b3"
+              }
+            }
+          ]
+        },
+        {
+          "type": "_button-group",
+          "settings": {
+            "page_width": "w-full",
+            "pc_content_align": "left",
+            "mb_content_align": "left",
+            "padding_top": 0,
+            "padding_bottom": 0,
+            "padding_left": 0,
+            "padding_right": 0,
+            "mb_padding_type": "default",
+            "padding_top_mb": 0,
+            "padding_bottom_mb": 0,
+            "padding_left_mb": 0,
+            "padding_right_mb": 0
+          },
+          "blocks": [
+            {
+              "type": "_button-group-btn-and-dialog",
+              "settings": {
+                "content": "shop now",
+                "variant": "text",
+                "animated": false,
+                "interaction": "default",
+                "kind": "custom",
+                "custom_color": "#FD5000",
+                "custom_text_color": "#FFFFFF",
+                "disable_on_hover": true,
+                "size": "large",
+                "full_width": false,
+                "custom_btn_padding": true,
+                "icon": "arrow-right-long",
+                "icon_position": "next",
+                "dialog_type": "special",
+                "special_dialog_type": "other",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}
