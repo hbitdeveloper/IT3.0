@@ -1,0 +1,318 @@
+{% comment %} 单个按钮 - 仅用于唤起 Home Energy Storage 弹窗模式 {% endcomment %}
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+{%- endcapture -%}
+
+{%- liquid
+  # 动效class
+  assign animated_class = ''
+  if block.settings.variant == 'primary' and block.settings.animated
+    assign animated_class = 'jds-animate'
+  endif
+
+  # 是否禁用hover效果
+  if block.settings.disable_on_hover
+    assign disable_on_hover_class = 'disable-on-hover'
+  else
+    assign disable_on_hover_class = ''
+  endif
+
+  # 是否展示icon图标
+  assign show_icon = false
+  if block.settings.icon != blank and animated_class != 'jds-animate'
+    assign show_icon = true
+  endif
+
+  assign btn_custom_style = ''
+  assign button_kind = block.settings.kind
+  if block.settings.kind == 'custom'
+    if block.settings.custom_color != blank
+      assign btn_custom_style = '--jds-btn-custom-color:' | append: block.settings.custom_color | append: ';'
+    endif
+    if block.settings.custom_text_color != blank
+      assign btn_custom_style = btn_custom_style | append: '--jds-btn-primary-custom-text-color:' | append: block.settings.custom_text_color | append: ';'
+    endif
+  endif
+  if block.settings.background_color != blank
+    assign button_kind = 'custom'
+    assign btn_custom_style = btn_custom_style | append: '--jds-btn-custom-color:' | append: block.settings.background_color | append: ';'
+  endif
+  if block.settings.full_width
+    assign btn_custom_style = btn_custom_style | append: '--jds-btn-display: block;'
+  endif
+-%}
+
+<div id="{{ block.id }}" {{ block.shopify_attributes }} class="block-btn-energy-storage">
+  <jds-button
+    class="section-padding {{ animated_class }} {{ disable_on_hover_class }}"
+    style="{{ btn_custom_style }}{{ style }}"
+    variant="{{block.settings.variant}}"
+    kind="{{ button_kind }}"
+    size="{{block.settings.size}}"
+    iconposition="{{ block.settings.icon_position }}"
+    interaction="{{ block.settings.interaction | default: 'default' }}"
+    label="{{ block.settings.content }}"
+    {% comment %} 非动效的按钮 展示对应icon图标 {% endcomment %}
+    {% if show_icon %}
+      icon="{{block.settings.icon}}"
+    {% endif %}
+    {% comment %} 实现胶囊动效按钮 箭头 {% endcomment %}
+    {% if animated_class == 'jds-animate' %}
+      icon="arrow-right-long"
+      icon-mode="capsule"
+    {% endif %}
+  >
+    {{- block.settings.content -}}
+  </jds-button>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.querySelector('#{{ block.id }} jds-button');
+    if (!button) return;
+
+    button.addEventListener('click', () => {
+      // 优先调用 v5-home-energy-storage 暴露的弹窗打开方法
+      if (window.Jackery && typeof window.Jackery.openHomeEnergyModal === 'function') {
+        const scrollingElement = document.scrollingElement || document.documentElement;
+        const currentScrollTop = scrollingElement.scrollTop || window.pageYOffset || 0;
+        window.Jackery.openHomeEnergyModal(button, currentScrollTop);
+        return;
+      }
+
+      // 若全局方法缺失，但页面上已存在弹窗 DOM，则直接切换显隐
+      const modal = document.querySelector('[data-home-energy-modal]');
+      const overlay = document.querySelector('[data-home-energy-overlay]');
+      if (modal && overlay) {
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+        overlay.classList.remove('hidden');
+        document.documentElement.classList.add('no-scroll');
+        return;
+      }
+
+      console.warn(
+        '[energy-storage-btn] 未找到 v5-home-energy-storage 弹窗。请确认：' +
+        '1) 当前页面已添加 v5-home-energy-storage section；' +
+        '2) 该 section 已开启「是否为弹窗模式」(is_popup_mode)。'
+      );
+    });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "按钮-储能弹窗",
+  "tag": null,
+  "settings": [
+    {
+      "type": "header",
+      "content": "按钮配置"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "按钮背景颜色"
+    },
+    {
+      "type": "text",
+      "id": "content",
+      "default": "Calculate Your Needs",
+      "label": "按钮文本"
+    },
+    {
+      "type": "select",
+      "id": "variant",
+      "label": "按钮变体",
+      "default": "primary",
+      "options": [
+        {
+          "value": "primary",
+          "label": "实心按钮"
+        },
+        {
+          "value": "secondary",
+          "label": "空心按钮"
+        },
+        {
+          "value": "text",
+          "label": "文本按钮"
+        }
+      ]
+    },
+    {
+      "type": "checkbox",
+      "id": "animated",
+      "label": "实心按钮悬浮动画",
+      "default": false,
+      "info": "仅在变体为【实心胶囊】时生效",
+      "visible_if": "{{block.settings.variant=='primary'}}"
+    },
+    {
+      "type": "select",
+      "id": "interaction",
+      "label": "实心按钮交互类型",
+      "default": "default",
+      "options": [
+        {
+          "value": "default",
+          "label": "默认"
+        },
+        {
+          "value": "shine",
+          "label": "扫光"
+        }
+      ],
+      "info": "仅在变体为【实心胶囊】时生效",
+      "visible_if": "{{block.settings.variant=='primary'}}"
+    },
+    {
+      "type": "checkbox",
+      "id": "disable_on_hover",
+      "label": "PC端悬浮按钮无交互",
+      "default": false,
+      "info": "特别提醒：【空心胶囊】时生效，防止配置【白色按钮】时交互异常",
+      "visible_if": "{{block.settings.variant=='secondary'}}"
+    },
+    {
+      "type": "select",
+      "id": "kind",
+      "label": "按钮颜色类型",
+      "default": "default",
+      "options": [
+        {
+          "value": "default",
+          "label": "默认"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "custom_color",
+      "label": "按钮颜色",
+      "default": "#fd5000",
+      "visible_if": "{{block.settings.kind=='custom'}}"
+    },
+    {
+      "type": "color",
+      "id": "custom_text_color",
+      "label": "按钮文本颜色",
+      "default": "#FFFFFF",
+      "info": "【实心胶囊】时生效",
+      "visible_if": "{{block.settings.kind=='custom' and block.settings.variant=='primary'}}"
+    },
+    {
+      "type": "select",
+      "id": "size",
+      "label": "按钮尺寸",
+      "default": "large",
+      "options": [
+        {
+          "value": "extra",
+          "label": "特大"
+        },
+        {
+          "value": "large",
+          "label": "大"
+        },
+        {
+          "value": "medium",
+          "label": "中"
+        },
+        {
+          "value": "small",
+          "label": "小"
+        }
+      ]
+    },
+    {
+      "type": "checkbox",
+      "id": "full_width",
+      "label": "是否全宽按钮",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "icon",
+      "label": "按钮内图标",
+      "info": "设置图标名称，可通过 [Jackery设计系统图标库](https://design.jackery.com/icons/) 查看",
+      "visible_if": "{{block.settings.animated == false or block.settings.variant != 'primary'}}"
+    },
+    {
+      "type": "select",
+      "id": "icon_position",
+      "label": "图标位置",
+      "default": "next",
+      "options": [
+        {
+          "value": "prev",
+          "label": "图标在文本前"
+        },
+        {
+          "value": "next",
+          "label": "图标在文本后"
+        }
+      ],
+      "visible_if": "{{block.settings.icon != blank and block.settings.animated == false or block.settings.variant != 'primary'}}"
+    },
+    {
+      "type": "header",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "content": "内边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "label": "上边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "label": "下边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_left",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_right",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "按钮-储能弹窗"
+    }
+  ]
+}
+{% endschema %}

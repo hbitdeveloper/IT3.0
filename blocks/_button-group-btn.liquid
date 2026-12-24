@@ -72,14 +72,18 @@
       assign btn_custom_style = btn_custom_style | append: '--jds-btn-display: block;'
     endif
   endif
+  -%}
 
--%}
+{% comment %} 开启自定义按钮内边距时，直接将左右内边距清零，用于与上方文案左对齐 {% endcomment %}
+{%- if block.settings.custom_btn_padding and block.settings.variant == 'text' -%}
+  {%- capture btn_pad_vars -%}--jds-btn-{{ block.settings.size | default: 'large' }}-padding-horizontal: 0px;{%- endcapture -%}
+{%- endif -%}
 
 {% if show_module == true %}
   <jds-button
     {{ block.shopify_attributes }}
     class="section-padding {{ animated_class }} {{ disable_on_hover_class }}"
-    style="{{ btn_custom_style }}{{ style }}"
+    style="{{ btn_custom_style }}{{ style }}{{ btn_pad_vars }}"
     variant="{{block.settings.variant}}"
     kind="{{block.settings.kind}}"
     size="{{block.settings.size}}"
@@ -103,7 +107,7 @@
       onClick="window.Jackery.Utils.showLoginPopup('{{block.settings.register_tag | default: 'MEM-Register'}}')"
     {% endif %}
     {% if enable_zip_chat == true and enable_login_popup == false %}
-      onClick="(window.pageInfo && (window.pageInfo.cr === 'ES' || window.pageInfo.cr === 'EU')) ? window.Jackery.Utils.pullZipChat(event) : window.zE('messenger', 'open')"
+      onClick="(window.pageInfo && (window.pageInfo.cr === 'ES' || window.pageInfo.cr === 'EU')) ? window.Jackery.Utils.pullZipChat(event) : (window.zE('messenger', 'show'), window.zE('messenger', 'open'))"
     {% endif %}
     {% comment %} 实现胶囊动效按钮 箭头 {% endcomment %}
     {% if animated_class == 'jds-animate' %}
@@ -292,6 +296,14 @@
       "id": "full_width",
       "label": "是否全宽按钮",
       "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "custom_btn_padding",
+      "label": "按钮边距",
+      "default": false,
+      "info": "开启后按钮左右内边距为0",
+      "visible_if": "{{ block.settings.variant == 'text' }}"
     },
     {
       "type": "text",

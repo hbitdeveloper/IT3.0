@@ -1,0 +1,200 @@
+{% liquid
+  assign card = block.settings
+  assign badge = card.badge | strip
+  assign title = card.title | strip
+  assign description = card.description | strip
+  assign mobile_description = card.mobile_description | strip
+  assign rules_label = card.rules_label | strip
+  assign image = card.image | default: card.mobile_image
+%}
+
+<div {{ block.shopify_attributes }} class="game-card__panel{% if card.card_radius > 0 %} game-card__panel--rounded{% endif %}" style="background-color: {{ card.card_color }};">
+  {% if card.media_mode == 'color' %}
+    <div class="game-card__media" style="background-color: {{ card.media_color }};" aria-hidden="true"></div>
+  {% elsif image != blank %}
+    <picture class="game-card__media">
+      {% if card.mobile_image != blank %}
+        <source media="(max-width: 600px)" srcset="{{ card.mobile_image | image_url: width: 900 }}">
+      {% endif %}
+      {{ image | image_url: width: 1440 | image_tag: loading: 'lazy', widths: '480, 720, 960, 1440', sizes: '(max-width: 600px) 100vw, 46vw' }}
+    </picture>
+  {% elsif request.design_mode %}
+    {{ 'image' | placeholder_svg_tag: 'game-card__media' }}
+  {% endif %}
+  <div class="game-card__body">
+    {% if badge != blank %}<p class="game-card__badge">{{ badge | escape }}</p>{% endif %}
+    {% if title != blank %}<h3>{{ title | escape }}</h3>{% endif %}
+    {% if description != blank %}<p data-card-description{% if mobile_description != blank %} class="game-card__desktop-description"{% endif %}>{{ description | escape | newline_to_br }}</p>{% endif %}
+    {% if mobile_description != blank %}<p data-card-description class="game-card__mobile-description">{{ mobile_description | escape | newline_to_br }}</p>{% endif %}
+    {% if rules_label != blank %}
+      <button class="game-card__rules" type="button" data-game-rules-open aria-haspopup="dialog" aria-controls="game-rules-{{ section.id }}">
+        <span>{{ rules_label | escape }}</span>
+      </button>
+    {% endif %}
+    {% content_for 'block', type: 'v5-interactive-game-banner-form', id: 'game-card-form' %}
+  </div>
+  {% if rules_label != blank or request.design_mode %}
+    {% capture rules_content %}
+      {% content_for 'block', type: 'v5-interactive-game-how-to-play', id: 'card-how-to-play' %}
+      {% content_for 'block', type: 'v5-interactive-game-faq', id: 'card-faq' %}
+    {% endcapture %}
+    {% assign rules_color = card.rules_dialog_color | default: '#091928' %}
+    {% content_for 'block', type: '_game-card-rules-dialog', id: 'card-rules-dialog', dialog_kind: 'rules', dialog_content: rules_content, dialog_label: rules_label, fallback_color: rules_color %}
+  {% endif %}
+</div>
+
+{% style %}
+  {% assign layout_groups = 'panel,body' | split: ',' %}
+  {% assign sides = 'top,right,bottom,left' | split: ',' %}
+  {% for viewport in (1..2) %}
+    {% if viewport == 2 %}@media (max-width: 600px) { {% endif %}
+    #shopify-section-{{ section.id }} .game-card__panel {
+      {% if viewport == 1 %}
+        --panel-border: {{ card.border_width }}px {{ card.border_style }} {{ card.border_color }};
+        --panel-radius: {{ card.card_radius }}px;
+        {% if card.background_image != blank %}
+          background-image: url('{{ card.background_image | image_url: width: 1920 }}');
+        {% endif %}
+      {% elsif card.background_image_mobile != blank %}
+        background-image: url('{{ card.background_image_mobile | image_url: width: 1200 }}');
+      {% endif %}
+      {% for group in layout_groups %}
+        {% for side in sides %}
+          {% assign key = group | append: '_' | append: side %}
+          {% if viewport == 2 %}{% assign key = key | append: '_mobile' %}{% endif %}
+          --{{ group }}-{{ side }}: {{ card[key] }}px;
+        {% endfor %}
+      {% endfor %}
+    }
+    {% if viewport == 2 %}}{% endif %}
+  {% endfor %}
+  {% assign groups = 'badge,title,description,rules_label' | split: ',' %}
+  {% for group in groups %}
+    {% case group %}
+      {% when 'badge' %}{% assign selector = '.game-card__badge' %}
+      {% when 'title' %}{% assign selector = '.game-card__body h3' %}
+      {% when 'description' %}{% assign selector = '[data-card-description]' %}
+      {% when 'rules_label' %}{% assign selector = '.game-card__rules span' %}
+    {% endcase %}
+    {% assign size = group | append: '_size' %}
+    {% assign mobile_size = group | append: '_mobile_size' %}
+    {% assign weight = group | append: '_weight' %}
+    {% assign color = group | append: '_color' %}
+    {% assign height = group | append: '_line_height' %}
+    #shopify-section-{{ section.id }} .game-card {{ selector }} {
+      font-size: {{ block.settings[size] }}px;
+      font-weight: {{ block.settings[weight] }};
+      color: {{ block.settings[color] }};
+      line-height: {{ block.settings[height] }}%;
+    }
+    @media (max-width: 600px) {
+      #shopify-section-{{ section.id }} .game-card {{ selector }} { font-size: {{ block.settings[mobile_size] }}px; }
+    }
+  {% endfor %}
+  {% assign groups = 'badge,title,description,rules_label' | split: ',' %}
+  {% for group in groups %}
+    {% case group %}
+      {% when 'badge' %}{% assign selector = '.game-card__badge' %}
+      {% when 'title' %}{% assign selector = '.game-card__body h3' %}
+      {% when 'description' %}{% assign selector = '[data-card-description]' %}
+      {% when 'rules_label' %}{% assign selector = '.game-card__rules' %}
+    {% endcase %}
+    {% assign top = group | append: '_top' %}
+    {% assign bottom = group | append: '_bottom' %}
+    #shopify-section-{{ section.id }} .game-card {{ selector }} {
+      margin-block: {{ block.settings[top] }}px {{ block.settings[bottom] }}px;
+    }
+    @media (max-width: 600px) {
+      {% assign top = top | append: '_mobile' %}
+      {% assign bottom = bottom | append: '_mobile' %}
+      #shopify-section-{{ section.id }} .game-card {{ selector }} {
+        margin-block: {{ block.settings[top] }}px {{ block.settings[bottom] }}px;
+      }
+    }
+  {% endfor %}
+{% endstyle %}
+
+{% schema %}
+{
+  "name": "卡片区",
+  "tag": null,
+  "settings": [
+    {"type": "header", "content": "卡片外观"},
+    {"type": "color", "id": "card_color", "label": "卡片背景色", "default": "#fffcf6"},
+    {"type": "image_picker", "id": "background_image", "label": "桌面端卡片背景图"},
+    {"type": "image_picker", "id": "background_image_mobile", "label": "移动端卡片背景图", "info": "留空时沿用桌面端卡片背景图。"},
+    {"type": "range", "id": "card_radius", "label": "卡片圆角", "min": 0, "max": 80, "step": 1, "unit": "px", "default": 0},
+    {"type": "range", "id": "border_width", "label": "边框宽度（0 为隐藏）", "min": 0, "max": 16, "step": 1, "unit": "px", "default": 0},
+    {"type": "select", "id": "border_style", "label": "边框样式", "options": [{"value": "solid", "label": "实线"}, {"value": "dashed", "label": "虚线"}, {"value": "dotted", "label": "点线"}], "default": "solid"},
+    {"type": "color", "id": "border_color", "label": "边框颜色", "default": "#243123"},
+    {"type": "header", "content": "卡片内边距"},
+    {"type": "range", "id": "panel_top", "label": "桌面端上内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 16},
+    {"type": "range", "id": "panel_right", "label": "桌面端右内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 16},
+    {"type": "range", "id": "panel_bottom", "label": "桌面端下内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 16},
+    {"type": "range", "id": "panel_left", "label": "桌面端左内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 16},
+    {"type": "range", "id": "panel_top_mobile", "label": "移动端上内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "panel_right_mobile", "label": "移动端右内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "panel_bottom_mobile", "label": "移动端下内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 32},
+    {"type": "range", "id": "panel_left_mobile", "label": "移动端左内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "header", "content": "左侧展示区"},
+    {"type": "select", "id": "media_mode", "label": "展示方式", "options": [{"value": "image", "label": "图片"}, {"value": "color", "label": "纯色"}], "default": "image"},
+    {"type": "color", "id": "media_color", "label": "左侧背景色", "default": "#304760", "visible_if": "{{ block.settings.media_mode == 'color' }}"},
+    {"type": "image_picker", "id": "image", "label": "游戏封面", "visible_if": "{{ block.settings.media_mode == 'image' }}"},
+    {"type": "image_picker", "id": "mobile_image", "label": "移动端游戏封面", "visible_if": "{{ block.settings.media_mode == 'image' }}"},
+    {"type": "header", "content": "右侧内容区"},
+    {"type": "range", "id": "body_top", "label": "桌面端上内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 12},
+    {"type": "range", "id": "body_bottom", "label": "桌面端下内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 28},
+    {"type": "range", "id": "body_left", "label": "桌面端左内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 24},
+    {"type": "range", "id": "body_right", "label": "桌面端右内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "body_top_mobile", "label": "移动端上内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "body_bottom_mobile", "label": "移动端下内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "body_left_mobile", "label": "移动端左内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 12},
+    {"type": "range", "id": "body_right_mobile", "label": "移动端右内边距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 12},
+    {"type": "header", "content": "卡片标签"},
+    {"type": "text", "id": "badge", "label": "标签", "default": "Five-Level Challenge", "info": "可修改默认文案，清空后隐藏标签。"},
+    {"type": "range", "id": "badge_size", "label": "桌面端字号", "min": 10, "max": 96, "step": 1, "unit": "px", "default": 13},
+    {"type": "range", "id": "badge_mobile_size", "label": "移动端字号", "min": 10, "max": 72, "step": 1, "unit": "px", "default": 13},
+    {"type": "color", "id": "badge_color", "label": "文字颜色", "default": "#243123"},
+    {"type": "range", "id": "badge_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400},
+    {"type": "range", "id": "badge_line_height", "label": "行高", "min": 80, "max": 250, "step": 5, "unit": "%", "default": 140},
+    {"type": "range", "id": "badge_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "badge_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "badge_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 24},
+    {"type": "range", "id": "badge_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "header", "content": "卡片标题"},
+    {"type": "text", "id": "title", "label": "游戏名称", "default": "Christmas Light-Up Night", "info": "可修改默认文案，清空后隐藏游戏名称。"},
+    {"type": "range", "id": "title_size", "label": "桌面端字号", "min": 10, "max": 96, "step": 1, "unit": "px", "default": 24},
+    {"type": "range", "id": "title_mobile_size", "label": "移动端字号", "min": 10, "max": 72, "step": 1, "unit": "px", "default": 22},
+    {"type": "color", "id": "title_color", "label": "文字颜色", "default": "#243123"},
+    {"type": "range", "id": "title_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 700},
+    {"type": "range", "id": "title_line_height", "label": "行高", "min": 80, "max": 250, "step": 5, "unit": "%", "default": 120},
+    {"type": "range", "id": "title_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 10},
+    {"type": "range", "id": "title_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "title_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 14},
+    {"type": "range", "id": "title_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "header", "content": "卡片简介"},
+    {"type": "textarea", "id": "description", "label": "游戏简介", "default": "Light up five snowy homes. Unlock 8% off.", "info": "清空后隐藏通用简介，单独填写的移动端简介仍会显示。"},
+    {"type": "textarea", "id": "mobile_description", "label": "移动端简介（留空使用游戏简介）", "default": "Rotate the panels to bring Jackery power to five snowy homes.", "info": "清空后沿用游戏简介，两项均为空时隐藏。"},
+    {"type": "range", "id": "description_size", "label": "桌面端字号", "min": 10, "max": 96, "step": 1, "unit": "px", "default": 16},
+    {"type": "range", "id": "description_mobile_size", "label": "移动端字号", "min": 10, "max": 72, "step": 1, "unit": "px", "default": 16},
+    {"type": "color", "id": "description_color", "label": "文字颜色", "default": "#243123"},
+    {"type": "range", "id": "description_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400},
+    {"type": "range", "id": "description_line_height", "label": "行高", "min": 80, "max": 250, "step": 5, "unit": "%", "default": 140},
+    {"type": "range", "id": "description_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 10},
+    {"type": "range", "id": "description_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "description_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 10},
+    {"type": "range", "id": "description_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "header", "content": "玩法入口"},
+    {"type": "text", "id": "rules_label", "label": "玩法入口文案", "default": "How it works", "info": "可修改默认文案，清空后隐藏玩法入口。"},
+    {"type": "range", "id": "rules_label_size", "label": "桌面端字号", "min": 10, "max": 96, "step": 1, "unit": "px", "default": 16},
+    {"type": "range", "id": "rules_label_mobile_size", "label": "移动端字号", "min": 10, "max": 72, "step": 1, "unit": "px", "default": 16},
+    {"type": "color", "id": "rules_label_color", "label": "文字颜色", "default": "#243123"},
+    {"type": "range", "id": "rules_label_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400},
+    {"type": "range", "id": "rules_label_line_height", "label": "行高", "min": 80, "max": 250, "step": 5, "unit": "%", "default": 140},
+    {"type": "range", "id": "rules_label_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 10},
+    {"type": "range", "id": "rules_label_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0},
+    {"type": "range", "id": "rules_label_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 16},
+    {"type": "range", "id": "rules_label_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0}
+  ]
+}
+{% endschema %}
