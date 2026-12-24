@@ -202,6 +202,8 @@
     {% comment %} JP样式 {% endcomment %}
 
 
+    /* top 由 sticky-header-nav-linkage 按滚动位置写行内样式：
+       二级导航抵达头部区域时会把 header 逐步顶出屏幕，自己滑到 top: 0。 */
     .blocks-navs.pos_show {
         position: fixed;
         top: 0;
@@ -214,7 +216,9 @@
     }
 {% endstyle %}
 
-<div
+{% assign page_width_class = block.settings.page_width | default: 'section-container-lg' %}
+<nav
+    aria-label="{% if request.page_type == 'product' %}Product sections{% else %}Page sections{% endif %}"
     {{ block.shopify_attributes }}
     class="cal_scroll_target type-{{block.settings.nav_type}} {% if block.settings.show_type == 'pos_overflow' %}hidden{% endif %} blocks-navs mode-{{block.settings.nav_mode}} px-3 lg:px-0" id="blocks-navs-{{block.id}}"
     style="--light-bg:{{block.settings.bg_color | color_modify: 'alpha', 0}};--tab-bg:{{block.settings.bg_color}};--active-tab-bg:{{block.settings.active_tab_bg}};--active-tab-color:{{block.settings.active_tab_color}};--tab-color:{{block.settings.tab_color}};background:{{block.settings.bg_color}};"
@@ -224,31 +228,54 @@
         show-type="{{block.settings.show_type}}"
         type="{{block.settings.nav_type}}"
         {% if block.settings.last_hide == true %}last-hide=""{% endif %}
-        class=" {% if block.settings.is_border == true %} border-b border-[#C6C7C8] border-solid border-t-0 border-l-0 border-r-0{% endif %} {% if block.settings.nav_type == 'type_page_nav' %}block section-container-lg flex flex-wrap lg:flex-nowrap{% endif %}"
+        class=" {% if block.settings.is_border == true %} border-b border-[#C6C7C8] border-solid border-t-0 border-l-0 border-r-0{% endif %} {% if block.settings.nav_type == 'type_page_nav' %}block {{page_width_class}} flex flex-wrap lg:flex-nowrap{% endif %}"
     >
         {% comment %} 页面标题 {% endcomment %}
         {%- if block.settings.nav_type == 'type_page_nav' and block.settings.heading != blank -%}
             <div class="text_b2 flex lg:block flex-auto lg:flex-1 items-center lg:!leading-[3.25rem] text-[#1A1A1A]">
                 <span class="flex-1 text-ellipsis-1">{{block.settings.heading}}</span>
-                {%- if block.settings.btn_text != blank -%}
-                    <a {% if block.settings.open_in_new_tab %}
-                            target="_blank" rel="noopener noreferrer"
-                        {% endif %}
-                        {% if block.settings.btn_url != blank %}href="{{block.settings.btn_url}}"{% endif %}
-                        class="flex lg:hidden text_b2 ml-5 rounded my-[0.375rem] items-center justify-center px-2 py-1"
-                        style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};">{{block.settings.btn_text}}</a>
-                {%- endif -%}
+                {%- if block.settings.nav_type == 'type_page_nav' and block.settings.btn_text != blank -%}
+            {% if block.settings.btn_url != blank %}
+                <a {% if block.settings.open_in_new_tab %}
+                        target="_blank" rel="noopener noreferrer"
+                        aria-label="{{ block.settings.btn_text | escape }} (opens in new tab)"
+                    {% endif %}
+                    href="{{block.settings.btn_url}}"
+                    class="flex lg:hidden text_b2 ml-5 rounded my-[0.375rem] items-center justify-center px-2 py-1"
+                    style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};"
+                >{{block.settings.btn_text}}</a>
+            {% else %}
+                <button
+                    type="button"
+                    disabled
+                    aria-label="{{ block.settings.btn_text | escape }} (disabled - no link configured)"
+                    class="flex lg:hidden text_b2 ml-5 rounded my-[0.375rem] items-center justify-center px-2 py-1 bg-transparent border-0"
+                    style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};"
+                >{{block.settings.btn_text}}</button>
+            {% endif %}
+        {%- endif -%}
             </div>
         {%- endif -%}
 
         {% comment %} 导航主体 {% endcomment %}
         <div
-            class="{% if block.settings.nav_type == 'type_page_nav' %}max-w-screen-md{% else %}section-container-lg{% endif %} navigation-inner overflow-hidden box-border relative"
+            class="{% if block.settings.nav_type == 'type_page_nav' %}max-w-screen-md{% else %}{{page_width_class}}{% endif %} navigation-inner overflow-hidden box-border relative"
         >
-            <div class="w-full overflow-x-auto">
-                <div class="navigation--container relative
-            items-center {{block.settings.desktop_layout}} {{block.settings.mobile_layout}} w-max
-            flex h-11 lg:h-[3.25rem]">
+            <button
+                type="button"
+                aria-label="Scroll tabs left"
+                class="navigation-action navigation--prev absolute w-10 left-0 top-0 bottom-0 cursor-pointer flex items-center justify-center bg-transparent border-0 p-0"
+            >
+                {% render 'icon-arrow', class: 'w-4 h-4 rotate-180', color: block.settings.tab_color %}
+            </button>
+            <div
+                class="w-full overflow-x-auto"
+            >
+                <div
+                    class="navigation--container relative
+                items-center {{block.settings.desktop_layout}} {{block.settings.mobile_layout}} w-max
+                flex h-11 lg:h-[3.25rem]"
+                >
                     {% content_for 'blocks' %}
                     <div class="navigation-slideline absolute left-0 right-0">
                         <div class="navigation-slideline--inner absolute transition-all"></div>
@@ -256,26 +283,39 @@
                 </div>
             </div>
 
-            <div class="navigation-action navigation--prev absolute w-10 left-0 top-0 bottom-0 cursor-pointer flex items-center justify-center">
-                {% render 'icon-arrow', class: 'w-4 h-4 rotate-180', color: block.settings.tab_color %}
-            </div>
-            <div class="navigation-action navigation--next absolute w-10 right-0 top-0 bottom-0 cursor-pointer flex items-center justify-center">
+            <button
+                type="button"
+                aria-label="Scroll tabs right"
+                class="navigation-action navigation--next absolute w-10 right-0 top-0 bottom-0 cursor-pointer flex items-center justify-center bg-transparent border-0 p-0"
+            >
                 {% render 'icon-arrow', class: 'w-4 h-4', color: block.settings.tab_color  %}
-            </div>
+            </button>
         </div>
 
         {%- if block.settings.nav_type == 'type_page_nav' and block.settings.btn_text != blank -%}
-            <a
-                {% if block.settings.btn_url != blank %}href="{{block.settings.btn_url }}"{% endif %} {% if block.settings.open_in_new_tab %}
-                    target="_blank" rel="noopener noreferrer"
-                {% endif %}
-                class="hidden ml-12 rounded my-2.5 lg:flex items-center justify-center px-4"
-                style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};"
-            >{{block.settings.btn_text}}</a>
+            {% if block.settings.btn_url != blank %}
+                <a
+                    href="{{block.settings.btn_url }}"
+                    {% if block.settings.open_in_new_tab %}
+                        target="_blank" rel="noopener noreferrer"
+                        aria-label="{{ block.settings.btn_text | escape }} (opens in new tab)"
+                    {% endif %}
+                    class="hidden ml-12 rounded my-2.5 lg:flex items-center justify-center px-4"
+                    style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};"
+                >{{block.settings.btn_text}}</a>
+            {% else %}
+                <button
+                    type="button"
+                    disabled
+                    aria-label="{{ block.settings.btn_text | escape }} (disabled - no link configured)"
+                    class="hidden ml-12 rounded my-2.5 lg:flex items-center justify-center px-4 bg-transparent border-0"
+                    style="background:{{block.settings.btn_bg}};color:{{block.settings.btn_color}};"
+                >{{block.settings.btn_text}}</button>
+            {% endif %}
         {%- endif -%}
     </jky-navigation>
-</div>
-<script src="{{ 'blocks-navigation.js' | asset_url }}" defer></script>
+</nav>
+<script src="{{ 'blocks-navigation.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
 {
@@ -302,6 +342,26 @@
     },
 
     { "type": "header", "content": "页面导航配置" },
+    {
+      "type": "select",
+      "id": "page_width",
+      "options": [
+        {
+          "value": "section-container",
+          "label": "版心/1200px"
+        },
+        {
+          "value": "section-container-lg",
+          "label": "大版心/1320px"
+        },
+        {
+          "value": "w-full",
+          "label": "铺满/100%"
+        }
+      ],
+      "default": "section-container-lg",
+      "label": "组件宽度"
+    },
     { "type": "text", "id": "heading", "label": "导航标题", "default": "Jackery Solar Generator 5000 Plus", "visible_if": "{{ block.settings.nav_type == 'type_page_nav' }}" },
     { "type": "text", "id": "btn_text", "label": "导航按钮文案", "default": "Shop Now", "visible_if": "{{ block.settings.nav_type == 'type_page_nav' }}" },
     { "type": "url", "id": "btn_url", "label": "导航按钮链接", "visible_if": "{{ block.settings.nav_type == 'type_page_nav' and block.settings.btn_text != blank }}" },

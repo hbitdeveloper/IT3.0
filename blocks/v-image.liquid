@@ -9,6 +9,11 @@
   assign mimage = block.settings.poster_mb
   assign mbimage_ratio = '177.7%'
 
+  assign placeholder_id_prefix = 'v-block-image' | append: block.id | append: '-'
+  assign placeholder_id_attr_prefix = 'id="' | append: placeholder_id_prefix
+  assign placeholder_url_prefix = 'url(#' | append: placeholder_id_prefix
+  assign placeholder_href_prefix = 'href="#' | append: placeholder_id_prefix
+
   assign img_pc_h = block.settings.pc_height
   assign img_pc_w = 1920
 
@@ -20,17 +25,24 @@
     if block.settings.pc_media_fill
       assign img_pc_w = 1920
     else
-      assign img_pc_w = img_pc_h | times: pcimage.aspect_ratio
+      assign img_pc_h_calc = img_pc_h
+      if img_pc_h_calc < 0
+        assign img_pc_h_calc = pcimage.height | default: 640
+      endif
+      assign img_pc_w = img_pc_h_calc | times: pcimage.aspect_ratio | round
     endif
   endif
 
   if mimage
-    assign img_mb_w = img_mb_h | times: mimage.aspect_ratio
     assign mbimage_ratio = 1 | divided_by: mimage.aspect_ratio | times: 100 | append: '%'
     if block.settings.mb_media_fill
       assign img_mb_w = 750
     else
-      assign img_mb_w = img_mb_h | times: mimage.aspect_ratio
+      assign img_mb_h_calc = img_mb_h
+      if img_mb_h_calc < 0
+        assign img_mb_h_calc = mimage.height | default: 500
+      endif
+      assign img_mb_w = img_mb_h_calc | times: mimage.aspect_ratio | round
     endif
   endif
 
@@ -61,6 +73,11 @@
     assign linkTarget = '_blank'
   else
     assign linkTarget = '_self'
+  endif
+
+  assign link_aria_label = ''
+  if block.settings.link != blank and pcimage.alt == blank
+    assign link_aria_label = 'View details'
   endif
 
   assign childPosition = ''
@@ -125,22 +142,46 @@
 -%}
 
 <div
-  class="v-blocks-image relative section-padding max-w-full {{block.settings.page_width}}"
+  class="v-blocks-image relative section-padding blocks-radius max-w-full {{block.settings.page_width}}"
   {{ block.shopify_attributes }}
+  role="region" aria-label="Image section"
   data-img_pc_w="{{ img_pc_w }}"
   style="background: {{block.settings.bg_color | default: 'transparent' }};{{style}}">
     {% if block.settings.link != blank %}
-        <a href="{{ block.settings.link }}" target={{ linkTarget }}
+        <a href="{{ block.settings.link }}" target={{ linkTarget }}{% if link_aria_label != '' %} aria-label="{{ link_aria_label }}"{% endif %}
     {% else %}
         <div
     {% endif %}
-      class="block blocks-image-wrap relative blocks-radius overflow-hidden  pb-[var(--mb-height)] lg:pb-[var(--pc-height)]" 
+      class="block blocks-image-wrap relative blocks-radius overflow-hidden  pb-[var(--mb-height)] lg:pb-[var(--pc-height)]"
       style="--pc-height:{% if block.settings.pc_media_fill %}{{ pcimage_ratio}}{% else %}{{ imgHeightPc }}{% endif %};--mb-height: {% if block.settings.mb_media_fill %}{{ mbimage_ratio}}{% else %}{{ imgHeightMb }}{% endif %};"
     >
         {%- if pcimage != blank or mimage != blank -%}
-            {% render 'diff-end-img', picture_class: '', class: 'blocks-radius blocks-image-pic w-full h-full top-0 left-0 absolute object-cover', anchor: block.settings.anchor, pc_img: pcimage, mb_img: mimage, pc_img_width: img_pc_w, default: 'default', mb_img_width: img_mb_w, placeholder_name: 'hero-apparel-1', alt: pcimage.alt, load_scene: block.settings.load_scene %}
+            {%- assign render_pc_img_width = img_pc_w | default: 1920 -%}
+            {%- assign render_mb_img_width = img_mb_w | default: 750 -%}
+            {%- assign render_alt = pcimage.alt | default: '' -%}
+            {%- assign render_load_scene = block.settings.load_scene | default: 'default' -%}
+            {% render 'diff-end-img',
+              picture_class:'',
+              class: 'blocks-radius blocks-image-pic w-full h-full top-0 left-0 absolute object-cover',
+              anchor: block.settings.anchor,
+              pc_img: pcimage,
+              mb_img: mimage,
+              pc_img_width: render_pc_img_width,
+              mb_img_width: render_mb_img_width,
+              placeholder_name: 'hero-apparel-1',
+              placeholder_id_prefix: placeholder_id_prefix,
+              alt: render_alt,
+              load_scene: render_load_scene,
+            %}
         {%- else -%}
-          {{ 'hero-apparel-1' | placeholder_svg_tag: 'placeholder-svg placeholder w-full h-full top-0 left-0 absolute object-cover' }}
+          {%- capture raw_placeholder_svg_markup -%}
+            <span aria-hidden="true">{{ 'hero-apparel-1' | placeholder_svg_tag: 'placeholder-svg placeholder w-full h-full top-0 left-0 absolute object-cover' }}</span>
+          {%- endcapture -%}
+          {{ raw_placeholder_svg_markup
+            | replace: 'id="', placeholder_id_attr_prefix
+            | replace: 'url(#', placeholder_url_prefix
+            | replace: 'href="#', placeholder_href_prefix
+          }}
         {%- endif -%}
 
     {% if block.settings.link != blank %}
@@ -161,6 +202,66 @@
     {% endif %}
 
 </div>
+
+{% if block.settings.link != blank and child_blocks_output != '' %}
+<script>
+  // Name the existing image link without wrapping or replacing its controls.
+  (function (image) {
+    if (!image.closest('[id$="__v_components_AXWKye"]')) return;
+    var link = image.querySelector('.blocks-image-wrap[href]');
+    var heading = image.querySelector('.blocks-content-heading .heading, .blocks-content-heading .mb_heading');
+    if (link && heading?.textContent.trim()) link.setAttribute('aria-label', heading.textContent.trim());
+    const action = [...image.querySelectorAll('.v-image-child-container a[href], .v-image-child-container jds-button[href]')]
+      .find(button => link && new URL(button.getAttribute('href'), location.href).href === new URL(link.href, location.href).href);
+    if (!action) return;
+    image.classList.add('scenario-button-entry');
+    let movingFocus = false;
+    image.addEventListener('focusin', event => {
+      if (movingFocus || !event.composedPath().includes(link)) return;
+      movingFocus = true;
+      requestAnimationFrame(() => {
+        const panel = image.querySelector('.v-image-child-container > .v-block-container');
+        const animations = panel?.getAnimations({ subtree: true }) || [];
+        Promise.allSettled(animations.filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+          .map(animation => animation.finished)).then(async () => {
+          if (panel && window.matchMedia('(min-width: 1024px)').matches && document.activeElement === link) {
+            const bounds = link.getBoundingClientRect();
+            const buttonBounds = action.getBoundingClientRect();
+            const shift = Math.min(0, bounds.bottom - 16 - buttonBounds.bottom);
+            if (shift < 0) {
+              const transform = getComputedStyle(panel).transform;
+              const current = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+              image.style.setProperty('--scenario-keyboard-offset', (current + shift) + 'px');
+              await new Promise(resolve => requestAnimationFrame(resolve));
+              await Promise.allSettled(panel.getAnimations().map(animation => animation.finished));
+            }
+          }
+          if (document.activeElement === link) {
+            const button = action.shadowRoot?.querySelector('a[href], button:not(:disabled)') || action;
+            button.focus({ preventScroll: true });
+          }
+          movingFocus = false;
+        });
+      });
+    });
+  })(document.currentScript.previousElementSibling);
+</script>
+{% style %}
+  [id$="__v_components_AXWKye"] .blocks-image-wrap:focus-visible {
+    outline: 3px solid #2563eb !important;
+    outline-offset: -3px !important;
+  }
+  [id$="__v_components_AXWKye"] .v-blocks-image:focus-within .v-image-child-container {
+    opacity: 1;
+    visibility: visible;
+  }
+  [id$="__v_components_AXWKye"] .scenario-button-entry .blocks-image-wrap:focus-visible { outline: none !important; }
+  @media (min-width: 1024px) {
+    [id$="__v_components_AXWKye"] .scenario-button-entry:focus-within .v-image-child-container > .v-block-container { transform: translateY(var(--scenario-keyboard-offset, -4.625rem)); }
+    [id$="__v_components_AXWKye"] .scenario-button-entry:focus-within .button-wrapper { opacity: 1 !important; visibility: visible; }
+  }
+{% endstyle %}
+{% endif %}
 
 {% schema %}
 {
@@ -240,6 +341,7 @@
       "type": "checkbox",
       "id": "mb_media_fill",
       "label": "MB端媒体资源比例适配",
+      "info": "如果启用该功能后图片显示异常，则需要在父组件中关闭‘MB启用换行’功能",
       "default": false
     },
     {
@@ -565,29 +667,3 @@
   ]
 }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {% render 'diff-end-img',
-                  picture_class:'',
-                  class: 'blocks-radius blocks-image-pic w-full h-full top-0 left-0 absolute object-cover',
-                  anchor: block.settings.anchor,
-                  pc_img: pcimage,
-                  mb_img: mimage,
-                  pc_img_width: img_pc_w | default: 1920,
-                  mb_img_width: img_mb_w | default: 750,
-                  placeholder_name: 'hero-apparel-1',
-                  alt: pcimage.alt | default: 'jackery',
-                  load_scene: block.settings.load_scene | default: 'default',
-                %}
-  to: "{% render 'diff-end-img', picture_class: '', class: 'blocks-radius blocks-image-pic
-    w-full h-full top-0 left-0 absolute object-cover', anchor: block.settings.anchor,
-    pc_img: pcimage, mb_img: mimage, pc_img_width: img_pc_w, default: 'default', mb_img_width:
-    img_mb_w, placeholder_name: 'hero-apparel-1', alt: pcimage.alt, load_scene: block.settings.load_scene
-    %}"
-  position: 5138..5499
-{% endcomment %}

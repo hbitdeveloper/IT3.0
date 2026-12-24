@@ -1,0 +1,467 @@
+{%- comment -%} 引入通用内边距样式片段（spacing-padding snippet），输出到下方组件内部容器 {%- endcomment -%}
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+{%- endcapture -%}
+
+{% liquid
+  # 组件宽度
+  assign classes = block.settings.page_width | prepend: ' class="' | append: ' section-padding relative'
+  if block.settings.page_width == 'w-full'
+    assign classes = classes | append: ' lg:px-10 px-4'
+  endif
+  assign classes = classes | append: '"'
+
+  # 内容对齐（MB 默认 + PC 端 md 覆盖）
+  assign align_mb = 'items-center text-center'
+  if block.settings.content_align_mb == 'left'
+    assign align_mb = 'items-start text-left'
+  elsif block.settings.content_align_mb == 'right'
+    assign align_mb = 'items-end text-right'
+  endif
+
+  assign align_pc = 'md:items-center md:text-center'
+  if block.settings.content_align_pc == 'left'
+    assign align_pc = 'md:items-start md:text-left'
+  elsif block.settings.content_align_pc == 'right'
+    assign align_pc = 'md:items-end md:text-right'
+  endif
+
+  assign align_class = align_mb | append: ' ' | append: align_pc
+
+  # 倒计时对齐（独立配置，不与上方组件文案对齐 content_align 联动）
+  # self-* 作用于 flex-col 父级中该容器的水平位置；MB 与 PC(lg:) 各自独立
+  assign cd_align_mb = 'self-center'
+  if block.settings.countdown_align_mb == 'left'
+    assign cd_align_mb = 'self-start'
+  elsif block.settings.countdown_align_mb == 'right'
+    assign cd_align_mb = 'self-end'
+  endif
+
+  assign cd_align_pc = 'lg:self-center'
+  if block.settings.countdown_align_pc == 'left'
+    assign cd_align_pc = 'lg:self-start'
+  elsif block.settings.countdown_align_pc == 'right'
+    assign cd_align_pc = 'lg:self-end'
+  endif
+
+  assign cd_align_class = cd_align_mb | append: ' ' | append: cd_align_pc
+
+  # 描述文案对齐：跟随倒计时左中右配置（countdown_align_*），text-* 控制文本水平对齐
+  assign desc_align_mb = 'text-center'
+  if block.settings.countdown_align_mb == 'left'
+    assign desc_align_mb = 'text-left'
+  elsif block.settings.countdown_align_mb == 'right'
+    assign desc_align_mb = 'text-right'
+  endif
+
+  assign desc_align_pc = 'lg:text-center'
+  if block.settings.countdown_align_pc == 'left'
+    assign desc_align_pc = 'lg:text-left'
+  elsif block.settings.countdown_align_pc == 'right'
+    assign desc_align_pc = 'lg:text-right'
+  endif
+
+  assign desc_align_class = desc_align_mb | append: ' ' | append: desc_align_pc
+
+  assign gap_class = 'gap-2'
+  if block.settings.time_gap == 'large'
+    assign gap_class = 'gap-2 lg:gap-6'
+  endif
+
+  # 时分秒文案：取 Shopify 默认本地化配置（locales 中 count_down.days/hours/mins/secs）
+  # 按顺序与下方循环的 index(0=天 1=时 2=分 3=秒) 一一对应
+  assign label_keys = 'count_down.days,count_down.hours,count_down.mins,count_down.secs' | split: ','
+
+  # 背景颜色：兼容纯色与渐变，统一用 background 简写（动态值无法用 Tailwind 任意值，必须内联）
+  assign bg_style = 'background: ' | append: block.settings.bg_color | append: ';'
+
+  # 过期判断：结束时间小于当前服务端时间则不渲染整个板块（在 liquid 层直接跳过，连 HTML/JS 都不输出）
+  # Liquid 的 now 为服务端当前时间；date: '%s' 将时间转为 Unix 秒戳，便于数值比较
+  # 注意：需先把 "YYYY/MM/DD hh:mm:ss" 标准化为 "YYYY-MM-DD HH:MM:SS"，否则 date 过滤器解析失败会回退成当前时间
+  assign end_norm = block.settings.count_down_time | replace: '/', '-'
+  assign end_ts = end_norm | date: '%s'
+  assign now_ts = 'now' | date: '%s'
+  assign expired = false
+  if block.settings.count_down_time != blank and end_ts != blank and end_ts != '' and now_ts != blank
+    if end_ts == 0 or now_ts == 0
+      # 解析失败（格式不符）时默认展示，由 JS 兜底
+      assign expired = false
+    elsif end_ts < now_ts
+      assign expired = true
+    endif
+  endif
+%}
+
+{% unless expired %}
+
+{%- comment -%} 背景图样式：仅 PC 端生效（hidden md:block），capture 拼好后输出到绝对定位的独立图层 {%- endcomment -%}
+{%- capture bg_image_style -%}
+  {%- if block.settings.bg_image_pc != blank -%}
+    background-image: url('{{ block.settings.bg_image_pc | image_url: width: 1920 }}');
+  {%- endif -%}
+{%- endcapture -%}
+
+<style>
+  /* 移动端上下边距（px 转 rem：乘以 0.0625） */
+  .v-count-down-{{ block.id }} {
+    padding-top: {{ block.settings.mb_padding_top | times: 0.0625 }}rem;
+    padding-bottom: {{ block.settings.mb_padding_bottom | times: 0.0625 }}rem;
+    display: block;
+    /* 自定义元素默认 position:static，背景图用 absolute inset-0 需相对本元素定位，
+       故在此硬编码 relative（不依赖 Tailwind 类，避免被 purge 移除导致背景图错位） */
+    position: relative;
+    /* 裁掉超出圆角的背景图，避免溢出 */
+    overflow: hidden;
+  }
+  /* 未隐藏时确保块级显示；:not(.hidden) 优先级高于 Tailwind 的 .hidden，避免初始误显 */
+  .v-count-down-{{ block.id }}:not(.hidden) {
+    display: block;
+  }
+  /* PC 端上下边距覆盖（min-width: 1024px 对应 Tailwind 的 md） */
+  @media (min-width: 1024px) {
+    .v-count-down-{{ block.id }} {
+      padding-top: {{ block.settings.pc_padding_top | times: 0.0625 }}rem;
+      padding-bottom: {{ block.settings.pc_padding_bottom | times: 0.0625 }}rem;
+    }
+  }
+</style>
+
+{%- comment -%} 倒计时根组件：end-time 为结束时间字符串；初始 hidden，由 JS 在取到服务器时间后移除 {%- endcomment -%}
+<v-count-down 
+  class="v-count-down-{{ block.id }} relative hidden" 
+  end-time="{{ block.settings.count_down_time }}" 
+  style="{{ bg_style }}"
+  {% if block.settings.anchor != blank %}anchor-target="{{block.settings.anchor | escape}}"{% endif %}
+>
+  {%- if bg_image_style != blank -%}
+      <div class="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat hidden md:block" style="{{ bg_image_style }}"></div>
+    {%- endif -%}
+  {%- comment -%} 内容层：z-10 在背景图之上；align_class 控制 PC/MB 对齐 {%- endcomment -%}
+  <div {{ classes }} style="{{ style }}" >
+    <div class="z-10 flex flex-col {{ align_class }}">
+      {%- if block.settings.title_text != blank -%}
+        <div class="mb-1 text-2xl lg:text-[2rem] font-semibold leading-snug line-clamp-2 lg:line-clamp-1" style="color: {{ block.settings.title_color }};">
+          {{ block.settings.title_text | replace: '<h2>', '<h2 class="text-2xl lg:text-[2rem] font-semibold leading-snug line-clamp-2 lg:line-clamp-1">' }}
+        </div>
+      {%- endif -%}
+
+      {%- if block.settings.subtitle_text != blank -%}
+        <div class="mb-3 text-sm lg:text-base font-normal line-clamp-4 lg:line-clamp-2" style="color: {{ block.settings.subtitle_color }};">
+          {{ block.settings.subtitle_text }}
+        </div>
+      {%- endif -%}
+      <div class="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 {{ cd_align_class }}">
+        {%- if block.settings.description_text != blank -%}
+          <div class="!lg:text-xl text-base lg:font-semibold font-normal flex-1 {{ desc_align_class }}" style="color: {{ block.settings.description_color }};">
+            {{ block.settings.description_text | replace: '<h3>', '<h3 class="lg:text-xl text-base lg:font-semibold font-normal">'}}
+          </div>
+        {%- endif -%}
+        <div class="flex items-center {{ gap_class }}">
+          {%- for key in label_keys -%}
+            {%- assign index = forloop.index0 -%}
+            <div class="countdown-item flex flex-col items-center justify-center min-w-[3.25rem] lg:min-w-14 aspect-square" style="background-color: {{ block.settings.time_bg_color }}; color: {{ block.settings.time_text_color }}; border-radius: {{ block.settings.time_radius }}px;">
+              <span class="countdown-number text-xl lg:text-2xl font-semibold leading-none" data-index="{{ index }}">00</span>
+              <span class="countdown-label text-xs">{{ key | t }}</span>
+            </div>
+            {%- unless forloop.last-%}
+              <span class="text-xl font-semibold" style="color: {{ block.settings.time_bg_color }};"> : </span>
+            {%- endunless -%}
+          {%- endfor -%}
+        </div>
+    </div>
+    </div>
+  </div>
+</v-count-down>
+
+<script src="{{ 'v-count-down.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+{%- endunless -%}
+
+{% schema %}
+{
+  "name": "V-倒计时",
+  "settings": [
+    {
+      "type": "select",
+      "id": "page_width",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "options": [
+        {
+          "value": "section-container",
+          "label": "版心/1200px"
+        },
+        {
+            "value": "section-container-lg",
+            "label": "大版心/1320px"
+        },
+        {
+          "value": "w-full",
+          "label": "铺满/100%"
+        }
+      ],
+      "default": "section-container-lg",
+      "label": "组件宽度"
+    },
+    { "type": "text", "id": "anchor", "label": "锚点定位ID(确保唯一性,禁止空格和-符号)" },
+    {
+      "type": "header",
+      "content": "布局配置"
+    },
+    {
+      "type": "range",
+      "id": "pc_padding_top",
+      "label": "PC端-上边距",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "pc_padding_bottom",
+      "label": "PC端-下边距",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "mb_padding_top",
+      "label": "MB端-Top-padding",
+      "min": 0,
+      "max": 120,
+      "step": 2,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "mb_padding_bottom",
+      "label": "MB端-下边距",
+      "min": 0,
+      "max": 120,
+      "step": 2,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "select",
+      "id": "content_align_pc",
+      "label": "PC端-组件文案对齐方式",
+      "options": [
+        {
+          "value": "left",
+          "label": "左"
+        },
+        {
+          "value": "center",
+          "label": "中"
+        },
+        {
+          "value": "right",
+          "label": "右"
+        }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "select",
+      "id": "content_align_mb",
+      "label": "MB端-组件文案对齐方式",
+      "options": [
+        {
+          "value": "left",
+          "label": "左"
+        },
+        {
+          "value": "center",
+          "label": "中"
+        },
+        {
+          "value": "right",
+          "label": "右"
+        }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "select",
+      "id": "countdown_align_pc",
+      "label": "PC端-倒计时对齐方式",
+      "info": "独立配置，不与组件文案对齐联动",
+      "options": [
+        {
+          "value": "left",
+          "label": "左"
+        },
+        {
+          "value": "center",
+          "label": "中"
+        },
+        {
+          "value": "right",
+          "label": "右"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "select",
+      "id": "countdown_align_mb",
+      "label": "MB端-倒计时对齐方式",
+      "info": "独立配置，不与组件文案对齐联动",
+      "options": [
+        {
+          "value": "left",
+          "label": "左"
+        },
+        {
+          "value": "center",
+          "label": "中"
+        },
+        {
+          "value": "right",
+          "label": "右"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "header",
+      "content": "文案配置"
+    },
+    {
+      "type": "richtext",
+      "id": "title_text",
+      "label": "标题文案",
+      "default": "<h2>Holiday Savings Are Here</h2>"
+    },
+    {
+      "type": "richtext",
+      "id": "subtitle_text",
+      "label": "副标题文案",
+      "default": "<p>Celebrate the season with exclusive offers on portable power stations and solar generators. Shop now before these limited-time deals end.</p>"
+    },
+    {
+      "type": "richtext",
+      "id": "description_text",
+      "label": "倒计时描述文案",
+      "default": "<h3>Sale ends in</h3>"
+    },
+    {
+      "type": "text",
+      "id": "count_down_time",
+      "label": "倒计时结束时间",
+      "info": "格式: YYYY/MM/DD hh:mm:ss, 例如 2026/12/31 23:59:59"
+    },
+    {
+      "type": "header",
+      "content": "背景配置"
+    },
+    {
+      "type": "image_picker",
+      "id": "bg_image_pc",
+      "label": "PC端背景图片",
+      "info": "背景铺满(cover)"
+    },
+    {
+      "type": "color_background",
+      "id": "bg_color",
+      "label": "背景颜色",
+      "info": "支持纯色与渐变色",
+      "default": "#242F20"
+    },
+    {
+      "type": "header",
+      "content": "颜色/样式配置"
+    },
+    {
+      "type": "color",
+      "id": "title_color",
+      "label": "标题颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "subtitle_color",
+      "label": "副标题颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "description_color",
+      "label": "倒计时描述颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "time_bg_color",
+      "label": "时间背景颜色",
+      "default": "#F26522"
+    },
+    {
+      "type": "color",
+      "id": "time_text_color",
+      "label": "时间文案颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "range",
+      "id": "time_radius",
+      "label": "时间圆角",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 8
+    },
+    {
+      "type": "select",
+      "id": "time_gap",
+      "label": "时间间距",
+      "options": [
+        {
+          "value": "small",
+          "label": "小"
+        },
+        {
+          "value": "large",
+          "label": "大"
+        }
+      ],
+      "default": "small"
+    }
+  ],
+  "presets": [
+    {
+      "name": "V-倒计时",
+      "category": "功能业务",
+      "settings": {
+        "page_width": "section-container-lg",
+        "pc_padding_top": 16,
+        "pc_padding_bottom": 16,
+        "mb_padding_top": 16,
+        "mb_padding_bottom": 24,
+        "content_align_pc": "center",
+        "content_align_mb": "center",
+        "countdown_align_pc": "center",
+        "countdown_align_mb": "center",
+        "title_text": "<h2>Holiday Savings Are Here</h2>",
+        "subtitle_text": "<p>Celebrate the season with exclusive offers on portable power stations and solar generators. Shop now before these limited-time deals end.</p>",
+        "description_text": "<h3>Sale ends in</h3>",
+        "count_down_time": "",
+        "bg_color": "#242F20",
+        "title_color": "#FFFFFF",
+        "subtitle_color": "#FFFFFF",
+        "description_color": "#FFFFFF",
+        "time_bg_color": "#F26522",
+        "time_text_color": "#FFFFFF",
+        "time_radius": 8,
+        "time_gap": "small"
+      }
+    }
+  ]
+}
+{% endschema %}

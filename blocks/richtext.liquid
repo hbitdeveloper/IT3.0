@@ -69,6 +69,8 @@
 
   <div
     class="blocks-richtext-box blocks-richtext-box-{{ block.id }}"
+    role="region"
+    aria-label="{{ block.settings.view_more_text | default: '富文本内容' }}"
     style="--section-bg: {{block.settings.bg_color}}; width: 100vw; position: relative; left: 50%; margin-left: -50vw;"
   >
     <div
@@ -110,30 +112,40 @@
             <div class="inline-block">{{ block.settings.content }}</div>
           </div>
           <div class="text-center mt-4">
-            <div
-              class="richtext-toggle-btn-{{ block.id }} inline-flex items-center justify-center gap-1 mx-auto text-[1rem] lg:text-[1.25rem] text-[#818181] font-semimedium underline underline-offset-4 cursor-pointer"
-              onclick="toggleRichText{{ block.id | replace: '-', '_' }}()"
+            <button
+              type="button"
+              class="richtext-toggle-btn-{{ block.id }} inline-flex items-center justify-center gap-1 mx-auto text-[1rem] lg:text-[1.25rem] text-[#818181] font-semimedium underline underline-offset-4 cursor-pointer bg-transparent border-0 p-0"
+              aria-expanded="false"
             >
               <span class="btn-text">{{ block.settings.view_more_text }}</span>
                 {%- render 'icon-arrow-bottom' -%}
-            </div>
+            </button>
           </div>
-          <script>
-            function toggleRichText{{ block.id | replace: '-', '_' }}() {
-               const container = document.querySelector('.richtext-expandable-{{ block.id }}');
-               const btn = document.querySelector('.richtext-toggle-btn-{{ block.id }}');
-               const btnText = btn.querySelector('.btn-text');
+          <script type="module">
+             const container = document.querySelector('.richtext-expandable-{{ block.id }}');
+             const btn = document.querySelector('.richtext-toggle-btn-{{ block.id }}');
+             if (btn && container) {
+                 const btnText = btn.querySelector('.btn-text');
 
-               if (container.classList.contains('expanded')) {
-                   container.classList.remove('expanded');
-                   btn.classList.remove('expanded');
-                   btnText.textContent = "{{ block.settings.view_more_text }}";
-               } else {
-                   container.classList.add('expanded');
-                   btn.classList.add('expanded');
-                   btnText.textContent = "{{ block.settings.view_less_text }}";
-               }
-            }
+                 // 防止重复绑定
+                 if (!btn.dataset.initialized) {
+                     btn.dataset.initialized = 'true';
+
+                     btn.addEventListener('click', function() {
+                         if (container.classList.contains('expanded')) {
+                             container.classList.remove('expanded');
+                             btn.classList.remove('expanded');
+                             btn.setAttribute('aria-expanded', 'false');
+                             btnText.textContent = "{{ block.settings.view_more_text }}";
+                         } else {
+                             container.classList.add('expanded');
+                             btn.classList.add('expanded');
+                             btn.setAttribute('aria-expanded', 'true');
+                             btnText.textContent = "{{ block.settings.view_less_text }}";
+                         }
+                     });
+                 }
+             }
           </script>
         {%- else -%}
           <div class="inline-block">{{ block.settings.content }}</div>
