@@ -233,6 +233,71 @@
   }
 {% endstyle %}
 
+{% if request.host == 'uk.jackery.com' and request.page_type == 'collection' and collection.handle == 'solar-generator' %}
+<script>
+(function () {
+  if (document.getElementById('faq-google-merchant-overlap-style')) return;
+
+  var merchantFaqFrame;
+  var observedOverlays = [];
+  var merchantFaqResizeObserver;
+  var mobileViewport = window.matchMedia('(max-width: 1023px)');
+  var verticalClearance = 96;
+
+  function scheduleMerchantFaqCheck() {
+    if (merchantFaqFrame !== undefined) return;
+    merchantFaqFrame = requestAnimationFrame(function () {
+      merchantFaqFrame = undefined;
+      var overlays = [
+        document.getElementById('google-merchantwidget-iframe-wrapper'),
+        document.querySelector('#fixed-icons > div:first-child')
+      ];
+      if (merchantFaqResizeObserver) {
+        observedOverlays.forEach(function (overlay) {
+          if (overlay && !overlays.includes(overlay)) merchantFaqResizeObserver.unobserve(overlay);
+        });
+        overlays.forEach(function (overlay) {
+          if (overlay && !observedOverlays.includes(overlay)) merchantFaqResizeObserver.observe(overlay);
+        });
+        observedOverlays = overlays;
+      }
+
+      var questions = Array.from(document.querySelectorAll('#MainContent summary.faq-content__question'), function (question) {
+        return question.getBoundingClientRect();
+      });
+      overlays.forEach(function (overlay, index) {
+        if (!overlay) return;
+        // Start clearing the question before it reaches the floating controls.
+        var bounds = overlay.getBoundingClientRect();
+        var shouldHide = (index === 0 || mobileViewport.matches) && bounds.width > 0 && bounds.height > 0 &&
+          questions.some(function (rect) {
+            return rect.width > 0 && rect.height > 0 &&
+              rect.left < bounds.right && rect.right > bounds.left &&
+              rect.top < bounds.bottom + verticalClearance && rect.bottom > bounds.top - verticalClearance;
+        });
+        overlay.toggleAttribute('data-merchant-faq-overlap', shouldHide);
+      });
+    });
+  }
+
+  var merchantFaqStyle = document.createElement('style');
+  merchantFaqStyle.id = 'faq-google-merchant-overlap-style';
+  merchantFaqStyle.textContent = '#google-merchantwidget-iframe-wrapper[data-merchant-faq-overlap], #google-merchantwidget-iframe-wrapper[data-merchant-faq-overlap] iframe{visibility:hidden!important;pointer-events:none!important;}\n' +
+    '@media(max-width:1023px){#fixed-icons > div[data-merchant-faq-overlap], #fixed-icons > div[data-merchant-faq-overlap] *{visibility:hidden!important;pointer-events:none!important;}}';
+  document.head.appendChild(merchantFaqStyle);
+  if (typeof ResizeObserver === 'function') {
+    merchantFaqResizeObserver = new ResizeObserver(scheduleMerchantFaqCheck);
+    var main = document.getElementById('MainContent');
+    if (main) merchantFaqResizeObserver.observe(main);
+  }
+  window.addEventListener('scroll', scheduleMerchantFaqCheck, { passive: true });
+  window.addEventListener('resize', scheduleMerchantFaqCheck);
+  new MutationObserver(scheduleMerchantFaqCheck).observe(document.body, { childList: true, subtree: true });
+  scheduleMerchantFaqCheck();
+})();
+</script>
+{% endif %}
+
 {% schema %}
 {
   "name": "FAQ content",

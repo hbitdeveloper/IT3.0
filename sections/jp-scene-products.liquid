@@ -1,0 +1,660 @@
+{%- assign ai_gen_id = section.id | replace: '-', '' | replace: '_', '' | downcase -%}
+
+{%- capture style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+{%- liquid
+  assign num = 0
+  for block in section.blocks
+    assign block_product = block.settings.product
+    if block_product != blank and block_product.available
+      assign num = num | plus: 1
+    endif
+  endfor
+
+  # PC 端列数自动跟随 blocks 数量：<=3 个 3 列，>=4 个 4 列（超过 4 个走轮播）
+  assign cols = num
+  if cols > 4
+    assign cols = 4
+  endif
+  if cols < 3
+    assign cols = 3
+  endif
+
+  assign is_swiper_pc = false
+  if num > 4
+    assign is_swiper_pc = true
+  endif
+
+  assign is_swiper = false
+  if num > 1
+    assign is_swiper = true
+  endif
+
+  assign has_banner = false
+  if section.settings.banner_pc != blank or section.settings.banner_mb != blank
+    assign has_banner = true
+  endif
+
+  assign link_attrs = ''
+  if section.settings.link_target
+    assign link_attrs = 'target="_blank" rel="noopener noreferrer"'
+  endif
+-%}
+
+<div
+  {{ section.shopify_attributes }}
+  {% if section.settings.belongs_to != blank %}
+    belongs-to-target="{{ section.settings.belongs_to | escape }}"
+  {% endif %}
+  {% if section.settings.anchor != blank %}
+    anchor-target="{{ section.settings.anchor | escape }}"
+  {% endif %}
+  class="section-padding jp-scene-products-{{ ai_gen_id }}"
+  role="region"
+  aria-label="Scene products"
+  style="background: {{ section.settings.bg_color | default: 'transparent' }};{{ style }}"
+>
+  <jp-scene-products-{{ ai_gen_id }}
+    class="block"
+    data-num="{{ num }}"
+    data-mb-swiper="{% if is_swiper %}true{% else %}false{% endif %}"
+  >
+    <div class="lg:w-[82.5rem] w-[21.4375rem] mx-auto lg:mt-6 mt-4">
+      {%- if has_banner -%}
+        <a
+          href="{{ section.settings.banner_link | default: '#' }}"
+          class="block relative w-full overflow-hidden mb-4 lg:mb-6 group"
+          data-ga-event="jp_home_user_clicks"
+          data-ga-action="click"
+          data-ga-params-module="Scene Products"
+          data-ga-params-button_name="banner"
+          {% if section.settings.link_target %}
+            target="_blank"
+            {% unless section.settings.banner_link %}rel="noopener noreferrer"{% endunless %}
+          {% endif %}
+        >
+          {% render 'diff-end-img',
+            pc_img: section.settings.banner_pc,
+            mb_img: section.settings.banner_mb,
+            pc_img_width: 2560,
+            mb_img_width: 750,
+            class: 'object-cover w-full h-[18.75rem]'
+          %}
+          {%- if section.settings.banner_title != blank
+            or section.settings.banner_desc != blank
+            or section.settings.banner_btn_text != blank
+          -%}
+            <div class="absolute inset-0 flex flex-col lg:justify-center justify-between items-start p-4 lg:p-10">
+              {%- if section.settings.banner_title != blank -%}
+                <div class="text-white font-bold leading-[1.3] text-sm lg:text-xl lg:block hidden lg:max-w-[29.75rem]">
+                  {{ section.settings.banner_title }}
+                </div>
+              {%- endif -%}
+              {%- if section.settings.banner_desc != blank -%}
+                <div class="text-white/80 font-medium text-xs lg:text-base mt-1.5 lg:mt-3 max-w-[90%] lg:block hidden lg:max-w-[29.75rem]">
+                  {{ section.settings.banner_desc }}
+                </div>
+              {%- endif -%}
+
+              <div class="mb-txt-two lg:hidden block">
+                {%- if section.settings.banner_title != blank -%}
+                  <div class="text-white font-bold leading-[1.3] text-sm lg:text-xl">
+                    {{ section.settings.banner_title }}
+                  </div>
+                {%- endif -%}
+                {%- if section.settings.banner_desc != blank -%}
+                  <div class="text-white/80 font-medium text-[12px] text-xs lg:text-base mt-1.5 lg:mt-3 max-w-[90%]">
+                    {{ section.settings.banner_desc }}
+                  </div>
+                {%- endif -%}
+              </div>
+
+              {%- if section.settings.banner_btn_text != blank -%}
+                <span class="lg:max-w-[29.75rem] mt-4 lg:mt-6 inline-flex items-center justify-center border border-solid border-white text-white text-sm lg:text-base font-bold leading-none px-8 lg:px-10 py-2.5 lg:py-3 group-hover:bg-white group-hover:text-[#1A1A1A] transition-colors duration-300 un-ja-text">
+                  {{- section.settings.banner_btn_text | escape -}}
+                </span>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        </a>
+      {%- endif -%}
+
+      {%- if num > 0 -%}
+        {%- assign pc_card_content = '' -%}
+        {%- assign mb_card_content = '' -%}
+        {%- for block in section.blocks -%}
+          {%- assign block_product = block.settings.product -%}
+          {%- if block_product != blank and block_product.available -%}
+            {%- liquid
+              assign variant = block_product.variants | where: 'id', block.settings.variant_id | where: 'available', true | first | default: block_product.selected_or_first_available_variant
+
+              assign card_title = variant.metafields.custom.shortname | default: variant.title
+              if card_title == 'Default Title'
+                assign card_title = block_product.title | strip | replace: 'Jackery', ''
+              endif
+
+              assign card_tag = variant.metafields.custom.variant_tag
+
+              assign promo_label = blank
+              assign variant_promotion = variant.metafields.custom.promotion
+              if variant_promotion != blank and variant_promotion contains '__label_text:'
+                assign promo_label = variant_promotion | replace_first: '__label_text:', ''
+              else
+                for t in block_product.tags
+                  if t contains '__label_text:'
+                    assign promo_label = t | replace_first: '__label_text:', ''
+                    break
+                  endif
+                endfor
+              endif
+
+              # 第三级兜底：自动折扣原字段（与 v5-life-product-card 保持一致）
+              if promo_label == blank and settings.open_auto_discount_price
+                assign discount_tag_display_style = settings.discount_tag_display_style | default: 'amount'
+                if discount_tag_display_style == 'percent'
+                  if settings.discount_percent_display_style != blank
+                    assign auto_discount_percentage_value = variant.metafields.custom.auto_discount_percentage | times: 1
+                    if auto_discount_percentage_value > 0
+                      assign promo_label = settings.discount_percent_display_style | replace: '()', auto_discount_percentage_value
+                    endif
+                  endif
+                else
+                  if settings.discount_amount_display_style != blank
+                    assign auto_discount_amount_value = variant.metafields.custom.auto_discount_amount | times: 1
+                    if auto_discount_amount_value > 0
+                      assign money_string = auto_discount_amount_value | divided_by: 100 | floor | times: 100 | money_without_trailing_zeros
+                      assign promo_label = settings.discount_amount_display_style | replace: '()', money_string
+                    endif
+                  endif
+                endif
+              endif
+
+              assign current_price = variant.price
+              if settings.open_auto_discount_price
+                assign auto_discount_price = variant.metafields.custom.auto_discount_price | times: 1
+                if auto_discount_price > 0 and auto_discount_price < variant.price
+                  assign current_price = auto_discount_price
+                endif
+              endif
+
+              assign compare_price = blank
+              if variant.compare_at_price > current_price
+                assign compare_price = variant.compare_at_price
+              elsif variant.price > current_price
+                assign compare_price = variant.price
+              endif
+
+              # 折扣金额（分为单位）：优先取自动折扣元字段，否则用原价与现价的差价
+              assign discount_amount = blank
+              if settings.open_auto_discount_price
+                assign auto_discount_amount = variant.metafields.custom.auto_discount_amount | times: 1
+                if auto_discount_amount > 0
+                  assign discount_amount = auto_discount_amount
+                endif
+              endif
+              if discount_amount == blank or discount_amount == 0
+                if compare_price != blank and compare_price > current_price
+                  assign discount_amount = compare_price | minus: current_price
+                endif
+              endif
+
+              # 与全站保持一致：抹到百位后转货币格式，再套文案模板（如 "() OFF"）
+              assign discount_amount_text = ''
+              if discount_amount != blank and discount_amount > 0
+                assign discount_amount_text = discount_amount | divided_by: 100 | floor | times: 100 | money_without_trailing_zeros
+              endif
+              assign discount_text = settings.discount_amount_display_style | default: '() OFF' | replace: '()', discount_amount_text
+
+              assign card_img = variant.featured_image | default: block_product.featured_image
+              assign card_link = block_product.url | append: '?variant=' | append: variant.id
+            -%}
+
+            {%- capture card -%}
+              <div class="flex flex-col items-stretch relative h-full" style="background-color: {{ section.settings.card_bg_color}};">
+                <div class="absolute top-4 left-4 z-[1] flex flex-wrap items-center gap-2">
+                  {%- if card_tag != blank -%}
+                    <span class="bg-[#242F20] text-white font-medium text-sm leading-none py-1 px-2">{{ card_tag | escape }}</span>
+                  {%- endif -%}
+                  {%- if promo_label != blank -%}
+                    <span class="bg-[#FD5000] text-white font-medium text-sm leading-none py-1 px-2">{{ promo_label | escape }}</span>
+                  {%- endif -%}
+                </div>
+
+                <a href="{{ card_link }}" class="block w-full lg:h-[17.5rem] h-[15rem] relative aspect-square overflow-hidden" {{ link_attrs }}
+                  data-ga-event="jp_home_user_clicks"
+                  data-ga-action="click"
+                  data-ga-params-module="Scene Products"
+                  data-ga-params-button_name="pic"
+                  data-ga-params-position="{{ card_title | escape }}"
+                >
+                  {% render 'diff-end-img',
+                    pc_img: card_img,
+                    mb_img: card_img, 
+                    mb_img_width: 400,
+                    class: 'object-cover lg:w-[17.5rem] w-[15rem] h-full'
+                  %}
+                </a>
+
+                <div class="w-full p-4 lg:p-4 lg:pt-0 pt-0 flex flex-1 flex-col">
+                  <div class="font-semibold text-sm lg:text-base leading-[1.2] text-[#000000] line-clamp-3">
+                    {{ card_title | escape }}
+                  </div>
+
+                  {%- if block.settings.spec != blank -%}
+                    <div class="font-medium text-xs lg:text-sm leading-[1.3] text-[#595959] mt-2 line-clamp-2">{{ block.settings.spec | escape }}</div>
+                  {%- endif -%}
+
+                  <div class="mt-auto">
+                    <div class="flex flex-wrap items-baseline gap-x-0 mt-4"> 
+                      <span class="font-semibold text-base text-[#000000] mr-1.5">{{ current_price | money }}</span>
+                      {%- if compare_price != blank -%}
+                        <span class="text-sm leading-[1.6] lg:leading-[1.43] text-[#777777] line-through mr-1.5">{{ compare_price | money }}</span>
+                      {%- endif -%} 
+                      {%- if discount_amount_text != blank -%}
+                        <span class="text-xs font-semibold text-[#FD5000] lg:block hidden px-1.5 py-0.5 bg-[#FFF0E9] w-fit">{{ discount_text }}</span>
+                      {%- endif -%}
+                    </div>
+
+                    {%- if discount_amount_text != blank -%}
+                    <div class="text-xs font-semibold text-[#FD5000] lg:hidden block mt-2.5 px-1.5 py-0.5 bg-[#FFF0E9] w-fit">{{ discount_text }}</div>
+                    {%- endif -%}
+
+                    {%- assign has_jump_btn = false -%}
+                    {%- if section.settings.cart_btn_text != blank -%}
+                      {%- assign has_jump_btn = true -%}
+                    {%- endif -%}
+
+                    {%- assign has_add_btn = false -%}
+                    {%- if section.settings.cart_add_btn_text != blank and block_product.available and variant.id != blank -%}
+                      {%- assign has_add_btn = true -%}
+                    {%- endif -%}
+
+                    {%- assign btn_count = 0 -%}
+                    {%- if has_jump_btn -%}{%- assign btn_count = btn_count | plus: 1 -%}{%- endif -%}
+                    {%- if has_add_btn -%}{%- assign btn_count = btn_count | plus: 1 -%}{%- endif -%}
+
+                    {%- if btn_count > 0 -%}
+                      <div
+                        class="lg:mt-2 mt-3 flex w-full {% if btn_count == 2 %}{% if num == 3 %}lg:flex-row flex-col gap-2.5{% else %}flex-col gap-2.5{% endif %}{% else %}items-center justify-start gap-3{% endif %}"
+                      >
+                        {%- if has_add_btn -%}
+                            <button
+                              type="button"
+                              class="jp-scene-add-cart {% if num == 3 %}lg:flex-1{% else %}w-full{% endif %} inline-flex items-center justify-center gap-2.5 px-4 py-2 font-semibold bg-[#FD5000] text-white text-sm shrink-0 disabled:opacity-50 disabled:cursor-not-allowed h-[2.25rem]"
+                              data-variant-id="{{ variant.id }}"
+                              data-product-title="{{ card_title | escape }}"
+                            >
+                              <span class="leading-none">{{- section.settings.cart_add_btn_text | escape -}}</span>
+                            </button>
+                        {%- endif -%}
+
+                        {%- if has_jump_btn -%}
+                          {%- if btn_count == 2 -%}
+                            <a href="{{ card_link }}" class="{% if num == 3 %}flex-1{% else %}w-full{% endif %} inline-flex items-center justify-center gap-2.5 px-4 font-semibold border border-solid border-[#FD5000] text-[#FD5000] text-sm shrink-0 py-[0.4375rem]" {{ link_attrs }}
+                            >
+                              {{- section.settings.cart_btn_text | escape -}}
+                            </a>
+                          {%- else -%}
+                            <a href="{{ card_link }}" class="inline-flex items-center gap-2.5 font-semibold text-sm text-[#FD5000] shrink-0 py-2" {{ link_attrs }}
+                            >
+                              {{- section.settings.cart_btn_text | escape -}}
+                              <svg width="14" height="10" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0">
+                                <path d="M8.85 1L12.5 5L8.85 9M12 5H1" stroke="#FD5000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                              </svg>
+                            </a>
+                          {%- endif -%}
+                        {%- endif -%}
+                      </div>
+                    {%- endif -%}
+                  </div>
+                </div>
+              </div>
+            {%- endcapture -%}
+
+            {%- capture pc_card_content -%}
+              {{ pc_card_content }}
+              {%- if is_swiper_pc -%}<div class="swiper-slide h-auto">{{ card }}</div>{%- else -%}{{ card }}{%- endif -%}
+            {%- endcapture -%}
+
+            {%- capture mb_card_content -%}
+              {{ mb_card_content }}
+              {%- if is_swiper -%}<div class="swiper-slide h-auto">{{ card }}</div>{%- else -%}{{ card }}{%- endif -%}
+            {%- endcapture -%}
+          {%- endif -%}
+        {%- endfor -%}
+
+        {%- if is_swiper_pc -%}
+          <div class="hidden lg:block">
+            <div class="swiper jp-scene-swiper-pc">
+              <div class="swiper-wrapper">{{ pc_card_content }}</div>
+              <div class="flex items-center justify-center gap-10 mt-6">
+                <div
+                  class="jp-scene-button-prev w-10 h-10 flex items-center justify-center cursor-pointer"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Previous slide"
+                >
+                  {% render 'v5-icon-arrow-left', class: 'text-[#242F20] !w-10 !h-10' %}
+                </div>
+                <div
+                  class="jp-scene-button-next w-10 h-10 flex items-center justify-center cursor-pointer"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Next slide"
+                >
+                  {% render 'v5-icon-arrow-right', class: 'text-[#242F20] !w-10 !h-10' %}
+                </div>
+              </div>
+            </div>
+          </div>
+        {%- else -%}
+          <div class="hidden lg:grid gap-x-6 {% if cols == 3 %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}">
+            {{ pc_card_content }}
+          </div>
+        {%- endif -%}
+
+        <div class="lg:hidden">
+          <div class="{% if is_swiper %}swiper jp-scene-swiper-mb{% endif %}">
+            {%- if is_swiper -%}<div class="swiper-wrapper items-stretch">{%- endif -%}
+            {{ mb_card_content }}
+            {%- if is_swiper -%}</div>{%- endif -%}
+          </div>
+        </div>
+      {%- endif -%}
+    </div>
+  </jp-scene-products-{{ ai_gen_id }}>
+</div>
+
+<script type="module">
+  (function () {
+    const TAG = 'jp-scene-products-{{ ai_gen_id }}';
+    if (customElements.get(TAG)) return;
+
+    class JpSceneProducts extends HTMLElement {
+      constructor() {
+        super();
+        this.swiper = null;
+        this._isMobile = null;
+        this._onAddCartClick = this._onAddCartClick.bind(this);
+      }
+
+      connectedCallback() {
+        this.init();
+        this.addEventListener('click', this._onAddCartClick);
+        this._onResize = () => {
+          clearTimeout(this._timer);
+          this._timer = setTimeout(() => this.init(), 200);
+        };
+        window.addEventListener('resize', this._onResize);
+      }
+
+      disconnectedCallback() {
+        window.removeEventListener('resize', this._onResize);
+        this.removeEventListener('click', this._onAddCartClick);
+        this.destroySwiper();
+      }
+
+      destroySwiper() {
+        if (this.swiper) {
+          this.swiper.destroy(true, true);
+          this.swiper = null;
+        }
+      }
+
+      async _onAddCartClick(e) {
+        const btn = e.target.closest('.jp-scene-add-cart');
+        if (!btn || btn.disabled) return;
+        const variantId = Number(btn.dataset.variantId || 0);
+        if (!variantId) return;
+        e.preventDefault();
+        btn.disabled = true;
+        const cart = document.querySelector('cart-drawer,jky-cart');
+        try {
+          const body = new URLSearchParams({
+            id: String(variantId),
+            quantity: '1',
+          });
+          if (cart && cart.getSectionsToRender) {
+            const sections = cart.getSectionsToRender().map(s => s.id);
+            sections.push('cart-icon-bubble');
+            body.append('sections', sections.join(','));
+            body.append('sections_url', window.location.pathname);
+          }
+          const resp = await fetch(`${window.routes?.cart_add_url || '/cart/add.js'}`, {
+            method: 'POST',
+            headers: {
+              'X-Requested-With': 'XMLHttpRequest',
+              'Accept': 'application/javascript, application/json',
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            },
+            body: body.toString(),
+          });
+          if (!resp.ok) {
+            if (resp.status === 422) {
+              try {
+                const err = await resp.json();
+                if (err?.description) alert(err.description);
+                else if (err?.message) alert(err.message);
+              } catch (_) { /* noop */ }
+            }
+            return;
+          }
+          if (cart && typeof cart.renderContents === 'function') {
+            let parsed;
+            try { parsed = await resp.clone().json(); } catch (_) { parsed = undefined; }
+            if (parsed) {
+              cart.renderContents(parsed);
+              return;
+            }
+          }
+          window.location.href = '/cart';
+        } catch (err) {
+          window.location.href = '/cart';
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      init() {
+        const isMobile = window.innerWidth < 1024;
+        const num = Number(this.getAttribute('data-num') || 0);
+        this.destroySwiper();
+
+        if (typeof window.Swiper === 'undefined') return;
+
+        if (isMobile) {
+          if (num > 1 && this.dataset.mbSwiper === 'true') {
+            const el = this.querySelector('.jp-scene-swiper-mb');
+            if (el) this.swiper = new window.Swiper(el, { slidesPerView: 1.25, spaceBetween: 16, loop: false });
+          }
+        } else if (num > 4) {
+          const el = this.querySelector('.jp-scene-swiper-pc');
+          if (!el) return;
+          const prev = el.querySelector('.jp-scene-button-prev');
+          const next = el.querySelector('.jp-scene-button-next');
+          this.swiper = new window.Swiper(el, {
+            slidesPerView: 4,
+            spaceBetween: 24,
+            loop: false,
+            navigation: prev && next ? { prevEl: prev, nextEl: next } : undefined,
+          });
+        }
+        this._isMobile = isMobile;
+      }
+    }
+
+    customElements.define(TAG, JpSceneProducts);
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "日站-场景Banner+产品",
+  "class": "section-jp-scene-products",
+  "settings": [
+    {
+      "type": "text",
+      "id": "belongs_to",
+      "label": "划分到的组件组名",
+      "info": "用于在【V-Tabs组件（关联sections）】中进行分组显示，与 Tab 导航的 section_group 一致"
+    },
+    { "type": "text", "id": "anchor", "label": "锚点定位ID(确保唯一性,禁止空格和-符号)" },
+    { "type": "color_background", "id": "bg_color", "label": "背景颜色", "default": "#FFFFFF" },
+    {
+      "type": "header",
+      "content": "Banner配置"
+    },
+    { "type": "image_picker", "id": "banner_pc", "label": "Banner图PC", "info": "建议尺寸：1320x300" },
+    { "type": "image_picker", "id": "banner_mb", "label": "Banner图MB", "info": "建议尺寸：343x300" },
+    { "type": "richtext", "id": "banner_title", "label": "Banner标题" },
+    { "type": "richtext", "id": "banner_desc", "label": "Banner描述" },
+    { "type": "text", "id": "banner_btn_text", "label": "Banner按钮文本", "default": "もっと見る" },
+    { "type": "url", "id": "banner_link", "label": "Banner跳转链接" },
+    {
+      "type": "header",
+      "content": "产品配置"
+    },
+    { "type": "color", "id": "card_bg_color", "label": "卡片背景颜色"},
+    { "type": "text", "id": "cart_btn_text", "label": "卡片跳转按钮文本", "default": "商品詳細" },
+    { "type": "text", "id": "cart_add_btn_text", "label": "卡片加购按钮文本", "default": "追加する" },
+    {
+      "type": "checkbox",
+      "id": "link_target",
+      "label": "是否新标签页打开",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "PC边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "上边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "下边距",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0
+    },
+    {
+      "type": "header",
+      "content": "MB边距"
+    },
+    {
+      "type": "select",
+      "id": "mb_padding_type",
+      "options": [
+        { "value": "default", "label": "默认" },
+        { "value": "custom", "label": "自定义" }
+      ],
+      "default": "custom",
+      "label": "MB边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "上边距",
+      "default": 0,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "下边距",
+      "default": 40,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_left_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_right_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "product",
+      "name": "产品",
+      "limit": 4,
+      "settings": [
+        { "type": "product", "id": "product", "label": "选择产品" },
+        {
+          "type": "number",
+          "id": "variant_id",
+          "label": "变体ID",
+          "visible_if": "{{ block.settings.product != blank }}"
+        },
+        {
+          "type": "textarea",
+          "id": "spec",
+          "label": "规格说明（每行一条）",
+          "default": "容量：1070Wh｜定格出力：1500W"
+        }
+      ]
+    }
+  ],
+  "max_blocks": 8,
+  "presets": [
+    {
+      "name": "日站-场景Banner+产品"
+    }
+  ]
+}
+{% endschema %}

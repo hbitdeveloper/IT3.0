@@ -1,0 +1,496 @@
+{%- liquid
+  assign banner_image = section.settings.pc_img | default: section.settings.mb_img
+  assign mobile_image = section.settings.mb_img | default: banner_image
+  assign image_alt = section.settings.image_alt | default: banner_image.alt | default: mobile_image.alt | strip_html | strip
+  assign heading_tag = section.settings.heading_tag | default: 'h2'
+-%}
+
+<style>
+  #CollectionBanner-{{ section.id }} {
+    position: relative;
+    isolation: isolate;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__inner {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: {{ section.settings.mb_position }};
+    height: calc({{ section.settings.mb_height }} / 16 * 1rem);
+    max-width: calc({{ section.settings.container_width }} / 16 * 1rem);
+    margin: 0 auto;
+    padding: {{ section.settings.mb_padding_top }}px {{ section.settings.mb_padding_x }}px {{ section.settings.mb_padding_bottom }}px;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__content {
+    width: {{ section.settings.mb_text_width }}%;
+    text-align: {{ section.settings.mb_align }};
+    align-self: {% case section.settings.mb_align %}{% when 'center' %}center{% when 'right' %}flex-end{% else %}flex-start{% endcase %};
+    overflow-wrap: anywhere;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__title {
+    margin: 0;
+    padding: 0;
+    color: {{ section.settings.title_color }};
+    font-size: {{ section.settings.mb_title_size }}px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__subtitle {
+    margin-top: {{ section.settings.mb_title_gap }}px;
+    color: {{ section.settings.subtitle_color }};
+    font-size: {{ section.settings.mb_subtitle_size }}px;
+    line-height: 1.25;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__subtitle > :first-child { margin-top: 0; }
+  #CollectionBanner-{{ section.id }} .collection-banner__subtitle > :last-child { margin-bottom: 0; }
+  #CollectionBanner-{{ section.id }} .collection-banner__subtitle a { color: inherit; text-decoration: underline; }
+  #CollectionBanner-{{ section.id }} .collection-banner__content :focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px #242f20;
+  }
+  #CollectionBanner-{{ section.id }} .collection-banner__judge {
+    display: {% if section.settings.show_judge_mb %}block{% else %}none{% endif %};
+    margin-bottom: {{ section.settings.judge_gap }}px;
+  }
+  @media screen and (min-width: 1024px) {
+    #CollectionBanner-{{ section.id }} .collection-banner__inner {
+      justify-content: {{ section.settings.pc_position }};
+      min-height: 0;
+      height: calc({{ section.settings.pc_height }} / 16 * 1rem);
+      padding: {{ section.settings.pc_padding_top }}px {{ section.settings.pc_padding_x }}px {{ section.settings.pc_padding_bottom }}px;
+    }
+    #CollectionBanner-{{ section.id }} .collection-banner__content {
+      width: 100%;
+      max-width: {{ section.settings.text_width }}px;
+      text-align: {{ section.settings.pc_align }};
+      align-self: {% case section.settings.pc_align %}{% when 'center' %}center{% when 'right' %}flex-end{% else %}flex-start{% endcase %};
+    }
+    #CollectionBanner-{{ section.id }} .collection-banner__title { font-size: {{ section.settings.pc_title_size }}px; }
+    #CollectionBanner-{{ section.id }} .collection-banner__subtitle {
+      font-size: {{ section.settings.pc_subtitle_size }}px;
+      margin-top: {{ section.settings.title_gap }}px;
+    }
+    #CollectionBanner-{{ section.id }} .collection-banner__judge {
+      display: {% if section.settings.show_judge %}block{% else %}none{% endif %};
+    }
+  }
+</style>
+
+<div
+  id="CollectionBanner-{{ section.id }}"
+  {% if section.settings.title != blank %}
+    role="region"
+    aria-labelledby="CollectionBannerTitle-{{ section.id }}"
+  {% endif %}
+>
+  <div class="collection-banner__media"{% if image_alt == blank %} aria-hidden="true"{% endif %}>
+    {% render 'diff-end-img',
+      pc_img: banner_image,
+      mb_img: mobile_image,
+      picture_class: 'w-full h-full',
+      class: 'collection-banner__image',
+      alt: image_alt,
+      placeholder_name: 'hero-apparel-1',
+      load_scene: section.settings.load_scene
+    %}
+  </div>
+  <div class="collection-banner__inner">
+    <div class="collection-banner__content">
+      {% assign judge_content = section.settings.judge_liquid | strip %}
+      {% if judge_content != blank %}
+        <div class="collection-banner__judge">{{ judge_content }}</div>
+      {% elsif request.design_mode %}
+        <div class="collection-banner__judge" style="color: {{ section.settings.title_color }}; font-size: 14px;">
+          请配置Judge.me Liquid代码。
+        </div>
+      {% endif %}
+      {% if section.settings.title != blank %}
+        <{{ heading_tag }} id="CollectionBannerTitle-{{ section.id }}" class="collection-banner__title">{{ section.settings.title }}</{{ heading_tag }}>
+      {% endif %}
+      {% if section.settings.subtitle != blank %}
+        <div class="collection-banner__subtitle">{{ section.settings.subtitle }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "V-集合页Banner",
+  "tag": "section",
+  "class": "v-collection-banner-section",
+  "settings": [
+    {
+      "type": "header",
+      "content": "图片"
+    },
+    {
+      "type": "image_picker",
+      "id": "pc_img",
+      "label": "PC图片",
+      "info": "推荐尺寸：1920 × 600"
+    },
+    {
+      "type": "image_picker",
+      "id": "mb_img",
+      "label": "MB图片",
+      "info": "推荐尺寸：750 × 1000；未配置时使用PC图片"
+    },
+    {
+      "type": "text",
+      "id": "image_alt",
+      "label": "图片替代文本",
+      "info": "描述图片中未由标题或正文表达的信息；留空时使用图片自带替代文本，两者均为空时按装饰图处理。"
+    },
+    {
+      "type": "select",
+      "id": "load_scene",
+      "label": "图片加载场景",
+      "options": [
+        {
+          "value": "lcp",
+          "label": "首屏关键图（LCP）"
+        },
+        {
+          "value": "default",
+          "label": "普通图"
+        },
+        {
+          "value": "defer",
+          "label": "延后加载"
+        }
+      ],
+      "default": "lcp"
+    },
+    {
+      "type": "range",
+      "id": "pc_height",
+      "label": "PC高度",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "default": 600,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_height",
+      "label": "MB高度",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "default": 500,
+      "unit": "px"
+    },
+    {
+      "type": "header",
+      "content": "标题和副标题"
+    },
+    {
+      "type": "inline_richtext",
+      "id": "title",
+      "label": "标题",
+      "default": "Solar Generators"
+    },
+    {
+      "type": "select",
+      "id": "heading_tag",
+      "label": "标题标签",
+      "options": [
+        {
+          "value": "h1",
+          "label": "H1"
+        },
+        {
+          "value": "h2",
+          "label": "H2"
+        },
+        {
+          "value": "h3",
+          "label": "H3"
+        }
+      ],
+      "default": "h1"
+    },
+    {
+      "type": "richtext",
+      "id": "subtitle",
+      "label": "副标题",
+      "default": "<p>Jackery solar generators deliver reliable, clean power for home backup, RV travel, camping, and off-grid use. By combining portable power stations with compatible solar panels, they store solar energy for use anytime. Explore different capacity outputs, and charging options to find a solar generator that fits your needs.</p>"
+    },
+    {
+      "type": "color",
+      "id": "title_color",
+      "label": "标题颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "subtitle_color",
+      "label": "副标题颜色",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "range",
+      "id": "pc_title_size",
+      "label": "PC标题字号",
+      "min": 20,
+      "max": 80,
+      "step": 1,
+      "default": 48,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_title_size",
+      "label": "MB标题字号",
+      "min": 16,
+      "max": 48,
+      "step": 1,
+      "default": 28,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "pc_subtitle_size",
+      "label": "PC副标题字号",
+      "min": 12,
+      "max": 32,
+      "step": 1,
+      "default": 20,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_subtitle_size",
+      "label": "MB副标题字号",
+      "min": 12,
+      "max": 28,
+      "step": 1,
+      "default": 16,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "title_gap",
+      "label": "PC标题与副标题间距",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "default": 20,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_title_gap",
+      "label": "MB标题与副标题间距",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "default": 12,
+      "unit": "px"
+    },
+    {
+      "type": "header",
+      "content": "布局"
+    },
+    {
+      "type": "range",
+      "id": "container_width",
+      "label": "PC内容容器最大宽度",
+      "min": 960,
+      "max": 1600,
+      "step": 20,
+      "default": 1320,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "text_width",
+      "label": "PC文案最大宽度",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "default": 780,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_text_width",
+      "label": "MB文案宽度",
+      "min": 50,
+      "max": 100,
+      "step": 1,
+      "default": 100,
+      "unit": "%"
+    },
+    {
+      "type": "select",
+      "id": "pc_position",
+      "label": "PC文案垂直位置",
+      "options": [
+        {
+          "value": "flex-start",
+          "label": "顶部"
+        },
+        {
+          "value": "center",
+          "label": "中间"
+        },
+        {
+          "value": "flex-end",
+          "label": "底部"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "text_alignment",
+      "id": "pc_align",
+      "label": "PC文本对齐",
+      "default": "left"
+    },
+    {
+      "type": "range",
+      "id": "pc_padding_top",
+      "label": "PC顶部内边距",
+      "min": 0,
+      "max": 200,
+      "step": 4,
+      "default": 20,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "pc_padding_bottom",
+      "label": "PC底部内边距",
+      "min": 0,
+      "max": 200,
+      "step": 4,
+      "default": 20,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "pc_padding_x",
+      "label": "PC左右内边距",
+      "min": 0,
+      "max": 80,
+      "step": 2,
+      "default": 24,
+      "unit": "px"
+    },
+    {
+      "type": "select",
+      "id": "mb_position",
+      "label": "MB文案垂直位置",
+      "options": [
+        {
+          "value": "flex-start",
+          "label": "顶部"
+        },
+        {
+          "value": "center",
+          "label": "中间"
+        },
+        {
+          "value": "flex-end",
+          "label": "底部"
+        }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "text_alignment",
+      "id": "mb_align",
+      "label": "MB文本对齐",
+      "default": "left"
+    },
+    {
+      "type": "range",
+      "id": "mb_padding_top",
+      "label": "MB顶部内边距",
+      "min": 0,
+      "max": 200,
+      "step": 4,
+      "default": 32,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_padding_bottom",
+      "label": "MB底部内边距",
+      "min": 0,
+      "max": 200,
+      "step": 4,
+      "default": 20,
+      "unit": "px"
+    },
+    {
+      "type": "range",
+      "id": "mb_padding_x",
+      "label": "MB左右内边距",
+      "min": 0,
+      "max": 80,
+      "step": 2,
+      "default": 16,
+      "unit": "px"
+    },
+    {
+      "type": "header",
+      "content": "Judge.me 插件"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_judge",
+      "label": "PC显示Judge.me",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_judge_mb",
+      "label": "MB显示Judge.me",
+      "default": true
+    },
+    {
+      "type": "liquid",
+      "id": "judge_liquid",
+      "label": "Judge.me插件代码",
+      "info": "在此粘贴Judge.me后台生成的完整Trust Badge Liquid代码。"
+    },
+    {
+      "type": "paragraph",
+      "content": "在Judge.me后台生成Trust Badge代码后粘贴到上方，评分和评论数由插件提供；需启用Judge.me应用嵌入。"
+    },
+    {
+      "type": "range",
+      "id": "judge_gap",
+      "label": "Judge.me与标题间距",
+      "min": 0,
+      "max": 48,
+      "step": 2,
+      "default": 16,
+      "unit": "px"
+    }
+  ],
+  "presets": [
+    {
+      "name": "V-集合页Banner",
+      "category": "内容展示"
+    }
+  ]
+}
+{% endschema %}

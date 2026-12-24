@@ -54,7 +54,7 @@
 .delivery-instructions-pop-panel ol li {
   list-style: initial!important;        /* 恢复浏览器默认样式 */
   padding-left: 1.25rem;
-  margin-bottom: 1em;         /* 列表间距 */
+  margin-bottom: 1em;        
 }
 .delivery-instructions-pop-panel.active{
   display: flex;
@@ -76,13 +76,41 @@
     width: 100dvw;
     height: 31.25rem;
     padding: 0 1rem;
+    /* 关键：不要用 overflow-hidden 裁切整个弹窗，Tba需要滚动 */
+    overflow: visible;
   }
   .delivery-instructions-pop-tab-box{
     height: 5.875rem; 
+    overflow: hidden;
+  }
+  .delivery-instructions-pop-tabs{
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: 1.25rem;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    /* 关键：让 flex 子项超出时能真正触发横向滚动 */
+    min-width: 0;
+  }
+  .delivery-instructions-pop-tabs::-webkit-scrollbar{
+    display: none;
   }
   .delivery-instructions-pop-tab{
     padding-bottom: 0.625rem;
     font-size: 1rem;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: block;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: unset;
+    overflow: visible;
   }
   .delivery-instructions-pop-content{
     max-height: calc(31.25rem - 160px);
@@ -103,24 +131,24 @@
   margin-top: 1.5rem;
 }
 </style>
-<div id="delivery-instructions-pop" class="fixed inset-0 flex justify-center items-center z-[9999999999] hidden bg-black bg-opacity-70 overflow-hidden">
+<div id="delivery-instructions-pop" class="fixed inset-0 flex justify-center items-center z-[9999999999] hidden bg-black bg-opacity-70 overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="di-tab-freight">
   <div id="delivery-instructions-pop-box" class="bg-white overflow-hidden">
     {% comment %} 关闭按钮 {% endcomment %}
     {% render 'icon-jds-dialog-close', class: 'icon absolute right-4 top-4 w-5 h-5 md:w-9 md:h-9 cursor-pointer z-20' %}
 
     {% comment %} Tab栏 {% endcomment %}
     <div class="delivery-instructions-pop-tab-box w-full flex justify-start items-end">
-      <div class="flex justify-start item-center gap-x-5 lg:gap-x-8 ">
-        <div class="delivery-instructions-pop-tab delivery-instructions-pop-freight active" data-tab="freight">{{ section.settings.freight_title }}</div>
-        <div class="delivery-instructions-pop-tab delivery-instructions-pop-time" data-tab="time">{{ section.settings.time_sensitive_title }}</div>
-        <div class="delivery-instructions-pop-tab delivery-instructions-pop-areas" data-tab="areas">{{ section.settings.delivery_areas_title }}</div>
+      <div class="delivery-instructions-pop-tabs flex justify-start item-center gap-x-5 lg:gap-x-8 w-full" role="tablist" aria-label="{{ section.settings.freight_title | escape | default: 'Delivery instructions' }}">
+        <div id="di-tab-freight" class="delivery-instructions-pop-tab delivery-instructions-pop-freight active" data-tab="freight" role="tab" tabindex="0" aria-selected="true">{{ section.settings.freight_title }}</div>
+        <div id="di-tab-time" class="delivery-instructions-pop-tab delivery-instructions-pop-time" data-tab="time" role="tab" tabindex="0" aria-selected="false">{{ section.settings.time_sensitive_title }}</div>
+        <div id="di-tab-areas" class="delivery-instructions-pop-tab delivery-instructions-pop-areas" data-tab="areas" role="tab" tabindex="0" aria-selected="false">{{ section.settings.delivery_areas_title }}</div>
       </div>
     </div>
     {% comment %} 内容页 {% endcomment %}
-    <div class="delivery-instructions-pop-content py-6 lg:pt-8 lg:pb-12">
-      <div class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base active" data-tab="freight">{{ section.settings.freight_desc }}</div>
-      <div class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base" data-tab="time">{{ section.settings.time_sensitive_desc }}</div>
-      <div class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base" data-tab="areas">{{ section.settings.delivery_areas_desc }}</div>
+    <div class="delivery-instructions-pop-content py-6 lg:pt-8 lg:pb-12" aria-live="polite">
+      <div id="di-panel-freight" class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base active" data-tab="freight" role="tabpanel" aria-labelledby="di-tab-freight">{{ section.settings.freight_desc }}</div>
+      <div id="di-panel-time" class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base" data-tab="time" role="tabpanel" aria-labelledby="di-tab-time">{{ section.settings.time_sensitive_desc }}</div>
+      <div id="di-panel-areas" class="delivery-instructions-pop-panel flex flex-col gap-y-6 w-full text-sm lg:text-base" data-tab="areas" role="tabpanel" aria-labelledby="di-tab-areas">{{ section.settings.delivery_areas_desc }}</div>
     </div>
   </div>
 </div>
@@ -135,6 +163,11 @@
   var tabs = modal.querySelectorAll('.delivery-instructions-pop-tab');
   var panels = modal.querySelectorAll('.delivery-instructions-pop-panel');
   var closeBtn = modal.querySelector('#modal-close');
+  if (closeBtn) {
+    closeBtn.setAttribute('role', 'button');
+    closeBtn.setAttribute('tabindex', '0');
+    closeBtn.setAttribute('aria-label', '{{ 'common.close' | t | default: 'Close' | escape }}');
+  }
   var contentBox = modal.querySelector('.delivery-instructions-pop-content');
 
   // 切换 tab：高亮对应 tab 并显示对应内容，同时把内容滚动条回到顶部
@@ -144,6 +177,7 @@
     }
     tabs.forEach(function (tab) {
       tab.classList.toggle('active', tab.dataset.tab === tabName);
+      tab.setAttribute('aria-selected', tab.dataset.tab === tabName ? 'true' : 'false');
     });
     panels.forEach(function (panel) {
       panel.classList.toggle('active', panel.dataset.tab === tabName);
@@ -202,10 +236,12 @@
     }
   });
 
-  // 弹窗内 tab 点击切换
+  // 弹窗内 tab 点击切换，并将被点击 tab 滚动到可视区域
   tabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
       switchTab(this.dataset.tab);
+      // 移动端 tab 栏可横向滚动，将被点击 tab 居中显示到可视区
+      this.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     });
   });
 

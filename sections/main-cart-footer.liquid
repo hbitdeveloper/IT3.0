@@ -1,6 +1,60 @@
-<div class="section-container{% if cart == empty %} is-empty{% endif %}" id="main-cart-footer" data-id="{{ section.id }}">
-  <div>
-    <div class="cart__footer">
+{%- style -%}
+  @media screen and (max-width: 768px) {
+    {% if cart != empty %}
+    body {
+      padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    }
+    {% endif %}
+    #main-cart-footer .cart-footer-shell {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 30;
+      padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+      background: #fff;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    #main-cart-footer .cart__footer {
+      width: 21.4375rem;
+      max-width: 100%;
+      margin: 0 auto;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    #main-cart-footer .cart__blocks {
+      width: 100%;
+      margin-left: 0;
+    }
+
+    #main-cart-footer .totals {
+      margin-bottom: 0.75rem;
+    }
+  }
+
+  #main-cart-footer .totals__subtotal-value-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+  }
+
+  #main-cart-footer .totals__subtotal-value-group .totals__subtotal-value {
+    margin-left: 0;
+  }
+
+  #main-cart-footer .totals__subtotal-old-value {
+    color: #777;
+    text-decoration: line-through;
+  }
+{%- endstyle -%}
+
+<div class="w-[21.4375rem] mx-auto lg:w-[82.5rem] {% if cart == empty %} is-empty{% endif %}" id="main-cart-footer" data-id="{{ section.id }}">
+  <div class="cart-footer-shell">
+    <div class="cart__footer flex-col">
       {%- if settings.show_cart_note -%}
         <cart-note class="cart__note field">
           <label for="Cart-note">{{ 'cart.note' | t }}</label>
@@ -14,10 +68,15 @@
             {%- when '@app' -%}
               {% render block %}
             {%- when 'subtotal' -%}
-              <div id="main-cart-footer__js-contents" class="js-contents" {{ block.shopify_attributes }}>
-                <div class="totals flex">
-                  <div class="totals__subtotal jky-text-base">{{ 'cart.subtotal' | t }}</div>
-                  <div class="totals__subtotal-value jky-text-base">{{ cart.total_price | money }}</div>
+              <div id="main-cart-footer__js-contents" class="js-contents w-full flex items-center justify-between lg:justify-end" {{ block.shopify_attributes }}>
+                <div class="w-full totals flex items-center justify-between lg:justify-end lg:gap-x-6">
+                  <div class="totals__subtotal font-normal text-[#242F20] text-base lg:text-2xl">{{ 'cart.subtotal' | t }}</div>
+                  <div class="totals__subtotal-value-group flex items-center">
+                    {%- if cart.original_total_price != cart.total_price -%}
+                      <div class="totals__subtotal-old-value font-normal text-sm lg:text-xl">{{ cart.original_total_price | money }}</div>
+                    {%- endif -%}
+                    <div class="totals__subtotal-value font-semibold text-[#242F20] text-base lg:text-2xl">{{ cart.total_price | money }}</div>
+                  </div>
                 </div>
               </div>
             {%- else -%}
@@ -28,7 +87,7 @@
                   </button>
                 </noscript>
 
-                <button type="submit" id="checkout" class="z-button-fill-middle cart__checkout-button button" name="checkout"{% if cart == empty %} disabled{% endif %} form="cart">
+                <button type="submit" id="checkout" class="z-button-fill-middle cart__checkout-button button lg:h-10 px-6 bg-primary text-white lg:text-xl font-medium" name="checkout"{% if cart == empty %} disabled{% endif %} form="cart">
                   {{ 'cart.checkout' | t }}
                 </button>
               </div>
@@ -40,11 +99,6 @@
     </div>
   </div>
 </div>
-
-{% comment %} 报价单功能 - 目前日本特有 {% endcomment %}
-{% if settings.show_baojiadan %}
-{% render 'baojiadan' %}
-{% endif %}
 
 {%- javascript -%}
   document.addEventListener('DOMContentLoaded', function() {

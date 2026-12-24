@@ -33,6 +33,11 @@
   v5-membership-get-benefit .benefit-items-list.benefit-item-expanded li.benefit-item-hidden {
     display: flex !important;
   }
+  html:is([lang="de"], [lang="fr"], [lang="nl"]) .membership-get-benefit-tit {
+    -webkit-hyphens: auto; 
+    -ms-hyphens: auto; 
+    hyphens: auto;
+  }
 {% endstyle %}
 
 <div>
@@ -69,7 +74,7 @@
           {%- endif -%}
           {%- if benefit_desc.settings.shop_now != blank -%}
             <div class="w-full flex items-center justify-center h-[2.125rem] lg:h-12">
-              <jds-button class="w-fit h-full" href="{{ benefit_desc.settings.shop_now_link }}" kind="custom" style="--jds-btn-custom-color:#242F20">{{ benefit_desc.settings.shop_now }}</jds-button>
+              <jds-button class="w-fit h-full" href="{{ benefit_desc.settings.shop_now_link }}" kind="custom" style="--jds-btn-custom-color:#242F20" data-benefit-shop-now>{{ benefit_desc.settings.shop_now }}</jds-button>
             </div>
           {%- endif -%}
         </div>
@@ -87,11 +92,11 @@
           {%- for item in benefit_items -%}
             <li
               class="
-                w-full flex flex-col items-center justify-center py-4 lg:py-6 border-0 border-solid border-[#A9AAAC] border-t-[1px]
+                w-full flex flex-col items-center justify-center py-4 lg:py-6 border-0 border-solid border-[#A9AAAC] border-t
                 [&:nth-child(-n+2)]:border-t-0 [&:nth-child(-n+2)]:pt-0 lg:[&:nth-child(-n+3)]:border-t-0
                 lg:[&:nth-child(-n+3)]:pt-0 [&:nth-last-child(-n+2)]:pb-0 lg:[&:nth-last-child(-n+3)]:pb-0
-                [&>div]:border-0 [&>div]:border-solid [&>div]:border-[#C3C3BE] [&>div]:border-r-[1px]
-                [&:nth-child(2n)>div]:border-r-0 lg:[&:nth-child(2n)>div]:border-r-[1px] lg:[&:nth-child(3n)>div]:border-r-0{% if benefit_items_size >= 8 and forloop.index == 7 %} lg:pb-0{% endif %}
+                [&>div]:border-0 [&>div]:border-solid [&>div]:border-[#C3C3BE] [&>div]:border-r
+                [&:nth-child(2n)>div]:border-r-0 lg:[&:nth-child(2n)>div]:border-r lg:[&:nth-child(3n)>div]:border-r-0{% if benefit_items_size >= 8 and forloop.index == 7 %} lg:pb-0{% endif %}
                 {% if forloop.index > 6 %}benefit-item-hidden{% endif %}
               "
               data-type="{{ item.settings.type }}"
@@ -117,13 +122,6 @@
                   <div class="flex flex-col items-center justify-start gap-y-4 lg:gap-y-6">
                     {%- if item.settings.title != blank -%}
                       <h4 class="membership-get-benefit-tit w-full text-center font-semibold text-[#242F20] text-base lg:text-[1.75rem] lg:leading-[2.125rem]">{{ item.settings.title | escape }}</h4>
-                      {%- style -%}
-                        html:is([lang="de"], [lang="fr"], [lang="nl"]) .membership-get-benefit-tit {
-                          -webkit-hyphens: auto; 
-                          -ms-hyphens: auto; 
-                          hyphens: auto;
-                        }
-                      {%- endstyle -%}
                     {%- endif -%}
                     {%- if item.settings.desc != blank -%}
                       {%- liquid
@@ -133,7 +131,7 @@
                         assign benefit_desc_html = benefit_desc_html | replace: '{2}', '<span class="v5-benefit-desc-slot skeleton" data-index="2"></span>'
                         assign benefit_desc_html = benefit_desc_html | replace: '{3}', '<span class="v5-benefit-desc-slot skeleton" data-index="3"></span>'
                       -%}
-                      <p class="w-full text-center font-normal text-[#242F20] text-sm lg:text-base">{{ benefit_desc_html | newline_to_br }}</p>
+                      <p class="jky-ipad-text w-full text-center font-normal text-[#242F20] text-sm lg:text-base">{{ benefit_desc_html | newline_to_br }}</p>
                     {%- endif -%}
                   </div>
                   {%- if customer.id -%}
@@ -175,7 +173,10 @@
                   {%- else -%}
                     <div class="w-fit h-[1.875rem] lg:h-8">
                       <jds-button
-                        variant="text"
+                        class="jky-ipad-text"
+                        data-benefit-no-login
+                        data-title="{{ item.settings.title | escape }}"
+                        variant="text" 
                         size="medium"
                         icon="arrow-right-long"
                         style="--jds-btn-medium-padding-horizontal:0px;"
@@ -227,8 +228,56 @@
       }
     }
   }
+
+  // 会员登录态：已登录 logged_in，游客 tourist（两处埋点共用，避免重复判断）
+  const MEMBER_STATUS = {% if is_login %}'logged_in'{% else %}'tourist'{% endif %};
+
+  // Shop Now 按钮埋点：在跳转前上报 GA4 事件（dataLayer.push 同步执行，不影响导航）
+  const shopNowBtn = document.querySelector('[data-benefit-shop-now]');
+  if (shopNowBtn) {
+    shopNowBtn.addEventListener('click', function () {
+      const btn = this;
+      window.dataLayer = window.dataLayer || [];
+      // 先清空上一次的事件参数
+      window.dataLayer.push({ event_parameters: null });
+      window.dataLayer.push({
+        event: 'ga4Event',
+        event_name: 'membership_page_user_clicks',
+        event_parameters: {
+          current_page: window.location.href,
+          page_group: 'membership',
+          module: 'points_banner',
+          button_name: (btn.textContent || '').trim(),
+          banner_name: {{ benefit_desc.settings.title | json }},
+          status: MEMBER_STATUS
+        }
+      });
+    });
+  }
+
+  // 未登录 CTA 按钮埋点：点击弹登录框，上报 GA4 事件（与 How It Works 按钮同事件）
+  // 该按钮在权益项循环内，每个权益项各一个，需全部绑定；position 取对应权益项标题
+  document.querySelectorAll('[data-benefit-no-login]').forEach(function (benefitNoLoginBtn) {
+    benefitNoLoginBtn.addEventListener('click', function () {
+      const btn = this;
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event_parameters: null });
+      window.dataLayer.push({
+        event: 'ga4Event',
+        event_name: 'membership_page_user_clicks',
+        event_parameters: {
+          current_page: window.location.href,
+          page_group: 'membership',
+          module: 'points_task',
+          position: btn.dataset.title || '',
+          button_name: (btn.textContent || '').trim(),
+          status: MEMBER_STATUS
+        }
+      });
+    });
+  });
 </script>
-<script src="{{ 'section-v5-membership-get-benefit.min.js' | asset_url }}" defer></script>
+<script src="{{ 'section-v5-membership-get-benefit.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 </div>
 
 {% schema %}

@@ -16,6 +16,10 @@
     {% render 'spacing-padding', settings: section.settings %}
   {%- endcapture -%}
 
+  {%- assign my_points_block = my_points.first -%}
+  {%- comment -%} 启用会员分层：关闭时使用旧版组件结构 {%- endcomment -%}
+  {%- assign enable_level = my_points_block.settings.enable_level -%}
+
   <style>
     /* 日站样式调整 */
     html[lang="ja"] v5-membership-my-points {
@@ -53,6 +57,9 @@
     v5-membership-my-points .rewards-tabs-wrap .tab-item.active {
       color: #242F20;
     }
+    v5-membership-my-points .member-card jds-button {
+      --jds-btn-large-height: 3rem;
+    }
     @media screen and (max-width: 1023.98px) {
       v5-membership-my-points jds-dialog {
         --v5-membership-my-points-dialog-width: 100vw;
@@ -60,7 +67,24 @@
         --jds-btn-large-padding-vertical: 1rem;
       }
       v5-membership-my-points .points-wrap {
+        {% if enable_level %}
+          width: 100%;
+        {% endif %}
         background: var(--mb-bg-color);
+      }
+      v5-membership-my-points .points-wrap > .gap-x-8,
+      v5-membership-my-points .member-card > .gap-x-3 {
+        --points-button-gap: 0.75rem;
+        flex-wrap: wrap;
+        gap: var(--points-button-gap);
+      }
+      v5-membership-my-points .points-wrap jds-button[data-dialog] {
+        flex: 1 0 max-content;
+        min-width: calc((100% - var(--points-button-gap)) / 2);
+        max-width: 100%;
+      }
+      v5-membership-my-points .member-card jds-button {
+        --jds-btn-large-height: 2.5rem;
       }
       v5-membership-my-points jds-dialog.v5-membership-my-rewards-dialog,
       v5-membership-my-points jds-dialog.v5-membership-my-activity-dialog {
@@ -70,53 +94,237 @@
     }
   </style>
   
-  {%- assign my_points_block = my_points.first -%}
+  {%- assign member_name = customer.first_name | default: 'Jackery Member' -%}
+  {%- capture name_placeholder -%}{% raw %}{0}{% endraw %}{%- endcapture -%}
   <v5-membership-my-points
     class="flex w-full section-padding"
+    data-enable-level="{{ enable_level }}"
     {% if section.settings.anchor != blank %}
       anchor-target="{{ section.settings.anchor | escape}}"
     {% endif %}
     style="--pc-bg-color:{{ section.settings.pc_bg_color | default: '#FFFFFF' }};--mb-bg-color:{{ section.settings.mb_bg_color | default: '#FFFFFF' }};{{ style }}"
   >
-    <div
-      class="points-wrap section-container-lg flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-10 gap-y-10 lg:px-[7.5rem] lg:gap-y-0"
-      style="background:{{ my_points_block.settings.bg_color | default: '#FFFFFF' }}"
-    >
-      <div class="flex gap-x-6 items-start justify-between lg:items-center lg:justify-start lg:gap-x-20">
-        <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
-          <div class="balance-point-wrap">
-            {%- if request.design_mode -%}
-              <span class="font-semibold text-[#242F20] text-5xl">999</span>
-            {%- else -%}
-              <span class="flex w-32 h-12 skeleton"></span>
-            {%- endif -%}
-          </div>
-          <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.available_text | escape }}</span>
+    {%- if enable_level -%}
+      <div class="points-wrap section-container-lg flex flex-col px-0 gap-y-6 lg:px-0 lg:gap-y-7">
+        {% comment %} 问候语 + 描述 {% endcomment %}
+        <div class="member-info-wrap flex flex-col gap-y-1.5 px-6 lg:px-0">
+          {%- if my_points_block.settings.greeting_text != blank -%}
+            <h2
+              class="member-greeting font-semibold text-[#242F20] text-base lg:text-2xl"
+              data-greeting-template="{{ my_points_block.settings.greeting_text | escape }}"
+              data-greeting-default="{{ member_name | escape }}"
+            >
+              {%- if request.design_mode -%}
+                {{ my_points_block.settings.greeting_text | replace: name_placeholder, member_name | escape }}
+              {%- else -%}
+                <span class="flex w-40 h-6 skeleton"></span>
+              {%- endif -%}
+            </h2>
+          {%- endif -%}
+          {%- if my_points_block.settings.greeting_desc != blank -%}
+            <p class="member-desc font-normal text-[#5B5B5B] text-sm">
+              {{ my_points_block.settings.greeting_desc | escape | newline_to_br }}
+            </p>
+          {%- endif -%}
         </div>
-        <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
-          <div class="coming-soon-point-wrap">
-            {%- if request.design_mode -%}
-              <span class="font-semibold text-[#242F20] text-5xl">999</span>
-            {%- else -%}
-              <span class="flex w-32 h-12 skeleton"></span>
-            {%- endif -%}
+
+        {% comment %} 会员卡片：等级 / 积分 / 按钮 + 升级进度 {% endcomment %}
+        <div
+          class="member-card flex flex-col lg:flex-row lg:items-center gap-y-6 px-6 py-6 lg:px-14 lg:py-8 lg:gap-x-28 lg:gap-y-4"
+          style="background:{{ my_points_block.settings.card_bg_color | default: 'linear-gradient(90deg, #FFF9E6 15%, #FFEDC0 100%)' }}"
+        >
+          <div class="flex-1 flex flex-col">
+            <div class="flex flex-col gap-y-6 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-10">
+              {% comment %} 会员等级 {% endcomment %}
+              <div class="member-level-wrap flex items-center gap-x-4 lg:order-1 lg:flex-none">
+                {%- if request.design_mode -%}
+                  <img
+                    class="w-12 h-12 lg:w-20 lg:h-20 shrink-0 object-cover rounded-full"
+                    src="{{ 'placeholder.webp' | asset_url }}"
+                    alt=""
+                    width="80"
+                    height="80"
+                    loading="lazy"
+                  >
+                {%- else -%}
+                  <span class="member-level-icon-wrap flex w-12 h-12 lg:w-20 lg:h-20 shrink-0 skeleton"></span>
+                {%- endif -%}
+                <div class="flex flex-col gap-y-0.5">
+                  {%- if request.design_mode -%}
+                    <span class="font-semibold text-[#242F20] text-xl lg:text-[1.75rem] lg:leading-[2rem]">Jackery Member</span>
+                    <span class="text-[#242F20]/60 text-sm leading-4">{{ my_points_block.settings.level_label | escape }}</span>
+                  {%- else -%}
+                    <span class="member-level-name-wrap flex w-24 h-6 lg:w-32 lg:h-8 skeleton"></span>
+                    <span class="member-level-label text-[#242F20]/60 text-sm leading-4" data-level-label-text="{{ my_points_block.settings.level_label | escape }}"><span class="flex w-28 h-4 skeleton"></span></span>
+                  {%- endif -%}
+                </div>
+              </div>
+
+              {% comment %} 升级进度（移动端位于积分上方，PC 端折行到等级/积分下方） {% endcomment %}
+              <div class="member-level-progress flex flex-col gap-y-2 lg:order-3 lg:basis-full lg:flex-none w-full">
+                {%- if my_points_block.settings.level_progress_text != blank -%}
+                  <p
+                    class="member-level-progress-text text-[#242F20] text-sm leading-4"
+                    data-progress-text-template="{{ my_points_block.settings.level_progress_text | escape }}"
+                    data-progress-high-text-template="{{ my_points_block.settings.level_progress_high_text | escape }}"
+                  >
+                    {%- if request.design_mode -%}
+                      {{ my_points_block.settings.level_progress_text | escape }}
+                    {%- else -%}
+                      <span class="flex w-48 h-5 skeleton"></span>
+                    {%- endif -%}
+                  </p>
+                {%- endif -%}
+                <div
+                  class="member-level-progress-track w-full h-[3px] rounded-full overflow-hidden"
+                  style="background:{{ my_points_block.settings.level_progress_track_color | default: '#FFFFFF' }}"
+                >
+                  <div
+                    class="member-level-progress-bar h-full rounded-full transition-all duration-300"
+                    style="width:{% if request.design_mode %}{{ my_points_block.settings.level_progress | default: 0 }}{% else %}0{% endif %}%;background:{{ my_points_block.settings.level_progress_color | default: '#E8752A' }}"
+                  ></div>
+                </div>
+                <div class="member-level-progress-names flex items-center justify-between gap-x-4 text-[#242F20] text-sm lg:text-base font-semibold leading-4">
+                  <span class="member-level-current-name">
+                    {%- if request.design_mode -%}
+                      Power Pioneer
+                    {%- else -%}
+                      <span class="flex w-16 h-5 lg:h-6 skeleton"></span>
+                    {%- endif -%}
+                  </span>
+                  <span class="member-level-next-name text-right">
+                    {%- if request.design_mode -%}
+                      Energy Master
+                    {%- else -%}
+                      <span class="flex w-16 h-5 lg:h-6 skeleton"></span>
+                    {%- endif -%}
+                  </span>
+                </div>
+              </div>
+
+              {% comment %} 积分（PC 端与等级并列） {% endcomment %}
+              <div class="flex items-start justify-center gap-x-14 lg:gap-x-10 lg:items-center lg:order-2 lg:flex-none">
+                <div class="flex flex-col items-center justify-center lg:items-start gap-y-0.5">
+                  <div class="balance-point-wrap">
+                    {%- if request.design_mode -%}
+                      <span class="font-semibold text-[#242F20] text-[1.75rem] leading-[2rem]">999</span>
+                    {%- else -%}
+                      <span class="flex w-16 h-8 skeleton"></span>
+                    {%- endif -%}
+                  </div>
+                  <span class="text-[#242F20]/60 text-sm leading-4">{{ my_points_block.settings.available_text | escape }}</span>
+                </div>
+                <div class="flex flex-col items-center justify-center lg:items-start gap-y-0.5">
+                  <div class="coming-soon-point-wrap">
+                    {%- if request.design_mode -%}
+                      <span class="font-semibold text-[#242F20] text-[1.75rem] leading-[2rem]">999</span>
+                    {%- else -%}
+                      <span class="flex w-16 h-8 skeleton"></span>
+                    {%- endif -%}
+                  </div>
+                  <span class="text-[#242F20]/60 text-sm leading-4">{{ my_points_block.settings.incoming_text | escape }}</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.incoming_text | escape }}</span>
+
+          {% comment %} 按钮 {% endcomment %}
+          <div class="flex gap-x-3 lg:flex-none">
+            <jds-button
+              data-dialog="v5-membership-my-rewards-dialog"
+              class="flex-1 lg:flex-none"
+              kind="custom" style="--jds-btn-custom-color:#242F20;"
+            >{{ my_points_block.settings.my_rewards_btn_text | escape }}</jds-button>
+            <jds-button
+              data-dialog="v5-membership-my-activity-dialog"
+              class="flex-1 lg:flex-none"
+              kind="custom" style="--jds-btn-custom-color:#242F20;"
+            >{{ my_points_block.settings.my_activity_btn_text | escape }}</jds-button>
+          </div>
         </div>
       </div>
-      <div class="flex gap-x-8 lg:gap-x-3">
-        <jds-button
-          data-dialog="v5-membership-my-rewards-dialog"
-          class="flex-1"
-          kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
-        >{{ my_points_block.settings.my_rewards_btn_text | escape }}</jds-button>
-        <jds-button
-          data-dialog="v5-membership-my-activity-dialog"
-          class="flex-1"
-          kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
-        >{{ my_points_block.settings.my_activity_btn_text | escape }}</jds-button>
+
+      {% comment %}
+        旧版组件（7b16a2459 修改前的结构）模板，仅在启用会员分层时输出：
+        接口 levelProgress 为 null（无等级记录 / 无匹配等级配置）或请求异常时，JS 用此内容替换新版 points-wrap
+      {% endcomment %}
+      {%- unless request.design_mode -%}
+        <template class="v5-membership-my-points-legacy">
+          <div
+            class="points-wrap section-container-lg flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-10 gap-y-10 lg:px-[7.5rem] lg:gap-y-0"
+            style="background:{{ my_points_block.settings.bg_color | default: '#FFFFFF' }}"
+          >
+            <div class="flex gap-x-6 items-start justify-between lg:items-center lg:justify-start lg:gap-x-20">
+              <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
+                <div class="balance-point-wrap">
+                  <span class="flex w-32 h-12 skeleton"></span>
+                </div>
+                <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.available_text | escape }}</span>
+              </div>
+              <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
+                <div class="coming-soon-point-wrap">
+                  <span class="flex w-32 h-12 skeleton"></span>
+                </div>
+                <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.incoming_text | escape }}</span>
+              </div>
+            </div>
+            <div class="flex gap-x-8 lg:gap-x-3">
+              <jds-button
+                data-dialog="v5-membership-my-rewards-dialog"
+                class="flex-1"
+                kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
+              >{{ my_points_block.settings.my_rewards_btn_text | escape }}</jds-button>
+              <jds-button
+                data-dialog="v5-membership-my-activity-dialog"
+                class="flex-1"
+                kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
+              >{{ my_points_block.settings.my_activity_btn_text | escape }}</jds-button>
+            </div>
+          </div>
+        </template>
+      {%- endunless -%}
+    {%- else -%}
+      {% comment %} 未启用会员分层：直接渲染旧版组件（7b16a2459 修改前的结构）{% endcomment %}
+      <div
+        class="points-wrap section-container-lg flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-10 gap-y-10 lg:px-[7.5rem] lg:gap-y-0"
+        style="background:{{ my_points_block.settings.bg_color | default: '#FFFFFF' }}"
+      >
+        <div class="flex gap-x-6 items-start justify-between lg:items-center lg:justify-start lg:gap-x-20">
+          <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
+            <div class="balance-point-wrap">
+              {%- if request.design_mode -%}
+                <span class="font-semibold text-[#242F20] text-5xl">999</span>
+              {%- else -%}
+                <span class="flex w-32 h-12 skeleton"></span>
+              {%- endif -%}
+            </div>
+            <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.available_text | escape }}</span>
+          </div>
+          <div class="flex-1 lg:flex-none flex flex-col items-center justify-center gap-y-6">
+            <div class="coming-soon-point-wrap">
+              {%- if request.design_mode -%}
+                <span class="font-semibold text-[#242F20] text-5xl">999</span>
+              {%- else -%}
+                <span class="flex w-32 h-12 skeleton"></span>
+              {%- endif -%}
+            </div>
+            <span class="font-semibold text-[#242F20] text-[1.1875rem] leading-[1.75rem] lg:text-xl">{{ my_points_block.settings.incoming_text | escape }}</span>
+          </div>
+        </div>
+        <div class="flex gap-x-8 lg:gap-x-3">
+          <jds-button
+            data-dialog="v5-membership-my-rewards-dialog"
+            class="flex-1"
+            kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
+          >{{ my_points_block.settings.my_rewards_btn_text | escape }}</jds-button>
+          <jds-button
+            data-dialog="v5-membership-my-activity-dialog"
+            class="flex-1"
+            kind="custom" style="--jds-btn-custom-color:#242F20;--jds-btn-large-height:3rem;"
+          >{{ my_points_block.settings.my_activity_btn_text | escape }}</jds-button>
+        </div>
       </div>
-    </div>
+    {%- endif -%}
 
     {% comment %} 我的奖励 弹窗 {% endcomment %}
     <jds-dialog class="v5-membership-my-rewards-dialog" size="extra" showclose="" closeicon="close" disablebodyscroll="" style="--jds-dialog-bg:#F5F5F3;--jds-dialog-index:20000;--jds-dialog-width:var(--v5-membership-my-points-dialog-width)">
@@ -128,7 +336,7 @@
           <p class="w-full text-center font-normal text-black text-sm lg:text-base mb-0.5" data-rewards-subtitle>{{ my_points_block.settings.unused_subtitle | newline_to_br }}</p>
         {%- endif -%}
         <div class="w-full px-4 lg:px-[3.75rem] mb-5">
-          <div class="rewards-tabs-wrap w-full lg:w-[38.125rem] mx-auto flex items-center justify-center gap-x-20 py-4 border-0 border-b-[1px] border-solid border-[#C6C7C8] relative">
+          <div class="rewards-tabs-wrap w-full lg:w-[38.125rem] mx-auto flex items-center justify-center gap-x-20 py-4 border-0 border-b border-solid border-[#C6C7C8] relative">
             <div class="tab-item cursor-pointer font-semibold text-black/30 text-base lg:text-xl active" data-type="unused">{{ my_points_block.settings.unused_text | default: 'Unused' | escape }}</div>
             <div class="tab-item cursor-pointer font-semibold text-black/30 text-sm lg:text-xl" data-type="to_be_redeem">{{ my_points_block.settings.available_redeem_text | default: 'To be Redeemed' | escape }}</div>
             <div class="tab-deco-line w-0 h-0.5 bg-[#242F20] absolute left-0 bottom-0 transition-all duration-300"></div>
@@ -243,7 +451,7 @@
     </jds-dialog>
   </v5-membership-my-points>
 
-  <script src="{{ 'section-v5-membership-my-points.min.js' | asset_url }}" defer></script>
+  <script src="{{ 'section-v5-membership-my-points.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 {%- endif -%}
 
 
@@ -300,7 +508,7 @@
 
     { "type": "header", "content": "基础设置" },
     { "type": "color_background", "id": "pc_bg_color", "label": "PC端版块背景色", "default": "#FFFFFF" },
-    { "type": "color_background", "id": "mb_bg_color", "label": "MB端版块背景色", "default": "#F5F5F3" }
+    { "type": "color_background", "id": "mb_bg_color", "label": "MB端版块背景色", "default": "#FFFFFF" }
   ],
   "blocks": [
     {
@@ -308,7 +516,28 @@
       "name": "我的积分",
       "limit": 1,
       "settings": [
-        { "type": "color_background", "id": "bg_color", "label": "版块背景色", "default": "linear-gradient(90deg, #DBB351 0%, #FEEF92 50%, #DBB351 100%)" },
+        { "type": "checkbox", "id": "enable_level", "label": "启用会员分层", "default": false, "info": "关闭时使用旧版组件及旧版骨架屏；开启后展示会员等级、升级进度等新版内容" },
+        { "type": "color_background", "id": "card_bg_color", "label": "会员卡片背景色", "default": "linear-gradient(90deg, #FFF9E6 15%, #FFEDC0 100%)" },
+        { "type": "color_background", "id": "bg_color", "label": "旧版组件背景色（接口无等级数据回退时使用）", "default": "linear-gradient(90deg, #DBB351 0%, #FEEF92 50%, #DBB351 100%)", "info": "沿用旧组件的 bg_color 配置" },
+
+        { "type": "header", "content": "问候语配置" },
+        { "type": "text", "id": "greeting_text", "label": "问候语标题", "default": "Hi {0}, Welcome to the Jackery Membership Program.", "info": "{0}是会员名占位符" },
+        {
+          "type": "textarea",
+          "id": "greeting_desc",
+          "label": "描述",
+          "default": "As a member, you'll earn Jackery Ponits with every purchase and gain access to exclusive rewards."
+        },
+
+        { "type": "header", "content": "会员等级配置" },
+        { "type": "text", "id": "level_label", "label": "等级说明文案", "default": "Membership Level" },
+        { "type": "text", "id": "level_progress_text", "label": "升级提示文案", "default": "You've spent {0}. Spend {1} more to level up!", "info": "{0}、{1}是金额占位符" },
+        { "type": "text", "id": "level_progress_high_text", "label": "升级达到最高等级的提示文案", "default": "You've spent {0}. You've reached the highest membership level!", "info": "{0}是金额占位符" },
+        
+        { "type": "color", "id": "level_progress_color", "label": "进度条颜色", "default": "#E8752A" },
+        { "type": "color", "id": "level_progress_track_color", "label": "进度条底色", "default": "#FFFFFF" },
+        { "type": "range", "id": "level_progress", "min": 0, "max": 100, "step": 1, "unit": "%", "label": "编辑器预览进度(仅主题编辑器生效)", "default": 40 },
+
         { "type": "text", "id": "available_text", "label": "可用积分文案", "default": "Points Balance" },
         { "type": "text", "id": "incoming_text", "label": "在途积分文案", "default": "Coming Soon" },
         { "type": "text", "id": "my_rewards_btn_text", "label": "我的奖励文案", "default": "My Rewards" },

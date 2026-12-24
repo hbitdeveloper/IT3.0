@@ -1,0 +1,426 @@
+{% assign ai_gen_id = section.id | replace: '-', '' | replace: '_', '' | downcase %}
+
+{%- capture notice_top_style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+<notice-top-{{ ai_gen_id }}
+  class="block w-full section-padding {{ section.settings.page_width }}"
+  style="{{ notice_top_style }}"
+  {% if section.settings.blog != blank %}
+    data-blog-handle="{{ section.settings.blog.handle }}"
+    data-blog-url="{{ section.settings.blog.url }}"
+  {% endif %}
+  data-show-count="{{ section.settings.show_count }}"
+  data-empty-text="{{ section.settings.empty_state_text | escape }}"
+  {{ section.shopify_attributes }}
+>
+  <div class='bg-[#F5F5F3] lg:p-8 p-4'>
+    <div class="flex items-center justify-between gap-4 mb-3">
+      <h2 class="m-0 text-[1.75rem] lg:text-5xl font-bold leading-tight text-[#000000] un-ja-text">
+        {{ section.settings.title | escape }} 
+      </h2>
+      {% if section.settings.blog != blank %}
+        {% assign notice_top_view_all_url = section.settings.view_all_url %}
+        <a
+          href="{{ notice_top_view_all_url }}"
+          class="un-ja-text border-solid inline-flex items-center justify-center shrink-0 border border-[# 242F20] bg-transparent text-[#242F20] text-base font-bold leading-none px-4 lg:px-10 py-3 lg:py-3 no-underline transition-opacity duration-300"
+        >
+          {{ section.settings.view_all_text | escape }}
+        </a>
+      {% endif %}
+    </div>
+
+    {% if section.settings.blog != blank %}
+      <ul class="notice-top-items-{{ ai_gen_id }} list-none m-0 p-0"></ul>
+      <div class="notice-top-empty-{{ ai_gen_id }} hidden py-10 text-center text-[14px] text-[#666666]">
+        {{ section.settings.empty_state_text | escape }}
+      </div>
+    {% else %}
+      <div class="py-10 text-center text-[14px] text-[#666666]">
+        {{ section.settings.empty_state_text | escape }}
+      </div>
+    {% endif %}
+  </div>
+</notice-top-{{ ai_gen_id }}>
+
+<style>
+  .notice-top-item-{{ ai_gen_id }}:last-child a{
+    padding-bottom: 0;
+  }
+  .notice-top-item-{{ ai_gen_id }} a:hover .notice-top-item-title-{{ ai_gen_id }} {
+    text-decoration: underline;
+  }
+</style>
+
+<script type="module">
+  (function() {
+    class NoticeTop{{ ai_gen_id }} extends HTMLElement {
+      constructor() {
+        super();
+        this.articles = [];
+      }
+
+      connectedCallback() {
+        this.init();
+      }
+
+      get showCount() {
+        const n = parseInt(this.dataset.showCount, 10);
+        if (isNaN(n)) return 4;
+        return Math.min(9, Math.max(1, n));
+      }
+
+      getStorefrontAccessToken() {
+        try {
+          if (typeof STOREFRONT_ACCESS_TOKEN === 'undefined') return null;
+          return STOREFRONT_ACCESS_TOKEN?.get(window.location.hostname) || null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      formatDate(isoString) {
+        const d = new Date(isoString);
+        const yyyy = String(d.getFullYear());
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const weekdayJa = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+        return `${yyyy}年${mm}月${dd}日（${weekdayJa}）`;
+      }
+
+      escapeHtml(text) {
+        return String(text || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      async init() {
+        this.itemsWrap = this.querySelector('.notice-top-items-{{ ai_gen_id }}');
+        this.emptyWrap = this.querySelector('.notice-top-empty-{{ ai_gen_id }}');
+        if (!this.itemsWrap) return;
+
+        await this.loadArticles();
+        this.render();
+      }
+
+      async loadArticles() {
+        const blogHandle = this.dataset.blogHandle;
+        const blogUrl = this.dataset.blogUrl || '';
+        if (!blogHandle) return;
+
+        const token = this.getStorefrontAccessToken();
+        if (!token) return;
+
+        const query = `
+          query blogArticles($handle: String!, $first: Int!) {
+            blog(handle: $handle) {
+              articles(first: $first, sortKey: PUBLISHED_AT, reverse: true) {
+                edges {
+                  node {
+                    handle
+                    title
+                    publishedAt
+                    tags
+                    metafield(namespace: "custom", key: "pinned") {
+                      value
+                    }
+                    categoryMetafield: metafield(namespace: "custom", key: "category") {
+                      value
+                    }
+                    urlMetafield: metafield(namespace: "custom", key: "url") {
+                      value
+                    }
+                  }
+                }
+              }
+            }
+          }
+        `;
+
+        let blog = null;
+        try {
+          const response = await fetch('/api/2023-10/graphql.json', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Shopify-Storefront-Access-Token': token,
+            },
+            body: JSON.stringify({ query, variables: { handle: blogHandle, first: 250 } }),
+          });
+          const json = await response.json();
+          blog = json?.data?.blog || null;
+        } catch (e) {
+          blog = null;
+        }
+
+        const rawArticles = (blog?.articles?.edges || [])
+          .map(edge => edge?.node)
+          .filter(Boolean);
+
+        if (!rawArticles.length) return;
+
+        const isPinnedFlag = (value) => {
+          const v = String(value || '').trim().toLowerCase();
+          return v === 'true' || v === '1' || v === 'yes';
+        };
+
+        const pinnedArticles = rawArticles.filter(a => isPinnedFlag(a?.metafield?.value));
+        const pinnedHandleSet = new Set(pinnedArticles.map(a => a.handle).filter(Boolean));
+        const normalArticles = rawArticles.filter(a => !pinnedHandleSet.has(a.handle));
+
+        // 置顶文章优先，不足的名额由最新文章补齐
+        this.articles = pinnedArticles.concat(normalArticles).slice(0, this.showCount);
+        this.blogUrl = blogUrl;
+      }
+
+      getCategory(article) {
+        const customCategory = String(article?.categoryMetafield?.value || '').trim();
+        if (customCategory) return customCategory;
+        const firstTag = (article?.tags || [])[0];
+        return firstTag ? String(firstTag).trim() : '';
+      }
+
+      getItemUrl(article) {
+        const metafieldUrlRaw = String(article?.urlMetafield?.value || '').trim();
+        if (metafieldUrlRaw) {
+          if (metafieldUrlRaw.startsWith('http://') || metafieldUrlRaw.startsWith('https://') || metafieldUrlRaw.startsWith('/')) {
+            return metafieldUrlRaw;
+          }
+          return `/${metafieldUrlRaw}`;
+        }
+        const blogUrl = this.blogUrl || '';
+        if (blogUrl && article.handle) {
+          return `${blogUrl}/${article.handle}`;
+        }
+        return '#';
+      }
+
+      render() {
+        if (!this.itemsWrap) return;
+
+        if (!this.articles.length) {
+          this.itemsWrap.style.display = 'none';
+          if (this.emptyWrap) this.emptyWrap.classList.remove('hidden');
+          return;
+        }
+
+        let itemsHtml = '';
+        this.articles.forEach((article) => {
+          const url = this.getItemUrl(article);
+          const category = this.getCategory(article);
+          const title = this.escapeHtml(article.title);
+          const publishedAt = article.publishedAt || '';
+          const dateAttr = publishedAt ? publishedAt.slice(0, 10) : '';
+          const dateText = publishedAt ? this.escapeHtml(this.formatDate(publishedAt)) : '';
+          const categoryText = category ? `${this.escapeHtml(category)}` : '';
+
+          itemsHtml += `
+            <li class="notice-top-item-{{ ai_gen_id }}">
+              <a href="${this.escapeHtml(url)}" class="block no-underline text-inherit lg:flex lg:items-center py-3 lg:gap-4">
+                <span class="flex items-center mb-2 lg:mb-0 shrink-0 gap-4 un-ja-text">
+                  ${categoryText ? `<span class="un-ja-text text-[14px] lg:text-lg font-medium text-[#242F20] leading-snug lg:w-[7.5rem] w-auto -translate-x-1 lg:translate-x-0">${categoryText}</span>` : ''}
+                  ${dateText ? `<time class="un-ja-text text-[14px] lg:text-lg text-[#595959] font-medium leading-snug  lg:w-[12.5rem] w-auto" datetime="${this.escapeHtml(dateAttr)}">${dateText}</time>` : ''}
+                </span>
+                <span class="un-ja-text notice-top-item-title-{{ ai_gen_id }} block flex-1 min-w-0 truncate text-[14px] lg:text-lg font-medium text-[#242F20] leading-snug">${title}</span>
+              </a>
+            </li>
+          `;
+        });
+
+        this.itemsWrap.innerHTML = itemsHtml;
+      }
+    }
+
+    customElements.define('notice-top-{{ ai_gen_id }}', NoticeTop{{ ai_gen_id }});
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "日站-信息栏",
+  "settings": [
+    {
+      "type": "header",
+      "content": "内容设置"
+    },
+    {
+      "type": "blog",
+      "id": "blog",
+      "label": "博客"
+    },
+    {
+      "type": "range",
+      "id": "show_count",
+      "label": "展示条数",
+      "min": 1,
+      "max": 9,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "标题",
+      "default": "お知らせ"
+    },
+    {
+      "type": "text",
+      "id": "view_all_text",
+      "label": "查看全部按钮文本",
+      "default": "一覧を見る"
+    },
+    {
+      "type": "url",
+      "id": "view_all_url",
+      "label": "查看全部按钮链接"
+    },
+    {
+      "type": "text",
+      "id": "empty_state_text",
+      "label": "空状态提示",
+      "default": "请选择一个博客以显示新闻列表"
+    },
+    {
+      "type": "header",
+      "content": "布局设置"
+    },
+    {
+      "type": "select",
+      "id": "page_width",
+      "options": [
+        {
+          "value": "section-container",
+          "label": "版心/1200px"
+        },
+        {
+          "value": "section-container-lg",
+          "label": "大版心/1320px"
+        },
+        {
+          "value": "w-full",
+          "label": "铺满/100%"
+        }
+      ],
+      "default": "section-container-lg",
+      "label": "组件宽度"
+    },
+    {
+      "type": "header",
+      "content": "内边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "上边距",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "下边距",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "padding_left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0
+    },
+    {
+      "type": "header",
+      "content": "MB内边距"
+    },
+    {
+      "type": "select",
+      "id": "mb_padding_type",
+      "options": [
+        {
+          "value": "default",
+          "label": "默认"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ],
+      "default": "default",
+      "label": "MB边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "上边距",
+      "default": 32,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "下边距",
+      "default": 32,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_left_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_right_mb",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    }
+  ],
+  "presets": [
+    {
+      "name": "日站-信息栏"
+    }
+  ]
+}
+{% endschema %}

@@ -163,11 +163,24 @@
             endif
           -%}
 
-          {%- if variant.available or request.design_mode -%}
+          {%- if variant.available or request.design_mode or section.settings.unavailable_need_show -%}
             <li class="w-full h-auto mx-auto py-6 lg:py-8 lg:pl-[31.5rem] flex flex-col lg:flex-row items-center bg-white relative" data-card-item>
-              <div class="w-[6.25rem] h-[6.25rem] lg:h-[28.75rem] absolute top-6 left-4 lg:left-6 lg:top-8 lg:w-[28.75rem] lg:mr-6 shrink-0">
+              <div class="w-[6.25rem] h-[6.25rem] lg:h-[28.75rem] z-[1] absolute top-6 left-4 lg:left-6 lg:top-8 lg:w-[28.75rem] lg:mr-6 shrink-0">
                 <a href="{{ curr_product.url }}?variant={{ variant.id }}" class="focus-zoom-container flex w-full h-full overflow-hidden">
-                  {%- render 'diff-end-img', class: 'focus-zoom w-full h-full object-cover', style: '', anchor: '', pc_img: p_img, mb_img: m_img, pc_img_width: 920, mb_img_width: 200, placeholder_name: 'hero-apparel-1', alt: p_img.alt, default: 'default', load_scene: block.settings.load_scene -%}
+                  {%- assign render_alt = p_img.alt | default: 'product image' -%}
+                  {%- assign render_load_scene = block.settings.load_scene | default: 'default' -%}
+                  {%- render 'diff-end-img',
+                    class: 'focus-zoom w-full h-full object-cover',
+                    style: '',
+                    anchor: '',
+                    pc_img: p_img,
+                    mb_img: m_img,
+                    pc_img_width: 920,
+                    mb_img_width: 200,
+                    placeholder_name: 'hero-apparel-1',
+                    alt: render_alt,
+                    load_scene: render_load_scene,
+                  -%}
                 </a>
                 <div class="hidden lg:block">
                     {% render 'product-tag', product: curr_product, variant: variant, display_discount_tag_time: true %}
@@ -360,21 +373,38 @@
                   {%- endcapture -%}
 
                   <button
-                    class="w-[10.375rem] lg:w-[15.125rem] jky-v5-button appearance-none bg-transparent font-semibold lg:font-medium rounded-[2.25rem] px-2 h-10 text-sm lg:text-base text-[var(--main-color)] lg:px-3 flex items-center justify-center border border-solid border-[var(--main-color)] {% if pc_btn_type != 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type != 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}"
+                    class="
+                      w-[10.375rem] lg:w-[15.125rem] jky-v5-button appearance-none bg-transparent font-semibold lg:font-medium rounded-[2.25rem] px-2 h-10 text-sm lg:text-base text-[var(--main-color)] lg:px-3 flex items-center justify-center border border-solid border-[var(--main-color)] 
+                      {% if pc_btn_type != 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} 
+                      {% if mb_btn_type != 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}
+                      disabled:opacity-40 disabled:!cursor-not-allowed disabled:grayscale
+                    "
                     style="--border-color:var(--main-color);"
                     data-sku-id="{{ variant.id }}"
                     data-add-to-cart-btn
+                    {% comment %} 自动化巡检加购标识（仅有库存时添加） {% endcomment %}
+                    {% if variant.available %}
+                      data-auto-addcart="jpone"
+                    {% endif %}
+                    data-nm-target="add_to_cart_btn"
+                    {% unless variant.available %}
+                      disabled
+                    {% endunless %}
                   >
-                    {{ section.settings.add_to_cart_text | escape }}
+                    {%- if variant.available -%}
+                      {{ section.settings.add_to_cart_text | escape }}
+                    {%- else -%}
+                      {{ 'products.product.sold_out' | t }}
+                    {%- endif -%}
                   </button>
 
                   <a href="{{ curr_product.url }}?variant={{ variant.id }}"
                      class="w-full lg:w-[15.125rem] jky-v5-button {{ btn_class }} {% if pc_btn_type == 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type == 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}">
-                    <span class="w-fit line-clamp-1 un-ja-text">{{ section.settings.shop_now_text | default: '今すぐ購入' | escape }}</span>
+                    <span class="w-fit overflow-hidden whitespace-nowrap text-ellipsis un-ja-text">{{ section.settings.shop_now_text | default: '今すぐ購入' | escape }}</span>
                   </a>
 
                   <a href="{{ curr_product.url }}?variant={{ variant.id }}" class="w-[10.375rem] lg:w-[15.125rem] {{ btn_class }} {% if pc_btn_type != 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type != 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}">
-                    <span class="w-fit line-clamp-1 un-ja-text">{{ section.settings.shop_now_text | default: '今すぐ購入' | escape }}</span>
+                    <span class="w-fit overflow-hidden whitespace-nowrap text-ellipsis un-ja-text">{{ section.settings.shop_now_text | default: '今すぐ購入' | escape }}</span>
                   </a>
                 </div>
 
@@ -386,7 +416,7 @@
     {%- endif -%}
   </v5-product-row-one>
 
-  <script src="{{ 'section-v5-product-row-one.min.js' | asset_url }}" defer></script>
+  <script src="{{ 'section-v5-product-row-one.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
 {
@@ -456,6 +486,7 @@
     { "type": "color", "id": "subtitle_color", "label": "副标题字体颜色", "default": "#1A1A1A" },
 
     { "type": "header", "content": "通用配置" },
+    { "type": "checkbox", "id": "unavailable_need_show", "label": "商品不可售是否展示", "default": true },
     { "type": "select", "id": "pc_show_btn_type", "options": [
       { "value": "shop_now_and_add_to_cart", "label": "View More + Add To Cart" },
       { "value": "add_to_cart", "label": "View More" }
@@ -546,28 +577,3 @@
   ]
 }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {%- render 'diff-end-img',
-                        class: 'focus-zoom w-full h-full object-cover',
-                        style: '',
-                        anchor: '',
-                        pc_img: p_img,
-                        mb_img: m_img,
-                        pc_img_width: 920,
-                        mb_img_width: 200,
-                        placeholder_name: 'hero-apparel-1',
-                        alt: p_img.alt | default: 'product image',
-                        load_scene: block.settings.load_scene | default: 'default',
-                      -%}
-  to: "{%- render 'diff-end-img', class: 'focus-zoom w-full h-full object-cover',
-    style: '', anchor: '', pc_img: p_img, mb_img: m_img, pc_img_width: 920, mb_img_width:
-    200, placeholder_name: 'hero-apparel-1', alt: p_img.alt, default: 'default', load_scene:
-    block.settings.load_scene -%}"
-  position: 7450..7729
-{% endcomment %}

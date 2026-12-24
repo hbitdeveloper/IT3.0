@@ -1,0 +1,76 @@
+{%- liquid
+  assign title = blog.metafields.custom.banner_title.value
+  assign subtitle = blog.metafields.custom.banner_subtitle.value
+  assign mobile_image = blog.metafields.custom.banner_img_mb.value
+  assign image = blog.metafields.custom.banner_img.value | default: mobile_image
+  assign url = blog.metafields.custom.banner_url.value
+  assign button_text = blog.metafields.custom.banner_btn.value
+  assign title_color = blog.metafields.custom.banner_title_color.value | default: '#242F1F'
+  assign subtitle_color = blog.metafields.custom.banner_subtitle_color.value | default: '#595959'
+  assign button_color = blog.metafields.custom.banner_btn_color.value | default: '#FFFFFF'
+  assign button_bgcolor = blog.metafields.custom.banner_btn_bgcolor.value | default: 'var(--brand-color, var(--jds-color-primary))'
+  assign label = title | default: subtitle | default: image.alt | default: mobile_image.alt | default: button_text
+-%}
+{%- unless image == blank and title == blank and subtitle == blank and button_text == blank -%}
+  <div class="relative box-border flex min-h-[8.75rem] mb-[2.5rem] flex-col items-start justify-center bg-[#d9d9d9] p-[1rem] pb-[1.5rem] text-[1rem] text-ink leading-[1.2] [overflow-wrap:anywhere] lg:px-[2.5rem] lg:text-[0.875rem]">
+    {%- if image != blank -%}
+      <div class="absolute inset-0">
+        {% render 'responsive-image',
+          image: image,
+          mimage: mobile_image,
+          width: 800,
+          mwidth: 343,
+          picture_class: 'block h-full w-full',
+          image_class: 'h-full w-full object-cover',
+          alt: label
+        %}
+      </div>
+    {%- endif -%}
+    {%- if url != blank -%}
+      <a class="absolute inset-0" href="{{ url | escape }}" aria-label="{{ label | default: url | escape }}"{% if button_text != blank %} tabindex="-1"{% endif %}></a>
+    {%- endif -%}
+    {%- if title != blank -%}
+      <strong class="relative pointer-events-none mb-[0.25rem] text-[1.25rem] font-semibold lg:text-[1.5rem] leading-[1.2]" style="color: {{ title_color | escape }};">{{ title | escape }}</strong>
+    {%- endif -%}
+    {%- if subtitle != blank -%}
+      <span class="relative pointer-events-none text-base leading-[1.2]" style="color: {{ subtitle_color | escape }};">{{ subtitle | escape }}</span>
+    {%- endif -%}
+    {%- if button_text != blank -%}
+      <jds-button
+        {% if url != blank %}href="{{ url | escape }}"{% else %}disabled{% endif %}
+        size="small"
+        kind="custom"
+        variant="primary"
+        style="--jds-btn-custom-color: {{ button_bgcolor | escape }}; --jds-btn-primary-custom-text-color: {{ button_color | escape }};"
+        class="relative mt-[0.75rem] max-w-full [&::part(label)]:text-[1rem] [&::part(label)]:whitespace-normal
+          [&::part(button)]:min-h-[2.25rem] [&::part(button)]:h-auto [&::part(button)]:rounded-none [&::part(button)]:border-none
+          [&::part(button)]:py-[0.5rem] [&::part(button)]:px-[1rem] lg:[&::part(button)]:px-[1.5rem]"
+      >{{ button_text | escape }}</jds-button>
+    {%- endif -%}
+    <script data-article-title="{{ article.title | escape }}">
+      (() => {
+        const banner = document.currentScript.parentElement;
+        const params = {
+          banner_name: document.currentScript.dataset.articleTitle,
+          module: 'blog_promo_banner',
+          position: banner.querySelector('strong')?.textContent.trim() || ''
+        };
+
+        initLazyScript(banner, () => {
+          gaPushDataLayer('blog_detail_page_user_views', params);
+        }, 0);
+
+        const link = banner.querySelector('a[href]')?.getAttribute('href');
+        if (link) {
+          banner.addEventListener('click', () => {
+            gaPushDataLayer('blog_detail_page_user_clicks', {
+              ...params,
+              button_name: 'view_details',
+              link
+            });
+          });
+        }
+      })();
+    </script>
+  </div>
+{%- endunless -%}

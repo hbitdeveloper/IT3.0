@@ -280,10 +280,11 @@
 {% assign brandColor = '<em style="color: var(--jds-color-primary);">' %}
 <jky-diy-media
     style="--desktop-img-h: {{settings.desktop_height | default: 500}}px;--mobile-img-h: {{settings.mobile_height | default: 420 | divided_by: 7.5}}vw;"
+    role="region" aria-labelledby="diy-media-title-{{ section.id }}"
 >
     <div class="diy-media-swiper {{settings.page_width | default: 'section-container-lg'}}">
         {%- if settings.module_title -%}
-            <h2 class="diy-media-module-title lg:text-5xl text-3xl lg:font-medium font-semibold lg:mb-8 mb-5 mx-auto">
+            <h2 id="diy-media-title-{{ section.id }}" class="diy-media-module-title lg:text-5xl text-3xl lg:font-medium font-semibold lg:mb-8 mb-5 mx-auto">
                 {{ settings.module_title | replace: '<em>', brandColor }}
             </h2>
         {%- endif -%}
@@ -358,9 +359,9 @@
 
     <jky-tabs class="h-full max-h-full" data-type="section">
         <div class="jky-tabs-scroll relative h-full">
-            <div class="action-btn prev-action absolute top-0 items-center h-full unvisible">
+            <div class="action-btn prev-action absolute top-0 items-center h-full unvisible" role="button" tabindex="0" aria-label="Scroll tabs left">
                 <svg class="rotate-180" width="16" height="16" viewBox="0 0 1024 1024" version="1.1"
-                     xmlns="http://www.w3.org/2000/svg">
+                     xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <path
                             d="M332.501333 183.168a42.666667 42.666667 0 0 1 57.621334-2.496l2.709333 2.496 298.666667 298.666667a42.666667 42.666667 0 0 1 2.496 57.621333l-2.496 2.709333-298.666667 298.666667a42.666667 42.666667 0 0 1-62.826667-57.621333l2.496-2.709334L600.96 512 332.501333 243.498667a42.666667 42.666667 0 0 1-2.496-57.621334l2.496-2.709333z"></path>
                 </svg>
@@ -381,9 +382,9 @@
                 </div>
             </div>
 
-            <div class="action-btn next-action flex top-0 h-full items-center">
+            <div class="action-btn next-action flex top-0 h-full items-center" role="button" tabindex="0" aria-label="Scroll tabs right">
                 <svg class="" width="16" height="16" viewBox="0 0 1024 1024" version="1.1"
-                     xmlns="http://www.w3.org/2000/svg">
+                     xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <path
                             d="M332.501333 183.168a42.666667 42.666667 0 0 1 57.621334-2.496l2.709333 2.496 298.666667 298.666667a42.666667 42.666667 0 0 1 2.496 57.621333l-2.496 2.709333-298.666667 298.666667a42.666667 42.666667 0 0 1-62.826667-57.621333l2.496-2.709334L600.96 512 332.501333 243.498667a42.666667 42.666667 0 0 1-2.496-57.621334l2.496-2.709333z"></path>
                 </svg>
@@ -396,7 +397,7 @@
             {% assign name_index = 'scene_name_' | append: forloop.index %}
             {% assign desc_index = 'scene_description_' | append: forloop.index %}
             {%- if settings[name_index] != blank -%}
-                <div class="slide-content hidden transition-all duration-200 ease-in-out">{{settings[desc_index] | replace: '<em>', brandColor}}</div>
+                <div class="slide-content hidden transition-all duration-200 ease-in-out" role="tabpanel" id="diy-tab-panel-{{ forloop.index }}" aria-labelledby="diy-tab-{{ forloop.index }}" tabindex="0">{{settings[desc_index] | replace: '<em>', brandColor}}</div>
             {%- endif -%}
         {%- endfor -%}
     </div>
@@ -405,129 +406,140 @@
 </jky-diy-media>
 
 <script type="module">
-    document.addEventListener('DOMContentLoaded', function() {
-        if (!customElements.get('jky-diy-media')) {
-            customElements.define('jky-diy-media', class JkyDiyMedia extends HTMLElement {
-                constructor() {
-                    super();
-                    this.DOM = this.querySelector(".diy-media-swiper .swiper-container")
-                    if (this.DOM) {
-                        this.isMobile = window.innerWidth < 1024;
-                        window.initLazyScript(this, this.init.bind(this))
-                        const firstTab = this.querySelector(".jky-tabs-item");
-                        firstTab?.classList.add('curr_tab');
-                    }
+    if (!customElements.get('jky-diy-media')) {
+        customElements.define('jky-diy-media', class JkyDiyMedia extends HTMLElement {
+            constructor() {
+                super();
+                this.DOM = this.querySelector(".diy-media-swiper .swiper-container")
+                if (this.DOM) {
+                    this.isMobile = window.innerWidth < 1024;
+                    window.initLazyScript(this, this.init.bind(this))
+                    const firstTab = this.querySelector(".jky-tabs-item");
+                    firstTab?.classList.add('curr_tab');
                 }
+            }
 
-                init() {
-                    const that = this
-                    this.diyMediaSwiper = new Swiper(this.DOM, {
-                        centeredSlides: true,
-                        observer: false,
-                        observeParents: true,
-                        allowTouchMove: false,
-                        navigation: {
-                            nextEl: this.querySelector(".diy-media-swiper-navigation .swiper-btn-next"),
-                            prevEl: this.querySelector(".diy-media-swiper-navigation .swiper-btn-prev")
-                        },
-                        speed: 800,
-                        on: {
-                            init: function() {
-                                const this_swiper = this;
-                                const firstSlideContent = that.querySelector(".slide-contents .slide-content");
-                                firstSlideContent?.classList.add("active");
-                                that.playSlidesVideo();
+            init() {
+                const that = this
+                this.diyMediaSwiper = new Swiper(this.DOM, {
+                    centeredSlides: true,
+                    observer: false,
+                    observeParents: true,
+                    allowTouchMove: false,
+                    navigation: {
+                        nextEl: this.querySelector(".diy-media-swiper-navigation .swiper-btn-next"),
+                        prevEl: this.querySelector(".diy-media-swiper-navigation .swiper-btn-prev")
+                    },
+                    speed: 800,
+                    on: {
+                        init: function() {
+                            const this_swiper = this;
+                            const firstSlideContent = that.querySelector(".slide-contents .slide-content");
+                            firstSlideContent?.classList.add("active");
+                            that.playSlidesVideo();
+                                // 装饰性背景视频对 SR 隐藏
+                                const allVideos = that.querySelectorAll("jky-video");
+                                allVideos.forEach(function(v) { v.setAttribute("aria-hidden", "true"); });
 
-                                const tabsItems = that.querySelectorAll("jky-tabs .jky-tabs-item");
-                                tabsItems.forEach(function(tab, index) {
-                                    tab.addEventListener('click', function(e) {
-                                        this_swiper.slideTo(index);
-                                        const jkytab = that.querySelector("jky-tabs");
-                                        jkytab?.slideToVisiable?.(this);
+                            const tabsItems = that.querySelectorAll("jky-tabs .jky-tabs-item");
+                            tabsItems.forEach(function(tab, index) {
+                                tab.addEventListener('click', function(e) {
+                                    this_swiper.slideTo(index);
+                                    const jkytab = that.querySelector("jky-tabs");
+                                    jkytab?.slideToVisiable?.(this);
 
-                                        // 移除所有兄弟元素的 active 类
-                                        const siblings = this.parentElement.children;
-                                        for (let i = 0; i < siblings.length; i++) {
-                                            siblings[i].classList.remove("active");
+                                    // 移除所有兄弟元素的 active 类
+                                    const siblings = this.parentElement.children;
+                                    for (let i = 0; i < siblings.length; i++) {
+                                        siblings[i].classList.remove("active");
+                                    }
+                                    this.classList.add("active");
+                                        // 同步 aria-selected
+                                        for (let j = 0; j < siblings.length; j++) {
+                                            siblings[j].setAttribute("aria-selected", "false");
                                         }
-                                        this.classList.add("active");
+                                        this.setAttribute("aria-selected", "true");
 
-                                        that.setTabsUnderline_t();
+                                    that.setTabsUnderline_t();
 
-                                        // 更新 slide-content 的 active 状态
-                                        const slideContents = that.querySelectorAll(".slide-contents .slide-content");
-                                        slideContents.forEach(function(content) {
-                                            content.classList.remove("active");
-                                        });
-                                        slideContents[index]?.classList.add("active");
-                                    })
+                                    // 更新 slide-content 的 active 状态
+                                    const slideContents = that.querySelectorAll(".slide-contents .slide-content");
+                                    slideContents.forEach(function(content) {
+                                        content.classList.remove("active");
+                                    });
+                                    slideContents[index]?.classList.add("active");
                                 })
-                            },
-                            slideChangeTransitionStart: function() {
-                                that.pasueSlidesVideo();
-                                const tabsItems = that.querySelectorAll("jky-tabs .jky-tabs-item");
+                            })
+                        },
+                        slideChangeTransitionStart: function() {
+                            that.pasueSlidesVideo();
+                            const tabsItems = that.querySelectorAll("jky-tabs .jky-tabs-item");
+                            tabsItems.forEach(function(tab) {
+                                tab.classList.remove('active');
+                            });
+                            tabsItems[this.activeIndex]?.classList.add("active");
+                                // 同步 aria-selected
                                 tabsItems.forEach(function(tab) {
-                                    tab.classList.remove('active');
+                                    tab.setAttribute("aria-selected", "false");
                                 });
-                                tabsItems[this.activeIndex]?.classList.add("active");
-                                that.setTabsUnderline_t();
+                                tabsItems[this.activeIndex]?.setAttribute("aria-selected", "true");
+                            that.setTabsUnderline_t();
 
-                                const slideContents = that.querySelectorAll(".slide-contents .slide-content");
-                                slideContents.forEach(function(content) {
-                                    content.classList.remove("active");
-                                });
-                                slideContents[this.activeIndex]?.classList.add("active");
-                            },
-                            slideChangeTransitionEnd: function() {
-                                that.playSlidesVideo();
-                            }
+                            const slideContents = that.querySelectorAll(".slide-contents .slide-content");
+                            slideContents.forEach(function(content) {
+                                content.classList.remove("active");
+                            });
+                            slideContents[this.activeIndex]?.classList.add("active");
+                        },
+                        slideChangeTransitionEnd: function() {
+                            that.playSlidesVideo();
                         }
-                    })
-
-                     that.setTabsUnderline_t()
-                }
-
-                setTabsUnderline_t() {
-                    const tabs_under = this.querySelector("jky-tabs .jky-tabs-slideline--inner");
-                    const active_tab = this.querySelector("jky-tabs .jky-tabs-item.active");
-                    if (!tabs_under || !active_tab) return;
-
-                    const activeRect = active_tab.getBoundingClientRect();
-                    const parentRect = tabs_under.parentElement.getBoundingClientRect();
-                    tabs_under.style.width = `${activeRect.width}px`;
-                    tabs_under.style.left = `${activeRect.left - parentRect.left}px`;
-                }
-
-                playSlidesVideo() { // 播放slide中的视频
-                    const activeSlide = this.querySelector(".diy-media-swiper-container .swiper-slide-active");
-                    const clas = this.isMobile ? '.jky-video--mb': '.jky-video--pc';
-                    const video = activeSlide?.querySelector(`jky-video${clas}`);
-
-                    if(video) {
-                        const play = function () {
-                            try {
-                                video.jsPlay(false)
-                            } catch (error) {
-                                setTimeout(() => {
-                                    video.jsPlay(false)
-                                }, 1000)
-                            }
-                        }
-                        play()
                     }
-                }
-                pasueSlidesVideo() {
-                    const videos = this.querySelectorAll("jky-video");
-                    videos.forEach(function(curr) {
-                        if(!curr) return;
-                        const parent = curr.parentElement;
-                        if(parent && parent.classList.contains("swiper-slide-active")) {
-                            return;
+                })
+
+                    that.setTabsUnderline_t()
+            }
+
+            setTabsUnderline_t() {
+                const tabs_under = this.querySelector("jky-tabs .jky-tabs-slideline--inner");
+                const active_tab = this.querySelector("jky-tabs .jky-tabs-item.active");
+                if (!tabs_under || !active_tab) return;
+
+                const activeRect = active_tab.getBoundingClientRect();
+                const parentRect = tabs_under.parentElement.getBoundingClientRect();
+                tabs_under.style.width = `${activeRect.width}px`;
+                tabs_under.style.left = `${activeRect.left - parentRect.left}px`;
+            }
+
+            playSlidesVideo() { // 播放slide中的视频
+                const activeSlide = this.querySelector(".diy-media-swiper-container .swiper-slide-active");
+                const clas = this.isMobile ? '.jky-video--mb': '.jky-video--pc';
+                const video = activeSlide?.querySelector(`jky-video${clas}`);
+
+                if(video) {
+                    const play = function () {
+                        try {
+                            video.jsPlay(false)
+                        } catch (error) {
+                            setTimeout(() => {
+                                video.jsPlay(false)
+                            }, 1000)
                         }
-                        curr.pause && curr.pause()
-                    })
+                    }
+                    play()
                 }
-            })
-        }
-    })
+            }
+            pasueSlidesVideo() {
+                const videos = this.querySelectorAll("jky-video");
+                videos.forEach(function(curr) {
+                    if(!curr) return;
+                    const parent = curr.parentElement;
+                    if(parent && parent.classList.contains("swiper-slide-active")) {
+                        return;
+                    }
+                    curr.pause && curr.pause()
+                })
+            }
+        })
+    }
 </script>
