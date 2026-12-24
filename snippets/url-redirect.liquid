@@ -84,3 +84,30 @@
       <meta http-equiv="refresh" content="0;url={{ redirect_url | escape }}">
     {%- endif -%}
   {%- endif -%}
+
+ {% comment %} 解决collection/product页面SEO问题 {% endcomment %}
+{% if current_tags != blank and template.name == 'collection' %}
+  {% assign canonical_path = request.path | split: collection.handle | first | append: collection.handle %}
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="{{ shop.url }}{{ canonical_path }}">
+  <script>
+    window.location.replace("{{ canonical_path }}" + window.location.search);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={{ canonical_path }}"></noscript>
+
+{% elsif template.name == 'product' %}
+  {% assign path_parts = request.path | split: '/products/' %}
+  {% assign after_type = path_parts[1] | split: '/' | join: '/' | strip %}
+  {% assign after_segments = after_type | split: '/' %}
+  {% assign last_segment = after_segments | last %}
+
+  {% if after_segments.size > 1 and last_segment != blank %}
+    {% assign canonical_path = path_parts[0] | append: '/products/' | append: product.handle %}
+    <meta name="robots" content="noindex, follow">
+    <link rel="canonical" href="{{ shop.url }}{{ canonical_path }}">
+    <script>
+      window.location.replace("{{ canonical_path }}" + window.location.search);
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url={{ canonical_path }}"></noscript>
+  {% endif %}
+{% endif %}

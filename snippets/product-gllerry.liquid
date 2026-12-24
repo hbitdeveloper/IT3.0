@@ -3,15 +3,39 @@
     object-fit: contain;
     background-color: #000000;
   }
+  .product-media-container__inner .product-media__box .product_gallery-videobox,
+  .product-media-container__inner .product-media__box .product_gallery-modelbox {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+  .product-media-container__inner .product-media__box .product_gallery-videobox.active,
+  .product-media-container__inner .product-media__box .product_gallery-modelbox.active {
+    display: block;
+  }
+  .product-media-container__inner .product-media__box .product_gallery-modelbox:not(.active) product-model {
+    display: none !important;
+  }
+  .product_gallery-3d-tab .product_gallery-3d-tab_item.active {
+    color: #1A1A1A;
+    font-weight: 500;
+  }
 </style>
 
 {%- liquid
   assign image_media = product.media | where: 'media_type', 'image'
   assign modal_meta = false
   assign modal_meta_num = 0
+  assign has_model_tab_views = false
   if product.metafields.custom.modals_list.value != blank
     assign model_3d = product.metafields.custom.modals_list.value
     assign modal_meta = true
+    if show_3d_model_unfold and model_3d.size > 1
+      assign has_model_tab_views = true
+    endif
   endif
 
   assign warranty_has_items = false
@@ -58,11 +82,7 @@
 -%}
 {% comment %} {{- 'photoswipe.css' | asset_url | stylesheet_tag -}} {% endcomment %}
 <product-gllerry
-  {% if modal_meta %}
-    data-modelSize = '{{ modal_meta_num }}'
-  {% else %}
-    data-modelSize = '{{ model_3d.size }}'
-  {% endif %} 
+  data-modelSize = '{{ model_3d.size }}'
   data-product-title="{{ product.title | escape }}"
 >
 
@@ -90,8 +110,9 @@
               if lcp_media_id != blank and media.id == lcp_media_id
                 assign image_load_scene = 'lcp'
               endif
+              assign media_alt = media.preview_image.alt | default: product.title | default: 'Product image'
             -%}
-            <a href="{{media.preview_image | image_url: width: media.preview_image.width }}" class="swiper-slide flex items-center justify-center" data-pswp-width="{{media.preview_image.width}}" data-pswp-height="{{media.preview_image.height}}" media-type="{{media.media_type}}" media-id="{{media.id}}">
+            <a href="{{media.preview_image | image_url: width: media.preview_image.width }}" aria-label="Enlarge {{ media_alt | escape }}, image {{ forloop.index }}" class="swiper-slide flex items-center justify-center" data-pswp-width="{{media.preview_image.width}}" data-pswp-height="{{media.preview_image.height}}" media-type="{{media.media_type}}" media-id="{{media.id}}">
                  {% render 'diff-end-img',
                   picture_class: 'w-full h-full',
                   pc_img: media.preview_image,
@@ -99,7 +120,7 @@
                   pc_img_width: 650,
                   mb_img_width: 375,
                   class: 'max-w-full max-h-full h-auto flex-none w-full',
-                  alt: product.title,
+                  alt: media_alt,
                   load_scene: image_load_scene
                  %}
 
@@ -136,7 +157,7 @@
       {%- endif -%}
       <div class="product_gallery-tab-bar absolute flex items-center lg:h-8 lg:gap-x-2 left-1/2 {% if first_video_media == blank and has_modal == false %} product_gallery-tab-bar--half {% endif %}">
         <div style="--tw-text-opacity: 0.85;--tw-bg-opacity: 0.85;" class="product_gallery-tab_item active z-[1] cursor-pointer flex items-center justify-center h-full rounded-2xl bg-black px-4 text-black text-sm" data-type="image">
-          <svg width="14" height="14" viewBox="0 0 14 14">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
             <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
               <g transform="translate(-324.000000, -787.000000)">
                 <g transform="translate(324.000000, 787.000000)">
@@ -151,7 +172,7 @@
 
         {%- if first_video_media -%}
           <div class="product_gallery-tab_item z-[1] cursor-pointer flex items-center justify-center h-full rounded-2xl px-4 text-black text-sm" data-type="video">
-            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor">
+            <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
               <path fill-opacity=".85" fill-rule="evenodd" d="M815.456414,568.245314 L361.495201,824.710618 C330.712165,842.101489 291.662866,831.239029 274.276151,800.448635 C268.850888,790.840955 266,779.993947 266,768.959678 L266,256.029069 C266,220.666791 294.659941,192 330.013769,192 C341.0454,192 351.889816,194.851569 361.495201,200.278129 L815.456414,456.743434 C846.23945,474.134304 857.099314,513.192937 839.712599,543.983331 C833.9845,554.127308 825.597966,562.515845 815.456414,568.245314 Z"></path>
             </svg>
             <span class="lg:pl-2 pl-0.5 font-medium">{{ video_i18n }}</span>
@@ -161,7 +182,7 @@
         {%- if model_3d != blank -%}
           {%- if modal_meta == true or model_3d.size > 0 -%}
             <div class="product_gallery-tab_item z-[1] cursor-pointer flex items-center justify-center h-full rounded-2xl px-4 text-black text-sm" data-type="model">
-              <svg width="14" height="14" viewBox="0 0 14 14">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
                 <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
                   <g transform="translate(-528.000000, -787.000000)">
                     <g transform="translate(528.000000, 787.000000)">
@@ -206,7 +227,8 @@
         </script>
         <div class="w-full h-full product_gallery-modelbox">
           {%- assign count = 1 -%}
-          {%- if show_3d_model_unfold -%}
+          {%- assign default_model_tab_index = 1 -%}
+          {%- if has_model_tab_views -%}
             {%- assign count = 2 -%}
           {%- endif -%}
 
@@ -228,10 +250,15 @@
 
       {% comment %} 3D 模型切换 {% endcomment %}
       {%- if model_3d != blank -%}
-        {%- if model_3d.size > 1 or modal_meta_num > 1 -%}
+        {%- assign count = 1 -%}
+        {%- if has_model_tab_views -%}
+          {%- assign count = 2 -%}
+        {%- endif -%}
+        {%- assign default_model_tab_index = 1 -%}
+        {%- if count > 1 -%}
           <div style="border-bottom: 1px solid rgba(0,0,0,0.15);" class="product_gallery-3d-tab absolute hidden left-1/2 z-[2] items-center pb-2 lg:bottom-6 lg:gap-x-12 gap-x-10 bottom-4 -translate-x-1/2">
-            <div class="product_gallery-3d-tab_item active font-normal lg:text-base text-sm cursor-pointer text-gray-600" data-index="1">{{ unfolded_i18n }}</div>
-            <div class="product_gallery-3d-tab_item font-normal lg:text-base text-sm cursor-pointer text-gray-600" data-index="2">{{ folded_i18n }}</div>
+            <div class="product_gallery-3d-tab_item{% if default_model_tab_index == 1 %} active{% endif %} font-normal lg:text-base text-sm cursor-pointer text-gray-600" data-index="1">{{ unfolded_i18n }}</div>
+            <div class="product_gallery-3d-tab_item{% if default_model_tab_index == 2 %} active{% endif %} font-normal lg:text-base text-sm cursor-pointer text-gray-600" data-index="2">{{ folded_i18n }}</div>
             <div style="background: #1A1A1A;" class="product_gallery-3d-tab_highlight absolute left-0 h-0.5 transition-all duration-300 -bottom-px"></div>
           </div>
         {%- endif -%}
@@ -244,6 +271,7 @@
         <div class="swiper-wrapper" {% if image_media.size < 10 %} style="justify-content:center;" {% endif %}>
           {%- for media in image_media -%}
             <div class="swiper-slide flex items-center justify-center rounded-none border-none overflow-hidden cursor-pointer lg:w-12 transition-all duration-300 ease-linear" data-media="{{media.media_type}}">
+              {%- assign media_alt_2 = media.preview_image.alt | default: product.title | default: 'Jackery' -%}
               {% render 'diff-end-img',
                 picture_class: 'w-full h-full',
                 pc_img: media.preview_image,
@@ -251,7 +279,7 @@
                 pc_img_width: 72,
                 mb_img_width: 72,
                 class: '',
-                alt: product.title
+                alt: media_alt_2
               %}
             </div>
           {%- endfor -%}
@@ -265,7 +293,7 @@
         <div style="color:#191919;" class="product-warranty_tab flex items-center justify-between font-normal mx-auto lg:text-sm text-xs gap-3 pc-show lg:!flex {% unless first_video_media%} product-warranty_tab--none {% endunless %}">
           {%- for zitem in warranty_list -%}
             <div style="color:#1A1A1A;" class="product-warranty-item flex items-center font-medium">
-              <img class="lg:h-6 h-5 mr-0 lg:mr-1" src="{{zitem.settings.icon | image_url: width: 60}}" alt="{{zitem.settings.icon.alt | escape}}" width="60" height="60" loading="lazy">
+              <img class="lg:h-6 h-5 mr-0 lg:mr-1" src="{{zitem.settings.icon | image_url: width: 60}}" alt="{{zitem.settings.icon.alt | default: zitem.settings.title | default: 'Warranty icon' | escape}}" width="60" height="60" loading="lazy">
               <span>{{zitem.settings.title | escape}}</span>
             </div>
           {%- endfor -%}
@@ -274,7 +302,7 @@
         <div style="color:#191919;" class="product-warranty_tab flex items-center justify-between font-normal mx-auto lg:text-sm text-xs gap-3 pc-show lg:!flex {% unless first_video_media%} product-warranty_tab--none {% endunless %}">
           {%- for zitem in first_icon_list.warranty_list.value -%}
             <div style="color:#1A1A1A;" class="product-warranty-item flex items-center font-medium">
-              <img class="lg:h-6 h-5 mr-0 lg:mr-1" src="{{zitem.icon | image_url: width: 60}}" alt="{{zitem.icon.alt | escape}}" width="60" height="60" loading="lazy">
+              <img class="lg:h-6 h-5 mr-0 lg:mr-1" src="{{zitem.icon | image_url: width: 60}}" alt="{{zitem.icon.alt | default: zitem.title | default: 'Warranty icon' | escape}}" width="60" height="60" loading="lazy">
               <span>{{zitem.title | escape}}</span>
             </div>
           {%- endfor -%}
@@ -283,7 +311,7 @@
       {% if pay_enable %}
       <div class="pc-left-v4 lg:flex justify-center hidden mt-4">
         {%- if first_icon_list.total_icon != blank -%}
-          <img class="mr-3 w-6 h-6 -mt-1" src="{{first_icon_list.total_icon | image_url: width: 80}}" alt="{{first_icon_list.total_icon.alt | escape}}" width="24" height="24" loading="lazy">
+          <img class="mr-3 w-6 h-6 -mt-1" src="{{first_icon_list.total_icon | image_url: width: 80}}" alt="{{first_icon_list.total_icon.alt | default: 'Total icon' | escape}}" width="24" height="24" loading="lazy">
         {%- endif -%}
         {%- render 'payment-icons' -%}
       </div>
@@ -294,7 +322,7 @@
 
 {%- assign photoswipe = 'photoswipe.js' | asset_url -%}
 {%- assign PhotoSwipeLightbox = 'photoswipelightbox.js' | asset_url -%}
-<script src="{{ 'snippets-product-gllerry.js' | asset_url }}" defer></script>
+<script src="{{ 'snippets-product-gllerry.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 <script type="module">
   document.addEventListener('DOMContentLoaded', function () {
@@ -357,6 +385,9 @@
             onInit: (el, pswp) => {
               let maxScrollDistance = 0
               let pre_index = 0
+              el.setAttribute('role', 'region')
+              el.setAttribute('aria-label', 'Product lightbox thumbnails')
+              el.setAttribute('tabindex', '0')
               const thumbs = document.querySelector(".product-image-thumbs .swiper")
               let bullet = document.createElement("div");
               let bullet_wrapper = document.createElement("div");
@@ -371,6 +402,9 @@
               thumbs.querySelectorAll(".swiper-slide[data-media=image]").forEach(item => {
                 const img = item.querySelector("img")
                 const clone_img_node = img.cloneNode(true)
+                if (!clone_img_node.getAttribute('alt')) {
+                  clone_img_node.setAttribute('alt', 'Product Thumbnail')
+                }
                 let slide_wrapper = document.createElement("div");
                 slide_wrapper.className = "swiper-slide";
 

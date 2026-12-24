@@ -11,6 +11,10 @@
         overflow: hidden;
         clip: rect(0, 0, 0, 0)
       }
+      .variant-select-color input[type=radio]:focus-visible + label {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+      }
       .variant-select-color .swatch {
         display: block;
         width: 2.5rem;
@@ -67,6 +71,10 @@
         position: absolute;
         overflow: hidden;
         clip: rect(0, 0, 0, 0)
+      }
+      .variant-select input[type=radio]:focus-visible + label {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
       }
       .variant-select input[type=radio]:checked+label {
         background: #ffffff;
@@ -453,7 +461,9 @@
                                           <h2 class="text-[#242F20] font-semibold text-sm lg:text-xl line-clamp-3">
                                             {%- render 'variant-name', variant: variant_metafields -%}
                                           </h2>
-                                          <span class="font-semibold pl-5 text-sm leading-6 lg:text-base hidden">{{ 'products.product.sold_out' | t }}</span>
+                                          {%- unless matched_variant.available -%}
+                                            <span class="font-semibold pl-5 text-sm leading-6 lg:text-base hidden">{{ 'products.product.sold_out' | t }}</span>
+                                          {%- endunless -%}
                                       </div>
 
                                       <div
@@ -603,7 +613,9 @@
                                           -%}
                                           <img class="w-16 h-16 object-contain" src="{{ variant_img  | image_url: width: 150 }}" alt="{{ panels_metafields.title }}" loading="lazy" width="{{ variant_img.width }}" height="{{ variant_img.height }}" />
                                           <h2 class="text-[#242F20] font-semibold text-sm lg:text-xl line-clamp-3">{%- render 'variant-name', variant: panels_metafields -%}</h2>
-                                          <span class="font-semibold pl-5 text-sm leading-6 lg:text-base hidden">{{ 'products.product.sold_out' | t }}</span>
+                                          {%- unless matched_variant.available -%}
+                                            <span class="font-semibold pl-5 text-sm leading-6 lg:text-base hidden">{{ 'products.product.sold_out' | t }}</span>
+                                          {%- endunless -%}
                                       </div>
 
                                       <div 
@@ -722,6 +734,7 @@
             
             this.updateOptions();
             this.updateMasterId();
+            this.updateFreeGiftBlock();
             this.updateMedia();
             this.updateColorAvailability();
 
@@ -781,6 +794,7 @@
           onVariantChange(id, e) {
             this.updateOptions();
             this.updateMasterId(id);
+            this.updateFreeGiftBlock();
             this.toggleAddButton(true);
             this.updateVariantStatuses();
 
@@ -830,6 +844,16 @@
             }
 
             this.resetSummaryBundle();
+          }
+          {% comment %} 更新 对应v5-app-pdp-free-gift 买赠block 是否展示 {% endcomment %}
+          updateFreeGiftBlock() {
+            {% comment %} 变体 id 在 JSON 中为数字、dataset 中为字符串，统一转字符串比较 {% endcomment %}
+            const currentVariantId = String(this.currentVariant?.id ?? '')
+            document.querySelectorAll('.v5-app-pdp-free-gift').forEach((block) => {
+              const bindVariantId = block.dataset.bindVariantId
+              {% comment %} 未绑定变体时，所有变体均展示 {% endcomment %}
+              block.classList.toggle('hidden', !!bindVariantId && bindVariantId !== currentVariantId)
+            })
           }
           {% comment %} 更新选项 {% endcomment %}
           updateOptions() {
@@ -942,7 +966,7 @@
                         !source_clone.querySelector(`input[data-id="${item.id}"]`)?.parentElement?.querySelector('.option-price span.origin-price')
                         && item.compare_at_price > item.membership_price
                       ) {
-                        source_clone.querySelector(`input[data-id="${item.id}"]`).parentElement.querySelector('.option-price')?.insertAdjacentHTML(
+                        source_clone.querySelector(`input[data-id="${item.id}"]`)?.parentElement?.querySelector('.option-price')?.insertAdjacentHTML(
                           'beforeend',
                           `<span class="origin-price text-xs lg:text-sm text-black/65 line-through whitespace-nowrap">${formatMoney(item.compare_at_price)}</span>`
                         )
@@ -964,6 +988,7 @@
                     if (radio) radio.checked = true;
                   });
                   this.updateOptions();
+                  this.updateFreeGiftBlock();
                   this.updateMasterId();
                   this.updateVariantStatuses();
                   this.pruneOptions();
@@ -987,7 +1012,7 @@
                       const currentPrice = formatMoney(variant?.membership_price || (showAutoDiscount ? variant?.price : variant?.shopify_price))
 
 
-                      if (productForm_dom.querySelector('[name="add"]')?.querySelector('span')) {
+                      if (productForm_dom.querySelector('[name="add"]')?.querySelector?.('span')) {
                         const addToCart = productForm_dom.querySelector('[name="add"]');
                         if(addToCart.getAttribute("is-diy") !== "true") {
                           productForm_dom.querySelector('[name="add"]').querySelector('span').textContent = `${currentPrice} ${window.pageInfo.strings?.product?.inCart || ''}`
@@ -998,14 +1023,17 @@
                 }
 
                 {% comment %} 更新推荐列表状态 - 在推荐状态下不覆盖dom内容 {% endcomment %}
-                 const tab_active = document.querySelector('v5-diy-main')?.active;
-                 if(tab_active.getAttribute('type') !== 'diy-custom-info') {
+                const tab_active = document.querySelector('v5-diy-main')?.active;
+                console.log('tab_active', tab_active)
+                if(tab_active.getAttribute('type') !== 'diy-custom-info') {
                   const recommended_products_dom = document.querySelector('.diy-custom-info');
                   const recommended_products_dom_source = html.querySelector(`.diy-custom-info`);
                   if (productForm_dom && productForm_source) {
                     recommended_products_dom.innerHTML = recommended_products_dom_source.innerHTML;
                   }
-                 }
+                }
+
+                console.log('123', 123)
 
                 {% comment %} 到货提醒 {% endcomment %}
                 const shortage_dom = document.querySelector(`product-shortage`);
@@ -1341,7 +1369,7 @@
               const line = `
                 <div data-pid="${variant.skuId}" class="diy-product-summary-lineItem diy-product-summary-lineItem__bundle flex gap-x-4 pb-4 relative flex-col lg:flex-row">
                     <div class="flex-1 flex lg:gap-x-6 gap-x-3">
-                        <img class="lg:w-20 w-14 lg:h-20 h-14 object-contain" src="${variant.image}" alt="${variant.title}">
+                        <img class="lg:w-20 w-14 lg:h-20 h-14 object-contain" src="${variant.image}" alt="${variant.title}" loading="lazy">
                         <div class="flex flex-col gap-y-4 pt-4">
                             <div class="line-clamp-2 font-semibold lg:text-base text-sm text-main-color">${variant.title}</div>
                             <div class="lineItem__bundle-qty font-semibold text-lg text-sub-color">x${quantity}</div>

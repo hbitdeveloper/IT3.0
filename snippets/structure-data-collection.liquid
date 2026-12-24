@@ -7,6 +7,7 @@
   assign collection_page_schema_id = collection_page_url | append: '#webpage'
   assign collection_item_list_schema_id = collection_page_url | append: '#itemlist'
   assign collection_description = page_description | default: collection.description | strip_html | strip
+  assign collection_currency = cart.currency.iso_code | default: shop.currency
   assign collection_image_url = blank
   if collection.image != blank
     assign collection_image_url = collection.image | image_url: width: 1600
@@ -29,9 +30,33 @@
 {%- capture collection_item_list_json -%}
   {%- if output_collection_itemlist_schema -%}
     {%- for list_product in collection.products limit: 50 -%}
+      {%- assign list_product_first_variant = list_product.variants | first -%}
+      {%- assign list_product_name = list_product.title -%}
+      {%- if settings.shop_cr == 'US' -%}
+        {%- assign list_product_first_variant = list_product.variants | first -%}
+      {%- endif -%}
+      {%- if list_product.metafields.custom.shortname != blank -%}
+        {%- assign list_product_name = list_product.metafields.custom.shortname | strip_html -%}
+      {%- elsif list_product_first_variant.title != 'Default Title' -%}
+        {%- assign list_product_name = list_product_first_variant.title -%}
+        {%- if list_product.metafields.custom.shortname != blank -%}
+          {%- assign list_product_name = list_product.metafields.custom.shortname | strip_html -%}
+        {%- elsif list_product_first_variant.title != 'Default Title' -%}
+          {%- assign list_product_name = list_product_first_variant.title -%}
+        {%- endif -%}
+      {%- endif -%}
       {%- assign list_product_url = request.origin | append: list_product.url -%}
       {%- assign list_product_schema_id = list_product_url | append: '#product' -%}
       {%- assign list_product_brand = list_product.vendor | default: shop.name -%}
+      {%- assign list_product_offer_variant = list_product.selected_or_first_available_variant -%}
+      {%- assign list_product_offer_url = blank -%}
+      {%- assign list_product_offer_availability = 'https://schema.org/OutOfStock' -%}
+      {%- if list_product_offer_variant != blank -%}
+        {%- assign list_product_offer_url = request.origin | append: list_product_offer_variant.url -%}
+        {%- if list_product_offer_variant.available -%}
+          {%- assign list_product_offer_availability = 'https://schema.org/InStock' -%}
+        {%- endif -%}
+      {%- endif -%}
       {%- assign list_product_image_url = blank -%}
       {%- if list_product.featured_image -%}
         {%- assign list_product_image_url = list_product.featured_image | image_url: width: 1200 -%}
@@ -49,13 +74,21 @@
         "item": {
           "@type": "Product",
         "@id": {{ list_product_schema_id | json | replace: '\/', '/' }},
-          "name": {{ list_product.title | json }},
+          "name": {{ list_product_name | json }},
         "url": {{ list_product_url | json | replace: '\/', '/' }}{% if list_product.featured_image and list_product_image_url != blank %},
         "image": {{ list_product_image_url | json | replace: '\/', '/' }}{% endif %},
           "brand": {
             "@type": "Brand",
             "name": {{ list_product_brand | json }}
+          }{% if list_product_offer_variant != blank %},
+          "offers": {
+            "@type": "Offer",
+            "url": {{ list_product_offer_url | json | replace: '\/', '/' }},
+            "price": {{ list_product_offer_variant.price | divided_by: 100.0 | json }},
+            "priceCurrency": {{ collection_currency | json }},
+            "availability": {{ list_product_offer_availability | json | replace: '\/', '/' }}
           }
+          {% endif %}
         }
       }{% unless forloop.last %},{% endunless %}
     {%- endfor -%}

@@ -26,7 +26,7 @@
     assign link = settings.article_image_link
   endif
   # 右侧显示 关联文章/广告位/订阅
-  if related_articles_count > 0  or img != blank or settings.article_subscribe_title != blank
+  if related_articles_count > 0  or img != blank or settings.article_subscribe_title != blank or section.settings.show_google_preferred_source
       assign right_flag = true
   endif
   if section.settings.new_jp == true
@@ -40,11 +40,14 @@
   class="w-full lg:a-max-w-1200 mx-auto new-article-main {% if right_flag == false %} flex justify-center items-center {% endif %}"
   data-flag="{{right_flag}}"
   data-show-h3="{{ settings.article_show_h3 }}"
+  data-product-btn="{{ blog.metafields.custom.product_btn.value }}"
+  data-product-price="{{ blog.metafields.custom.product_price.value }}"
   data-product-swipers-count="{{ product_swipers_count | default: 0 }}"
 >
   <div class="lg:flex justify-between">
     {% comment %} left {% endcomment %}
     <div class="px-40 lg:p-0 w-full lg:a-w-800 lg:a-pt-24 lg:border-t-solid lg:a-border-t-1 border-[#dddddd]">
+      
       {% if article.image and article.metafields.custom.isShowBanner != true %}
         {%-
           render 'responsive-image',
@@ -62,6 +65,11 @@
           {{ article.excerpt }}
         </div>
       {%- endif -%}
+
+      {% if blog.metafields.custom.banner_enabled.value == true %}
+        {% render 'article-toc-banner' %}
+      {% endif %}
+      
       {% comment %} 锚点 {% endcomment %}
       <div class="bg-[#F5F5F5] p-32 lg:a-px-44 lg:a-py-24 mb-20 lg:a-mb-30 rounded-10 lg:a-rounded-10 table-content-box [content-visibility:auto] [contain-intrinsic-size:auto_331px]">
         <div class="font-bold text-32 mb-14 lg:a-text-24 lg:a-mb-16 text-#333333">{{ settings.table_of_contents }}</div>
@@ -75,8 +83,82 @@
       <div class="article__body rte rte--indented-images [content-visibility:auto] [contain-intrinsic-size:auto_800px]"{% unless settings.enable_article_schema %} itemprop="articleBody"{% endunless %}>
         {% assign content = article.content %}
         {% assign content = content | replace: '<img ', '<img loading="lazy" ' %}
-        {{ content }}
+        {% comment %} 为无 alt 的图片补 alt="image"{% endcomment %}
+        {% assign content = content | replace: '<img ', '<img alt="image" ' %}
+        {% assign content = content | replace: '<img alt="image" alt=', '<img alt=' %}
+        {% comment %} 清理 Google Docs/Word 粘贴带入的 role="presentation"（含 dir="ltr" 等属性前置的情况），恢复列表语义{% endcomment %}
+        {% assign content = content | replace: ' role="presentation"', '' %}
+        {% render 'article-related-products-content', content: content, related_products: article.metafields.custom.related_products.value %}
       </div>
+      {% render 'article-list-a11y' %}
+
+      {% comment %} 作者简介 {% endcomment %}
+      {%- assign author_metaobject = article.metafields.custom.author -%}
+      {%- if author_metaobject != blank -%}
+        {%- assign author_avatar = author_metaobject.value.avatar -%}
+        {%- assign author_name = author_metaobject.value.name -%}
+        {%- assign author_desc = author_metaobject.value.description -%}
+        {%- assign author_identity = author_metaobject.value.identity -%}
+        {%- assign author_link = author_metaobject.value.remark -%}
+
+        <div class="bg-[#F5F5F5] lg:rounded-[0.625rem] rounded-[0.75rem] px-4 py-6 lg:p-6 mt-8 lg:mt-18 mb-8 lg:mb-18">
+          <div class="flex flex-col lg:flex-row items-start lg:items-center gap-4 lg:gap-0">
+            {%- if author_avatar != blank -%}
+              <div class="flex gap-4">
+                <div class="w-20 h-20 lg:w-[10.625rem] lg:h-[10.625rem] rounded-none overflow-hidden shrink-0 lg:mb-0 lg:mr-6">
+                  <img
+                    class="w-full h-full object-cover"
+                    src="{{ author_avatar | image_url: width: 170 }}"
+                    alt="{{ author_name | escape }}"
+                    loading="lazy"
+                  >
+                </div>
+                <div class="text-[#242F20] text-base font-semibold lg:hidden block">
+                  <span class="line-clamp-2">
+                    {%- if author_identity != blank -%}
+                      {{ author_identity }}
+                    {%- endif -%}
+                  </span>
+                  <span class="line-clamp-1">
+                  {%- if author_name != blank -%}
+                    {{ author_name }}
+                  {%- endif -%}
+                  </span>
+                </div>
+            {%- endif -%}
+          </div>
+
+          <div class="flex flex-col justify-between lg:h-[10.625rem]">
+            <div class="text-[#242F20] text-base font-semibold lg:block hidden">
+              <span class="line-clamp-1">
+                {%- if author_identity != blank -%}
+                  {{ author_identity }}
+                {%- endif -%}
+              </span>
+              <span class="line-clamp-1">
+                {%- if author_name != blank -%}
+                  {{ author_name }}
+                {%- endif -%}
+              </span>
+            </div>
+
+            {%- if author_desc != blank -%}
+              <div class="text-[#666] text-16 lg:text-14 leading-relaxed line-clamp-3">
+                {{ author_desc | metafield_tag | strip_html }}
+              </div>
+            {%- endif -%}
+
+            {%- if author_link != blank -%}
+                <div class="lg:mt-0 mt-4 text-[#242F20] text-sm underline">
+                  {{ author_link | metafield_tag }}
+                </div>
+              {%- endif -%}
+            </div>
+          </div>
+        </div>
+      {%- endif -%}
+
+      
 
       {% comment %} 展示用电时长仅供参考文案 {% endcomment %}
       {%- if settings.article_tip != blank -%}
@@ -123,8 +205,15 @@
                   {% if current_variant == blank %}
                     {% assign current_variant = product.selected_or_first_available_variant %}
                   {% endif %}
-                      {% render 'article-product', product: product, variant: current_variant, title: item.title, features_info: item.product_features_info, target: item.target, default: '_blank' %}
-
+                    {%- assign render_target = item.target | default: '_blank' -%}
+                    {%
+                      render 'article-product',
+                      product: product,
+                      variant: current_variant,
+                      title: item.title,
+                      features_info: item.product_features_info,
+                      target: render_target
+                    %}
                 {% endif %}
               {% endfor %}
             </div>
@@ -141,6 +230,23 @@
             <div
               class="blog-product-item"
               data-product-id="{{item.key}}"
+              {% if blog.metafields.custom.product_price.value == true or blog.metafields.custom.product_btn.value != false %}
+                {% assign related_product = item.variant.value.product %}
+                {% if related_product == blank %}
+                  {% assign related_id = item.key.value | plus: 0 %}
+                  {% assign related_product = collections.all.products | find: 'id', related_id %}
+                {% endif %}
+                {% if related_product != blank %}
+                  {% assign price_variant = item.variant.value | default: related_product.first_available_variant | default: related_product.variants.first %}
+                  data-variant-available="{{ price_variant.available }}"
+                  {% if blog.metafields.custom.product_price.value == true %}
+                    data-variant-price="{{ price_variant.price }}"
+                    data-variant-compare-price="{{ price_variant.compare_at_price }}"
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+              data-variant-id="{{ item.variant.value.id }}"
+              data-sku="{{ item.variant.value.sku }}"
               data-title="{{item.title}}"
               data-description="{{ item.description }}"
               data-clas="{{item.class}}"
@@ -211,7 +317,7 @@
                     <div class="grid__item medium-up--one-half">
                       <label for="CommentAuthor">{{ 'blogs.comments.name' | t }}</label>
                       <input
-                        class="input-full{% if form.errors contains 'author' %} error{% endif %}"
+                        class="input-full min-h-6{% if form.errors contains 'author' %} error{% endif %}"
                         type="text"
                         name="comment[author]"
                         id="CommentAuthor"
@@ -222,7 +328,7 @@
                     <div class="grid__item medium-up--one-half">
                       <label for="CommentEmail">{{ 'blogs.comments.email' | t }}</label>
                       <input
-                        class="input-full{% if form.errors contains 'email' %} error{% endif %}"
+                        class="input-full min-h-6{% if form.errors contains 'email' %} error{% endif %}"
                         type="email"
                         name="comment[email]"
                         id="CommentEmail"
@@ -235,7 +341,7 @@
 
                   <label for="CommentBody">{{ 'blogs.comments.message' | t }}</label>
                   <textarea
-                    class="input-full{% if form.errors contains 'body' %} error{% endif %}"
+                    class="input-full min-h-6{% if form.errors contains 'body' %} error{% endif %}"
                     name="comment[body]"
                     id="CommentBody"
                   >{{ form.body }}</textarea>
@@ -256,6 +362,10 @@
     {% comment %} right {% endcomment %}
     {%- if right_flag -%}
       <div class=" [content-visibility:auto] [contain-intrinsic-size:auto_800px] px-40 pt-80 border-t-solid border-t-20 border-[#F5F5F5] lg:a-border-t-1 lg:border-[#dddddd] lg:p-0 lg:a-w-320 lg:a-pt-24 lg:sticky self-start new-article-main-right">
+        {% comment %} Google 首选来源按钮：由 section 开关控制，脚本在 head 中按文章模板加载 {% endcomment %}
+        {%- if section.settings.show_google_preferred_source -%}
+          {% render 'google-preferred-source' %}
+        {%- endif -%}
         {% comment %} 根据tag判断是否具有图片和链接地址，如果有则取出第一个tag的图片和链接，没有则用默认的全局配置 {% endcomment %}
           {%- liquid
             if settings.article_show_tag_banner
@@ -317,14 +427,14 @@
                 </div>
                 <div class="flex flex-col justify-between ml-32 lg:a-ml-10">
                   <a
-                    class="related-article font-600 text-28 leading-38 color-[#333333] lg:text-base hover:underline line-clamp-3"
+                    class="related-article min-h-6 font-600 text-28 leading-38 color-[#333333] lg:text-base hover:underline line-clamp-3"
                     target="{% if item.target %}_blank{% else %}_self{% endif %}"
                     href="{{item.link}}"
                   >
                     <div>{{ item.title }}</div>
                   </a>
                   <a
-                    class="related-article text-26 lg:text-sm font-regular color-[#666666] hover:underline"
+                    class="related-article min-h-6 text-26 lg:text-sm font-regular color-[#666666] hover:underline"
                     target="{% if item.target %}_blank{% else %}_self{% endif %}"
                     href="{{item.blog_link}}"
                   >
@@ -358,7 +468,15 @@
                   {% assign current_variant = product.selected_or_first_available_variant %}
                 {% endif %}
                 <div class="swiper-slide">
-                  {% render 'article-swiper-product', product: product, variant: current_variant, title: item.title, features_info: item.product_features_info, target: item.target, default: '_blank' %}
+                  {%- assign render_target = item.target | default: '_blank' -%}
+                  {%
+                    render 'article-swiper-product',
+                    product: product,
+                    variant: current_variant,
+                    title: item.title,
+                    features_info: item.product_features_info,
+                    target: render_target
+                  %}
                 </div>
               {% endif %}
             {% endfor %}
@@ -382,40 +500,14 @@
         "id": "new_jp",
         "label": "是否是日本通知页样式",
         "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "show_google_preferred_source",
+        "label": "Show Google Preferred Sources Button",
+        "info": "在文章正文结束后显示 Google 首选来源按钮（由 Google 官方脚本渲染）",
+        "default": false
       }
     ]
   }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {%
-                            render 'article-product',
-                            product: product,
-                            variant: current_variant,
-                            title: item.title,
-                            features_info: item.product_features_info,
-                            target: item.target | default: '_blank'
-                          %}
-  to: "{% render 'article-product', product: product, variant: current_variant, title:
-    item.title, features_info: item.product_features_info, target: item.target, default:
-    '_blank' %}"
-  position: 6305..6481
-- from: |-
-    {%
-                        render 'article-swiper-product',
-                        product: product,
-                        variant: current_variant,
-                        title: item.title,
-                        features_info: item.product_features_info,
-                        target: item.target | default: '_blank'
-                      %}
-  to: "{% render 'article-swiper-product', product: product, variant: current_variant,
-    title: item.title, features_info: item.product_features_info, target: item.target,
-    default: '_blank' %}"
-  position: 16834..17017
-{% endcomment %}

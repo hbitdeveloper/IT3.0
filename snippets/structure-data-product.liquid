@@ -1,6 +1,6 @@
 {%- comment -%}
   新版产品结构化数据：单变体输出 Product，多变体输出 ProductGroup 和 hasVariant。
-  数据来自 Shopify 产品/变体、Schema 配置元对象及 Judge.me 元字段，并输出美国配送和退货政策。
+  数据来自 Shopify 产品/变体、Schema 配置元对象及 Judge.me 元字段，并按当前市场输出配送和退货政策。
 {%- endcomment -%}
 {%- liquid
   assign product_url = request.origin | append: product.url
@@ -11,13 +11,29 @@
   assign product_group_identifier = product.id | append: ''
   assign product_description = product.description | strip_html | strip
   assign product_brand = product.vendor | default: shop.name
-  assign product_category = product.type | strip
+  assign product_category = blank
+  assign configured_product_category = product_schema_config.category.value | strip
+  if product.category != blank
+    capture product_category_path
+      for taxonomy_ancestor in product.category.ancestors reversed
+        echo taxonomy_ancestor.name
+        echo ' > '
+      endfor
+      echo product.category.name
+    endcapture
+    assign product_category = product_category_path | strip
+  endif
+  if product_category == blank
+    assign product_category = configured_product_category
+  endif
   assign product_currency = cart.currency.iso_code | default: shop.currency
+  assign schema_country_code = localization.country.iso_code | default: shop.address.country_code | default: 'US'
   assign price_valid_until_seconds = 'now' | date: '%s' | plus: 604800
   assign price_valid_until = price_valid_until_seconds | date: '%Y-%m-%d'
   assign current_variant = product.selected_or_first_available_variant
   assign product_material = product_schema_config.material.value | strip
   assign product_additional_properties = product_schema_config.additional_property.value
+  assign product_group_name = product_schema_config.group_name.value | strip
 
   assign shipping_handling_min = 0
   assign shipping_handling_max = 1
@@ -25,8 +41,9 @@
   assign shipping_transit_max = 5
 
   assign judge_me_review_data = product.metafields.judgeme.review_widget_data.value
-  assign judge_me_rating_value = judge_me_review_data.average_rating
-  assign judge_me_review_count = judge_me_review_data.number_of_reviews | default: 0
+  assign standard_review_rating = product.metafields.reviews.rating.value
+  assign judge_me_rating_value = standard_review_rating.rating | default: judge_me_review_data.average_rating
+  assign judge_me_review_count = product.metafields.reviews.rating_count.value | default: judge_me_review_data.number_of_reviews | default: 0
   assign judge_me_reviews = judge_me_review_data.reviews
   assign has_judge_me_rating = false
   if judge_me_rating_value != blank and judge_me_review_count > 0
@@ -191,7 +208,8 @@
         {%- assign single_barcode = current_variant.barcode | strip | remove: ' ' -%}
         {%- assign single_barcode_length = single_barcode | size -%}
 <script id="product-structured-data" type="application/ld+json">
-  {
+  [
+    {
     "@context": "https://schema.org",
         "@type": "Product",
     "@id": {{ product_schema_id | json | replace: '\/', '/' }},
@@ -233,41 +251,10 @@
           "priceValidUntil": {{ price_valid_until | json }},
           "availability": "https://schema.org/{% if current_variant.available %}InStock{% else %}OutOfStock{% endif %}",
           "shippingDetails": {
-            "@type": "OfferShippingDetails",
-          "@id": {{ shipping_policy_id | json | replace: '\/', '/' }},
-            "shippingRate": {
-              "@type": "MonetaryAmount",
-              "value": 0,
-              "currency": {{ product_currency | json }}
-            },
-            "shippingDestination": {
-              "@type": "DefinedRegion",
-              "addressCountry": "US"
-            },
-            "deliveryTime": {
-              "@type": "ShippingDeliveryTime",
-              "handlingTime": {
-                "@type": "QuantitativeValue",
-                "minValue": {{ shipping_handling_min | json }},
-                "maxValue": {{ shipping_handling_max | json }},
-                "unitCode": "DAY"
-              },
-              "transitTime": {
-                "@type": "QuantitativeValue",
-                "minValue": {{ shipping_transit_min | json }},
-                "maxValue": {{ shipping_transit_max | json }},
-                "unitCode": "DAY"
-              }
-            }
+            "@id": {{ shipping_policy_id | json | replace: '\/', '/' }}
           },
           "hasMerchantReturnPolicy": {
-            "@type": "MerchantReturnPolicy",
-          "@id": {{ return_policy_id | json | replace: '\/', '/' }},
-            "applicableCountry": "US",
-            "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-            "merchantReturnDays": 30,
-            "returnFees": "https://schema.org/FreeReturn",
-            "returnMethod": "https://schema.org/ReturnByMail"
+            "@id": {{ return_policy_id | json | replace: '\/', '/' }}
           },
           "seller": {
             "@type": "Organization",
@@ -275,16 +262,58 @@
             "name": {{ shop.name | json }}
           }
         }
-  }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "OfferShippingDetails",
+      "@id": {{ shipping_policy_id | json | replace: '\/', '/' }},
+      "shippingRate": {
+        "@type": "MonetaryAmount",
+        "value": 0,
+        "currency": {{ product_currency | json }}
+      },
+      "shippingDestination": {
+        "@type": "DefinedRegion",
+        "addressCountry": {{ schema_country_code | json }}
+      },
+      "deliveryTime": {
+        "@type": "ShippingDeliveryTime",
+        "handlingTime": {
+          "@type": "QuantitativeValue",
+          "minValue": {{ shipping_handling_min | json }},
+          "maxValue": {{ shipping_handling_max | json }},
+          "unitCode": "DAY"
+        },
+        "transitTime": {
+          "@type": "QuantitativeValue",
+          "minValue": {{ shipping_transit_min | json }},
+          "maxValue": {{ shipping_transit_max | json }},
+          "unitCode": "DAY"
+        }
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "MerchantReturnPolicy",
+      "@id": {{ return_policy_id | json | replace: '\/', '/' }},
+      "applicableCountry": {{ schema_country_code | json }},
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": 30,
+      "returnFees": "https://schema.org/FreeReturn",
+      "returnMethod": "https://schema.org/ReturnByMail"
+    }
+  ]
 </script>
 {% else %}
 <script id="product-group-structured-data" type="application/ld+json">
-  {
+  [
+    {
     "@context": "https://schema.org",
         "@type": "ProductGroup",
     "@id": {{ product_group_schema_id | json | replace: '\/', '/' }},
         "productGroupID": {{ product_group_identifier | json }},
         "name": {{ product.title | json }},
+        "ProductGroupName": {{ product_group_name | json }},
     "url": {{ product_url | json | replace: '\/', '/' }}{% if product_description != blank %},
         "description": {{ product_description | json }}{% endif %}{% if product_images_json != blank %},
         "image": [{{ product_images_json }}]{% endif %},
@@ -306,7 +335,6 @@
         "additionalProperty": [{{ product_additional_property_json }}]{% endif %},
         "hasVariant": [
           {%- for variant in product.variants -%}
-            {%- assign is_first_variant = forloop.first -%}
             {%- assign variant_url = variant.url | prepend: request.origin -%}
             {%- assign variant_schema_id = variant_url | append: '#product' -%}
             {%- assign variant_offer_id = variant_url | append: '#offer' -%}
@@ -394,43 +422,12 @@
                 "priceCurrency": {{ product_currency | json }},
                 "priceValidUntil": {{ price_valid_until | json }},
                 "availability": "https://schema.org/{% if variant.available %}InStock{% else %}OutOfStock{% endif %}",
-                "shippingDetails": {% if is_first_variant %}{
-                  "@type": "OfferShippingDetails",
-            "@id": {{ shipping_policy_id | json | replace: '\/', '/' }},
-                  "shippingRate": {
-                    "@type": "MonetaryAmount",
-                    "value": 0,
-                    "currency": {{ product_currency | json }}
-                  },
-                  "shippingDestination": {
-                    "@type": "DefinedRegion",
-                    "addressCountry": "US"
-                  },
-                  "deliveryTime": {
-                    "@type": "ShippingDeliveryTime",
-                    "handlingTime": {
-                      "@type": "QuantitativeValue",
-                      "minValue": {{ shipping_handling_min | json }},
-                      "maxValue": {{ shipping_handling_max | json }},
-                      "unitCode": "DAY"
-                    },
-                    "transitTime": {
-                      "@type": "QuantitativeValue",
-                      "minValue": {{ shipping_transit_min | json }},
-                      "maxValue": {{ shipping_transit_max | json }},
-                      "unitCode": "DAY"
-                    }
-                  }
-            }{% else %}{ "@id": {{ shipping_policy_id | json | replace: '\/', '/' }} }{% endif %},
-                "hasMerchantReturnPolicy": {% if is_first_variant %}{
-                  "@type": "MerchantReturnPolicy",
-            "@id": {{ return_policy_id | json | replace: '\/', '/' }},
-                  "applicableCountry": "US",
-                  "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-                  "merchantReturnDays": 30,
-                  "returnFees": "https://schema.org/FreeReturn",
-                  "returnMethod": "https://schema.org/ReturnByMail"
-            }{% else %}{ "@id": {{ return_policy_id | json | replace: '\/', '/' }} }{% endif %},
+                "shippingDetails": {
+                  "@id": {{ shipping_policy_id | json | replace: '\/', '/' }}
+                },
+                "hasMerchantReturnPolicy": {
+                  "@id": {{ return_policy_id | json | replace: '\/', '/' }}
+                },
                 "seller": {
                   "@type": "Organization",
             "@id": {{ organization_id | json | replace: '\/', '/' }},
@@ -440,6 +437,46 @@
             }{% unless forloop.last %},{% endunless %}
           {%- endfor -%}
         ]
-  }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "OfferShippingDetails",
+      "@id": {{ shipping_policy_id | json | replace: '\/', '/' }},
+      "shippingRate": {
+        "@type": "MonetaryAmount",
+        "value": 0,
+        "currency": {{ product_currency | json }}
+      },
+      "shippingDestination": {
+        "@type": "DefinedRegion",
+        "addressCountry": {{ schema_country_code | json }}
+      },
+      "deliveryTime": {
+        "@type": "ShippingDeliveryTime",
+        "handlingTime": {
+          "@type": "QuantitativeValue",
+          "minValue": {{ shipping_handling_min | json }},
+          "maxValue": {{ shipping_handling_max | json }},
+          "unitCode": "DAY"
+        },
+        "transitTime": {
+          "@type": "QuantitativeValue",
+          "minValue": {{ shipping_transit_min | json }},
+          "maxValue": {{ shipping_transit_max | json }},
+          "unitCode": "DAY"
+        }
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "MerchantReturnPolicy",
+      "@id": {{ return_policy_id | json | replace: '\/', '/' }},
+      "applicableCountry": {{ schema_country_code | json }},
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": 30,
+      "returnFees": "https://schema.org/FreeReturn",
+      "returnMethod": "https://schema.org/ReturnByMail"
+    }
+  ]
 </script>
 {% endif %}

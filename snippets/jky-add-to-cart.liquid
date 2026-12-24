@@ -1,0 +1,47 @@
+{%- doc -%}
+  渲染一个带有动态文字与状态的 Add to cart 按钮。
+  它会根据商品是否可以加入购物车展示不同的文本，并在商品加入时提供视觉反馈。
+
+  @param {string} add_to_cart_text - 加购文案
+  @param {object} variant - variant 对象
+  @param {string} [class] - 加购button class
+  @param {string} [id] - 加购button id
+  @param {string} [tag] - 加购button tag
+{%- enddoc -%}
+
+{%- liquid
+  assign default_add_to_cart_text = 'products.product.add_to_cart' | t
+-%}
+
+<jky-add-to-cart
+    data-url="{{ routes.cart_add_url | append: '.js' }}"
+    data-routes-cart="{{ routes.cart_url }}"
+    ref="addToCartButtonContainer"
+    data-quantity="{% if variant.quantity_rule.min %}{{ variant.quantity_rule.min }}{% else %}1{% endif %}"
+    data-id="{{ variant.id }}"
+    data-product-id="{{ variant.product.id }}"
+    data-tag="{{ tag | default: '' }}"
+>
+    <button
+        {% if id != blank %}
+        id="{{ id }}"
+        {% endif %}
+        type="submit"
+        name="add"
+        ref="addToCartButton"
+        on:click="/handleClick"
+        class="{{ class }}"
+        {% unless variant.available %}
+        disabled
+        {% endunless %}
+    >
+        <span>
+            {%- if variant.available -%}
+                {{- add_to_cart_text | default: default_add_to_cart_text -}}
+            {%- else -%}
+                {{- 'products.product.sold_out' | t -}}
+            {%- endif -%}
+        </span>
+        {%- render "loading-spinner", class: 'opacity-0', style: 'stroke: currentColor;' -%}
+    </button>
+</jky-add-to-cart>

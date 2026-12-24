@@ -4,6 +4,27 @@
 
 {%- liquid
   assign data_local = 'de-DE'
+  assign affirm_page_type = 'landing'
+
+  # Paidy 分期全局开关：settings.open_poidy 未在 settings_schema.json 中声明，取值可能为 nil。
+  # 只对「显式关闭」生效，避免未配置该开关时选了 paidy 分期却渲染成空白（同 v5-app-pdp-multi-row）。
+  assign paidy_enabled = true
+  if settings.open_poidy == false
+    assign paidy_enabled = false
+  endif
+
+  case request.page_type
+    when 'index'
+      assign affirm_page_type = 'homepage'
+    when 'product'
+      assign affirm_page_type = 'product'
+    when 'collection'
+      assign affirm_page_type = 'category'
+    when 'search'
+      assign affirm_page_type = 'search'
+    when 'cart'
+      assign affirm_page_type = 'cart'
+  endcase
 
   assign time_now = 'now' | date: '%s'
   # section 默认显示
@@ -42,6 +63,21 @@
 
 {%- if is_section_valid_time -%}
   <style>
+    v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack .gift-info-row p { font-size: 0.75rem !important; line-height: 1.2; }
+
+    v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack [slot="tooltip-trigger"] { padding: 0.625rem }
+
+    v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack .gift-info-row > div { padding-left: 0; padding-right: 0.75rem;}
+    v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack .new-free-p { -webkit-line-clamp: 2;}
+
+    @media screen and (max-width: 1023.98px) {
+      v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack { height: auto; }
+      v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack .gift-info-row { width: 100%; }
+      v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack .gift-info-row > div { padding-left: 0; padding-right: 0; }
+      v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack [slot="tooltip-trigger"] > img { width:2rem; height:2rem; }
+      v5-product-row-one[section-id="{{ section.id }}"] .gift-card-mb-stack [slot="tooltip-trigger"] { padding:0.5rem}
+    }
+
     v5-product-row-one[section-id="{{ section.id }}"] {
       background: var(--pc-bg-color);
       --discount-img-width: calc({{ section.settings.pc_discount_img_width }} / 16 * 1rem);
@@ -83,6 +119,25 @@
     .row-klarna {
       min-height: var(--fk-klarna-height);
     }
+    .row-affirm .affirm-as-low-as {
+      margin: 0;
+      color: inherit;
+      font-size: inherit;
+      line-height: inherit;
+    }
+    .row-affirm .affirm-as-low-as span,
+    .row-affirm .affirm-as-low-as a {
+      color: inherit;
+      font-size: inherit;
+      line-height: inherit;
+    }
+    .row-affirm .affirm-as-low-as a {
+      text-decoration: underline;
+    }
+    .row-affirm .affirm-as-low-as img {
+      display: inline-block;
+      vertical-align: middle;
+    }
     @media screen and (max-width: 1023.98px) {
       .row-paypal {
         min-height: var(--fk-paypal-height-mb);
@@ -118,6 +173,13 @@
         font-size: calc({{ section.settings.countdown_title_font_size_mb }} / 16 * 1rem);
       }
     }
+
+    /* ===== compare checkbox 限制态 ===== */
+    .v5-product-compare-max-num .v5-product-compare:not(.compare--selected) .zc-checkbox {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
   </style>
 
   {%- if section.settings.installment_type == 'paypal' and section.settings.installment_paypal_client_id != blank -%}
@@ -136,10 +198,12 @@
           x.defer = true;
         }
 
-        if(window.attachEvent) {
-          window.attachEvent('onload', initPaypal);
+        if (document.readyState === 'complete') {
+          initPaypal();
         } else {
-          window.addEventListener('load', initPaypal, false);
+          window.addEventListener('load', function () {
+            initPaypal();
+          }, { once: true });
         }
       })()
     </script>
@@ -206,10 +270,36 @@
             x.defer = true;
           }
 
-          if(window.attachEvent) {
-            window.attachEvent('onload', initKlarna);
+          function bindKlarnaTracking() {
+            var sectionRoot = document.querySelector('v5-product-row-one[section-id="{{ section.id }}"]');
+            if (!sectionRoot || sectionRoot.__klarnaTrackingBound) return;
+
+            sectionRoot.__klarnaTrackingBound = true;
+            sectionRoot.addEventListener('click', function (event) {
+              var trigger = event.target && event.target.closest ? event.target.closest('klarna-placement') : null;
+              if (!trigger || !sectionRoot.contains(trigger)) return;
+
+              var klarnaRow = trigger.closest('.row-klarna');
+              if (klarnaRow) {
+                gaPushDataLayer('global_component_click', {
+                  module: 'product_card_1row',
+                  button_name: 'klarna',
+                  corner: klarnaRow.dataset.corner || '',
+                  position: '1',
+                  product_spu_name: klarnaRow.dataset.title || '',
+                })
+              }
+            }, true);
+          }
+
+          if (document.readyState === 'complete') {
+            initKlarna();
+            bindKlarnaTracking();
           } else {
-            window.addEventListener('load', initKlarna, false);
+            window.addEventListener('load', function () {
+              initKlarna();
+              bindKlarnaTracking();
+            }, { once: true });
           }
         })()
       </script>
@@ -233,15 +323,120 @@
           x.defer = true;
         }
 
-        if(window.attachEvent) {
-          window.attachEvent('onload', initSplitit);
+        function bindSplititTracking() {
+          var sectionRoot = document.querySelector('v5-product-row-one[section-id="{{ section.id }}"]');
+          if (!sectionRoot || sectionRoot.__splititTrackingBound) return;
+
+          sectionRoot.__splititTrackingBound = true;
+          sectionRoot.addEventListener('click', function (event) {
+            var trigger = event.target && event.target.closest ? event.target.closest('spt-one-liner') : null;
+            if (!trigger || !sectionRoot.contains(trigger)) return;
+
+            var splititRow = trigger.closest('.row-splitit');
+            if (splititRow) {
+              gaPushDataLayer('global_component_click', {
+                module: 'product_card_1row',
+                button_name: 'splitit',
+                corner: splititRow.dataset.corner || '',
+                position: '1',
+                product_spu_name: splititRow.dataset.title || '',
+              })
+            }
+          }, true);
+        }
+
+        if (document.readyState === 'complete') {
+          initSplitit();
+          bindSplititTracking();
         } else {
-          window.addEventListener('load', initSplitit, false);
+          window.addEventListener('load', function () {
+            initSplitit();
+            bindSplititTracking();
+          }, { once: true });
         }
       })()
     </script>
   {%- endif -%}
 
+  {%- if section.settings.installment_type == 'affirm' -%}
+    {% render 'affirm-runtime-inline', public_api_key: section.settings.affirm_public_api_key %}
+    <script>
+      (function () {
+        function refreshAffirmPromos() {
+          if (window.affirm && window.affirm.ui && typeof window.affirm.ui.refresh === 'function') {
+            window.affirm.ui.refresh();
+            return true;
+          }
+          return false;
+        }
+
+        function scheduleRefresh() {
+          var attempts = 0;
+
+          function tryRefresh() {
+            attempts += 1;
+            if (refreshAffirmPromos() || attempts >= 10) return;
+            setTimeout(tryRefresh, 500);
+          }
+
+          tryRefresh();
+        }
+
+        function bindAffirmTracking() {
+          var sectionRoot = document.querySelector('v5-product-row-one[section-id="{{ section.id }}"]');
+          if (!sectionRoot || sectionRoot.__affirmTrackingBound) return;
+
+          sectionRoot.__affirmTrackingBound = true;
+          sectionRoot.addEventListener('click', function (event) {
+            var trigger = event.target && event.target.closest ? event.target.closest('.affirm-modal-trigger') : null;
+            if (!trigger || !sectionRoot.contains(trigger)) return;
+
+            var affirmRow = trigger.closest('.row-affirm');
+            if (affirmRow) {
+              gaPushDataLayer('global_component_click', {
+                module: 'product_card_1row',
+                button_name: 'affirm',
+                corner: affirmRow.dataset.corner || '',
+                position: '1',
+                product_spu_name: affirmRow.dataset.title || '',
+              })
+            }
+          }, true);
+        }
+
+        if (document.readyState === 'complete') {
+          scheduleRefresh();
+          bindAffirmTracking();
+        } else {
+          window.addEventListener('load', function () {
+            scheduleRefresh();
+            bindAffirmTracking();
+          }, { once: true });
+        }
+      })();
+    </script>
+  {%- endif -%}
+
+  {%- if section.settings.installment_type == 'paidy' and paidy_enabled -%}
+    {% comment %} Paidy 分期插件脚本：渲染 ._paidy-promotional-messaging 占位节点内容 {% endcomment %}
+    <script src="https://cdn.paidy.com/promotional-messaging/general/paidy-upsell-widget.js" defer="defer"></script>
+    <style>
+      ._paidy-promotional-messaging {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+      }
+      ._paidy-promotional-messaging > div > div {
+        padding: 0 !important;
+      }
+    </style>
+  {%- endif -%}
+
+  {%- if section.settings.title != blank -%}
+    {%- assign region_label = section.settings.title | strip_html | escape -%}
+  {%- else -%}
+    {%- assign region_label = 'Products' -%}
+  {%- endif -%}
   <v5-product-row-one
     sss="{{ shop.id }}"
     section-id="{{ section.id }}"
@@ -253,6 +448,8 @@
       belongs-to-target="{{ section.settings.belongs_to | escape }}"
     {% endif %}
     data-countdown-hide-section="{{ section.settings.countdown_hide_section_when_off }}"
+    role="region"
+    aria-label="{{ region_label }}"
     style="
       --pc-bg-color:{{ section.settings.pc_bg_color | default: '#FFFFFF' }};
       --mb-bg-color:{{ section.settings.mb_bg_color | default: '#FFFFFF' }};
@@ -299,6 +496,7 @@
         {%- endif -%}
         <div
           class="w-fit max-w-full flex flex-wrap items-center shrink-0"
+          role="timer"
           data-count-down
           data-ends-in-text="{{ section.settings.ends_in_text | escape }}"
           data-countdown-label-text="{{ section.settings.countdown_label_text | escape }}"
@@ -315,7 +513,7 @@
     {%- endif -%}
 
     {%- if product_items.size > 0 -%}
-      <ul class="w-full mx-auto lg:w-[75rem] flex flex-col gap-y-6">
+      <ul class="w-full mx-auto lg:w-[75rem] flex flex-col gap-y-6 un-ja-text">
         {%- for block in product_items -%}
           {%- liquid
             assign curr_product = block.settings.product
@@ -327,8 +525,25 @@
 
             # SPU 标题
             assign display_title = curr_product.title
+            assign activity_product_title = variant.metafields.custom.activity_product_title.value
+            if variant.title != blank and variant.title != 'Default Title'
+              assign display_title = variant.title
+            endif
+            if activity_product_title != blank
+              assign display_title = activity_product_title
+            endif
             if block.settings.product_title != blank
               assign display_title = block.settings.product_title
+            endif
+
+            # 描述
+            assign activity_product_description = variant.metafields.custom.activity_product_desctiption.value
+            assign display_description = ''
+            if activity_product_description != blank
+              assign display_description = activity_product_description
+            endif
+            if block.settings.product_selling_info != blank
+              assign display_description = block.settings.product_selling_info
             endif
 
             # 图片
@@ -365,100 +580,186 @@
                 endif
               endif
             endif
+
+            # 左侧折扣角标
+            assign discount_tag_content = ''
+            if section.settings.show_discount_tag and compare_at_price > price
+              assign discount_amount = ''
+              assign discount_percent = ''
+              
+              # 1. 基础差价计算
+              assign diff_price = compare_at_price | minus: price
+              assign calc_percent = diff_price | times: 100 | divided_by: compare_at_price | floor
+
+              # 2. 自动折扣逻辑覆盖 (Metafields 优先级最高)
+              if price_value <= 0 and settings.open_auto_discount_price and settings.display_auto_discount_price_in_activity_page
+                assign auto_amount = variant.metafields.custom.auto_discount_amount
+                assign auto_percent = variant.metafields.custom.auto_discount_percentage
+                
+                if auto_amount != blank and auto_amount != 0
+                  assign diff_price = auto_amount
+                endif
+                if auto_percent != blank and auto_percent != 0
+                  assign calc_percent = auto_percent | floor
+                endif
+              endif
+
+              # 3. 最终格式化赋值
+              if section.settings.discount_tag_display_style == 'amount'
+                # 抹除分分位（保留到百位，如 1234 -> 1200），然后转为货币格式
+                assign discount_amount = diff_price | divided_by: 100 | floor | times: 100 | money_without_trailing_zeros
+              else
+                assign discount_percent = calc_percent
+              endif
+
+              assign pc_discount_img = section.settings.pc_discount_img
+              assign mb_discount_img = section.settings.mb_discount_img | default: pc_discount_img
+
+
+              if section.settings.discount_tag_display_style == 'amount'
+                assign discount_tag_content = section.settings.discount_amount_display_style | replace: '()', discount_amount | newline_to_br
+              else
+                assign discount_tag_content = section.settings.discount_percent_display_style | replace: '()', discount_percent | newline_to_br
+              endif
+            endif
+
+            # 变体标签
+            assign product_tag = block.settings.product_tag | default: variant.metafields.custom.variant_tag
+
+            # GA 角标
+            assign ga_corner = ''
+            if discount_tag_content != blank and product_tag != blank
+              assign ga_corner = discount_tag_content | append: ' / ' | append: product_tag
+            elsif discount_tag_content != blank
+              assign ga_corner = discount_tag_content
+            else
+              assign ga_corner = product_tag
+            endif
+            assign ga_corner = ga_corner | strip
+
+            # 产品活动价倒计时开始时间
+            assign promo_countdown_start_time = variant.metafields.custom.promo_countdown_start_time
+            # 产品活动价倒计时结束时间
+            assign promo_countdown_end_time = variant.metafields.custom.promo_countdown_end_time
+            
+            # 虚拟库存占真实库存百分比对应小数
+            assign virtual_stock_percent = variant.metafields.custom.virtual_stock_percent | times: 1 
+
+            # 虚拟库存值 = 真实库存 * 虚拟库存占真实库存百分比 后向下取整
+            assign virtual_stock_val = variant.inventory_quantity | times: virtual_stock_percent | floor
+            
+            # 虚拟库存展示文案, $VI 为虚拟库存数量 , 虚拟库存值 = 真实库存* 百分比 后向下取整
+            assign virtual_stock_display_text = variant.metafields.custom.virtual_stock_display_text | default: 'Only $VI left' | replace: '$VI', virtual_stock_val
           -%}
-          
-          {%- if variant.available or request.design_mode -%}
+          {%- if variant.available or request.design_mode or section.settings.unavailable_need_show -%}
             {%- assign product_layout = block.settings.product_layout -%}
-            <li class="w-full h-auto mx-auto {% if product_layout == 'l_img_r_text' %} lg:pl-[37.5rem] {% else %} lg:pr-[37.5rem] {% endif %} flex flex-col lg:flex-row items-center bg-white relative" data-card-item>
-              <div class="w-full h-[14.25rem] lg:h-auto lg:absolute {% if product_layout == 'l_img_r_text' %} left-0 {% else %} right-0 {% endif %} top-0 bottom-0 lg:w-[37.5rem] shrink-0">
+            <li class="un-ja-text w-full h-auto mx-auto {% if product_layout == 'l_img_r_text' %} lg:pl-[37.5rem] {% else %} lg:pr-[37.5rem] {% endif %} flex flex-col lg:flex-row items-center bg-white relative" data-card-item data-corner="{{ ga_corner }}">
+              <div class="relative un-ja-text w-full h-[14.25rem] lg:h-auto lg:absolute {% if product_layout == 'l_img_r_text' %} left-0 {% else %} right-0 {% endif %} top-0 bottom-0 lg:w-[37.5rem] shrink-0">
                 <a href="{{ curr_product.url }}?variant={{ variant.id }}" class="focus-zoom-container flex w-full h-full overflow-hidden">
-                  {%- render 'diff-end-img', class: 'focus-zoom w-full h-full object-cover', style: '', anchor: '', pc_img: p_img, mb_img: m_img, pc_img_width: 600, mb_img_width: 343, placeholder_name: 'hero-apparel-1', alt: p_img.alt, default: 'default', load_scene: block.settings.load_scene -%}
-                </a>
-                {% comment %} 折扣角标 {% endcomment %}
-                {%- if section.settings.show_discount_tag and compare_at_price > price -%}
-                  {%- liquid
-                    assign discount_amount = ''
-                    assign discount_percent = ''
-                    
-                    # 1. 基础差价计算
-                    assign diff_price = compare_at_price | minus: price
-                    assign calc_percent = diff_price | times: 100 | divided_by: compare_at_price | floor
-
-                    # 2. 自动折扣逻辑覆盖 (Metafields 优先级最高)
-                    if price_value <= 0 and settings.open_auto_discount_price and settings.display_auto_discount_price_in_activity_page
-                      assign auto_amount = variant.metafields.custom.auto_discount_amount
-                      assign auto_percent = variant.metafields.custom.auto_discount_percentage
-                      
-                      if auto_amount != blank and auto_amount != 0
-                        assign diff_price = auto_amount
-                      endif
-                      if auto_percent != blank and auto_percent != 0
-                        assign calc_percent = auto_percent | floor
-                      endif
-                    endif
-
-                    # 3. 最终格式化赋值
-                    if section.settings.discount_tag_display_style == 'amount'
-                      # 抹除分分位（保留到百位，如 1234 -> 1200），然后转为货币格式
-                      assign discount_amount = diff_price | divided_by: 100 | floor | times: 100 | money_without_trailing_zeros
-                    else
-                      assign discount_percent = calc_percent
-                    endif
-
-                    assign pc_discount_img = section.settings.pc_discount_img
-                    assign mb_discount_img = section.settings.mb_discount_img | default: pc_discount_img
+                  {%- assign render_alt = p_img.alt | default: 'product image' -%}
+                  {%- assign render_load_scene = block.settings.load_scene | default: 'default' -%}
+                  {%- render 'diff-end-img',
+                    class: 'focus-zoom w-full h-full object-cover',
+                    style: '',
+                    anchor: '',
+                    pc_img: p_img,
+                    mb_img: m_img,
+                    pc_img_width: 600,
+                    mb_img_width: 343,
+                    placeholder_name: 'hero-apparel-1',
+                    alt: render_alt,
+                    load_scene: render_load_scene,
                   -%}
 
-                  {%- if discount_amount != blank or discount_percent != blank -%}
-                    <div class="absolute left-0 top-3 flex items-center [transform:translateZ(0)] [backface-visibility:hidden] [will-change:transform]"> 
-                      <div style="width:var(--discount-img-width); padding-left:var(--discount-margin-left); padding-top:var(--discount-margin-top);">
-                        {%- if pc_discount_img != blank or mb_discount_img != blank -%}
-                          <img class="hidden lg:block w-fit h-auto object-contain absolute left-0 top-0 z-0 max-w-none" src="{{ pc_discount_img | image_url: width: 689 }}" style="width:var(--discount-img-width);" alt="discount img" width="auto" height="auto">
-                          <img class="block lg:hidden w-fit h-auto object-contain absolute left-0 top-0 z-0 max-w-none" src="{{ mb_discount_img | image_url: width: 686 }}" style="width:var(--discount-img-width);" alt="discount img" width="auto" height="auto">
-                        {%- endif -%}
+                </a>
+               {% comment %} 订阅 {% endcomment %}
+              {%- if section.settings.show_subscribe == true -%}
+                <button type="button" class="appearance-none bg-transparent w-9 h-9 p-0 absolute lg:right-6 right-3 bottom-3 lg:bottom-6 z-[1] disabled:pointer-events-none [transform:translateZ(0)] [backface-visibility:hidden] [will-change:transform]" data-sku-id="{{ variant.id }}" data-product-name="{{ display_title | escape }}" data-price="{{ price | divided_by: 100 }}" data-product-url="{{ curr_product.url }}?variant={{ variant.id }}" data-product-image="{{ p_img | image_url: width: 800 }}" data-subsciber-btn aria-label="Subscribe to {{ display_title | escape }}">
+                    {% render 'icon-subsribe-heart', class: 'subsribe-heart-svg block', width: 36, height: 36, color: '#FFF' %}
+                </button>
+              {%- endif -%}
 
-                        {%- if section.settings.discount_tag_display_style == 'amount' -%}
-                          {%- if discount_amount != blank -%}
-                            <span class="relative z-[1] font-semibold text-white text-sm lg:text-base whitespace-nowrap un-ja-text" style="color:{{ section.settings.discount_color | default: '#FFFFFF' }};">{{ section.settings.discount_amount_display_style | replace: '()', discount_amount }}</span>
-                          {%- endif -%}
-                        {%- else -%}
-                          {%- if discount_percent != blank -%}
-                            <span class="relative z-[1] font-semibold text-white text-sm lg:text-base whitespace-nowrap un-ja-text" style="color:{{ section.settings.discount_color | default: '#FFFFFF' }};">{{ section.settings.discount_percent_display_style | replace: '()', discount_percent }}</span>
-                          {%- endif -%}
-                        {%- endif -%}
-                      </div>
-                      {%- if variant.metafields.custom.discount_tag_time != blank -%}
-                        <span class="ml-2 md:ml-[0.625rem] px-[0.625rem] h-[1.875rem] leading-[1.875rem] bg-[#000000]/25 text-white text-[1rem] font-medium rounded" style="margin-top:var(--discount-margin-top);">
-                            {{ variant.metafields.custom.discount_tag_time }}
-                        </span>
-                      {%- endif -%} 
+                {% comment %} 左侧折扣角标 {% endcomment %}
+                {%- if discount_tag_content != blank -%}
+                  <div class="un-ja-text absolute left-0 top-3 flex items-center [transform:translateZ(0)] [backface-visibility:hidden] [will-change:transform]"> 
+                    <div style="width:var(--discount-img-width); padding-left:var(--discount-margin-left); padding-top:var(--discount-margin-top);">
+                      {%- if pc_discount_img != blank or mb_discount_img != blank -%}
+                        <img class="hidden lg:block w-fit h-auto object-contain absolute left-0 top-0 z-0 max-w-none" src="{{ pc_discount_img | image_url: width: 689 }}" style="width:var(--discount-img-width);" alt="discount img" width="auto" height="auto">
+                        <img class="block lg:hidden w-fit h-auto object-contain absolute left-0 top-0 z-0 max-w-none" src="{{ mb_discount_img | image_url: width: 686 }}" style="width:var(--discount-img-width);" alt="discount img" width="auto" height="auto">
+                      {%- endif -%}
+
+                      <span class="relative z-[1] font-semibold text-white text-sm lg:text-base whitespace-nowrap un-ja-text" style="color:{{ section.settings.discount_color | default: '#FFFFFF' }};">{{ discount_tag_content }}</span>
                     </div>
-                  {%- endif -%}
+                    {%- if variant.metafields.custom.discount_tag_time != blank -%}
+                      <span class="un-ja-text ml-2 md:ml-[0.625rem] px-[0.625rem] h-[1.875rem] leading-[1.875rem] bg-[#000000]/25 text-white text-[1rem] font-medium rounded" style="margin-top:var(--discount-margin-top);">
+                        {{ variant.metafields.custom.discount_tag_time }}
+                      </span>
+                    {%- endif -%} 
+                  </div>
+                {%- endif -%}
+
+                {% comment %} 右侧图片角标（比如30天价保） {% endcomment %}
+                {%- if section.settings.show_accessory_badge and variant.metafields.custom.gllary_accessory_img != blank -%}
+                  <img class="absolute right-2 top-1 lg:right-5 lg:top-1 w-[4.5rem] h-14 lg:w-[5.9375rem] lg:h-[4.625rem] object-contain" src="{{ variant.metafields.custom.gllary_accessory_img | image_url: width: 128 }}" alt="accessory img" width="auto" height="auto" loading="lazy">
                 {%- endif -%}
               </div>
-              <div class="w-full flex-1 flex flex-col items-start justify-center px-4 py-6 lg:p-10 relative">
+              <div class="w-full flex-1 flex flex-col items-start justify-center px-4 py-6 lg:p-10 relative un-ja-text">
                 {% comment %} 产品标题、副标题 {% endcomment %}
-                <div class="flex flex-col mb-6 lg:mb-10">
-                  {%- assign product_tag = block.settings.product_tag | default: variant.metafields.custom.variant_tag -%}
-                  {%- if product_tag != blank -%}
-                    <span class="text-[var(--main-color)] font-semibold text-sm lg:text-base mb-2 un-ja-text">{{ product_tag | escape }}</span>
-                  {%- endif -%}
+                <div class="flex flex-col mb-6 lg:mb-10 w-full">
+                  <div class="flex items-center justify-between gap-2">
+                    {%- if product_tag != blank -%}
+                      <span class="text-[var(--main-color)] font-semibold text-sm lg:text-base mb-2 un-ja-text">{{ product_tag | escape }}</span>
+                    {%- endif -%}
+                    
+                    {%- comment %} 虚拟库存值大于0时显示库存提示文案 {% endcomment -%}
+                    {%- if block.settings.enable_virtual_stock == true and virtual_stock_val > 0 -%}
+                      <span class="hidden lg:flex items-center text-[var(--jds-color-primary)] font-semibold text-base mb-2 un-ja-text gap-x-0.5">
+                        {% render 'v5-icon-hot', class: 'v5-icon-hot', size: 15 %} {{ virtual_stock_display_text }}
+                      </span>
+                    {%- endif -%}
+                  </div>
 
                   <a href="{{ curr_product.url }}?variant={{ variant.id }}" class="text-[#242F20] font-semibold text-base lg:text-2xl line-clamp-2 un-ja-text" title="{{ display_title | escape }}">{{ display_title | escape }}</a>
-                  {%- if block.settings.product_selling_info != blank -%}
-                    <div class="text-[#242F20]/90 text-sm lg:text-base mt-3 lg:mt-5 line-clamp-2 lg:line-clamp-1 un-ja-text">{{ block.settings.product_selling_info | newline_to_br }}</div>
-                  {%- else -%}
-                    {%- if variant.metafields.custom.product_features_info != blank -%}
-                      <div class="text-[#242F20]/90 text-sm lg:text-base mt-3 lg:mt-5 line-clamp-2 lg:line-clamp-1 un-ja-text">
-                        {{ variant.metafields.custom.product_features_info | metafield_tag | strip_html }}
-                      </div>
-                    {%- endif -%}
+                  {%- if display_description != blank -%}
+                    <div class="text-[#242F20]/90 text-sm lg:text-base mt-3 lg:mt-5 line-clamp-2 lg:line-clamp-1 un-ja-text">{{ display_description | newline_to_br }}</div>
                   {%- endif -%}
                 </div>
 
+                {%- liquid
+                  assign gift_source = block.settings.gift_product
+                  if section.settings.gift_from_metaobject
+                    assign card_gift_metaobject = variant.metafields.custom.full_gift_list.value
+                    assign gift_source = card_gift_metaobject
+                    assign gift_now = 'now' | date: '%s' | plus: 0
+                    if card_gift_metaobject.auto_buy_free_start_time.value != blank
+                      assign gift_start = card_gift_metaobject.auto_buy_free_start_time.value | date: '%s' | plus: 0
+                      if gift_now < gift_start
+                        assign gift_source = nil
+                      endif
+                    endif
+                    if card_gift_metaobject.auto_buy_free_end_time.value != blank
+                      assign gift_end = card_gift_metaobject.auto_buy_free_end_time.value | date: '%s' | plus: 0
+                      if gift_now >= gift_end
+                        assign gift_source = nil
+                      endif
+                    endif
+                  endif
+                -%}
                 {% comment %} 赠品 {% endcomment %}
-                {%- if section.settings.show_priority == 'gift' and block.settings.gift_product != blank -%}
+                {%- if section.settings.show_priority == 'gift' and gift_source != blank -%}
                   {%- liquid
+                    if section.settings.gift_from_metaobject
+                      assign gift_variant = card_gift_metaobject.variant_list.value | first
+                      assign curr_gift_product = gift_variant.product
+                      assign gift_display_title = card_gift_metaobject.name.value
+                      if gift_display_title == blank
+                        assign gift_display_title = curr_gift_product.title
+                      endif
+                      assign gift_product_image = card_gift_metaobject.icon.value
+                      if gift_product_image == blank
+                        assign gift_product_image = curr_gift_product.featured_image
+                      endif
+                    else
                     assign curr_gift_product = block.settings.gift_product
                     assign curr_gift_variant_id = block.settings.gift_variant_id
                     assign gift_variant = curr_gift_product.variants | where: "id", curr_gift_variant_id | first
@@ -483,22 +784,27 @@
                     if block.settings.gift_product_image != blank
                       assign gift_product_image = block.settings.gift_product_image
                     endif
+                    endif
                   -%}
-                  <jds-tooltip placement="top-end" class="w-full mb-5 lg:max-h-[5.25rem]">
-                    <div slot="tooltip-trigger" class="w-full flex items-center justify-start px-4 py-3 lg:pl-3 lg:pr-6 bg-[#F5F5F3]">
-                      {%- if section.settings.gift_icon != blank -%}
-                        <img class="w-9 h-9 object-contain shrink-0" src="{{ section.settings.gift_icon | image_url: width: 72 }}" width="36" height="36" alt="" loading="lazy">
-                      {%- else -%}
-                        {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-9 h-9 object-cover shrink-0' }}
-                      {%- endif -%}
-                      <div class="w-[12.5rem] lg:w-[24.25rem] flex flex-col px-4 gap-y-2">
-                        <p class="font-semibold text-sm lg:text-base text-[var(--main-color)] un-ja-text">{{ section.settings.gift_text | default: 'FREE GIFT' }}</p>
-                        <p class="text-[#242F20] text-xs lg:text-base line-clamp-1 un-ja-text" title="{{ gift_display_title | escape }}">{{ gift_display_title | escape }}</p>
+                  <jds-tooltip placement="top-end" class="w-full mb-5 lg:max-h-[5.25rem]{% if section.settings.show_gift_icon == false %} gift-card-mb-stack{% endif %}"{% if section.settings.gift_from_metaobject and card_gift_metaobject.auto_buy_free_end_time.value != blank %} data-gift-end-time="{{ gift_end }}" data-gift-now="{{ gift_now }}"{% endif %}>
+                    <div slot="tooltip-trigger" class="lg:w-[32.5rem] w-[19.5rem] flex items-center justify-start px-4 py-3 lg:pl-3 lg:pr-6 bg-[#F5F5F3]">
+                      <div class="gift-info-row flex items-center flex-1 min-w-0">
+                        {%- if section.settings.show_gift_icon -%}
+                          {%- if section.settings.gift_icon != blank -%}
+                            <img class="w-9 h-9 object-contain shrink-0" src="{{ section.settings.gift_icon | image_url: width: 72 }}" width="36" height="36" alt="" loading="lazy">
+                          {%- else -%}
+                            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-9 h-9 object-cover shrink-0' }}
+                          {%- endif -%}
+                        {%- endif -%}
+                        <div class="w-[12.5rem] lg:w-[24.25rem] flex flex-col px-4 gap-y-2 min-w-0">
+                          <p class="font-semibold text-sm lg:text-base text-[var(--main-color)] un-ja-text">{{ section.settings.gift_text | default: 'FREE GIFT' }}</p>
+                          <p class="new-free-p text-[#242F20] text-xs lg:text-base line-clamp-1 un-ja-text" title="{{ gift_display_title | escape }}">{{ gift_display_title | escape }}</p>
+                        </div>
                       </div>
                       <img class="w-10 h-10 lg:w-[3.75rem] lg:h-[3.75rem] object-contain shrink-0" src="{{ gift_product_image | image_url: width: 120 }}" width="60" height="60" alt="" loading="lazy">
                     </div>
                     <div slot="" class="p-6 max-w-[18.75rem] relative" style="box-shadow:0 0 24px rgba(0,0,0,0.1)">
-                      <button class="appearance-none bg-transparent flex lg:hidden items-center justify-center absolute right-6 top-3 w-10 h-10 ">
+                      <button class="appearance-none bg-transparent flex lg:hidden items-center justify-center absolute right-6 top-3 w-10 h-10 " aria-label="Close">
                         <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
                           <path d="M13.6172 13.6167L26.3831 26.3827" stroke="#242F20" stroke-width="1.70213"/>
                           <path d="M26.3828 13.6167L13.6169 26.3827" stroke="#242F20" stroke-width="1.70213"/>
@@ -506,7 +812,13 @@
                       </button>
                       <img class="w-[14.125rem] h-[8.75rem] object-contain" src="{{ gift_product_image | image_url: width: 422 }}" width="226" height="140" alt="" loading="lazy">
                       <h2 class="text-[#242F20] font-semibold text-base mt-2 un-ja-text">{{ gift_display_title | escape }}</h2>
-                      {%- if block.settings.gift_product_desription != blank -%}
+                      {%- if section.settings.gift_from_metaobject -%}
+                        {%- if card_gift_metaobject.rules != blank -%}
+                          <div class="text-black/65 text-sm mt-3 un-ja-text">
+                            {{ card_gift_metaobject.rules | metafield_tag }}
+                          </div>
+                        {%- endif -%}
+                      {%- elsif block.settings.gift_product_desription != blank -%}
                         <div class="text-black/65 text-sm mt-3 un-ja-text">
                           {{ block.settings.gift_product_desription | escape }}
                         </div>
@@ -536,13 +848,18 @@
 
                 {% comment %} 税费 {% endcomment %}
                 {%- if block.settings.tax_fee_info != blank -%}
-                  <div class="w-full flex item-start mb-3 font-semibold text-sm lg:text-base">
+                  <div class="w-full flex item-start mb-3 font-semibold text-sm lg:text-base un-ja-text">
                     {{ block.settings.tax_fee_info }}
                   </div>
                 {%- endif -%}
 
+                {% comment %} 促销价倒计时 {% endcomment %}
+                {%- if block.settings.enable_countdown -%}
+                  {% render 'simple-countdown', begin_time: promo_countdown_start_time, end_time: promo_countdown_end_time %}
+                {%- endif -%}
+
                 {% comment %} 价格、折扣码 {% endcomment %}
-                <div class="w-full flex flex-col lg:flex-row item-start gap-y-2 lg:items-center justify-between mb-6">
+                <div class="w-full flex flex-col lg:flex-row item-start gap-y-2 lg:items-center justify-between mb-2 un-ja-text">
                   <div class="flex items-baseline gap-x-1">
                     {%- if section.settings.from_text != blank -%}
                       <span class="text-sm lg:text-base text-[var(--main-color)] un-ja-text">{{ section.settings.from_text | escape }}</span>
@@ -581,39 +898,6 @@
                   {%- endif -%}
                 </div>
 
-                {% comment %} 按钮 {% endcomment %}
-                <div class="w-full flex items-center">
-                  {%- liquid
-                    assign pc_btn_type = section.settings.pc_show_btn_type
-                    assign mb_btn_type = section.settings.mb_show_btn_type
-                  -%}
-
-                  {%- capture btn_class -%}
-                    flex-1 appearance-none flex items-center justify-center px-2 lg:px-6 h-[2.125rem] text-[0.875rem] lg:h-12 lg:text-[1.25rem] un-ja-text leading-[2.125rem] lg:leading-[3rem] text-white font-semibold bg-[var(--main-color)]
-                  {%- endcapture -%}
-
-                  <a href="{{ curr_product.url }}?variant={{ variant.id }}" class="{{ btn_class }} {% if pc_btn_type != 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type != 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}">
-                    <span class="w-fit line-clamp-1">{{ section.settings.shop_now_text | default: 'Shop Now' | escape }}</span>
-                  </a>
-                  <button
-                    class="jky-v5-button appearance-none bg-transparent px-2 h-[2.125rem] lg:px-3 lg:h-12 flex items-center justify-center border border-solid border-[var(--main-color)] {% if pc_btn_type != 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type != 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}"
-                    style="--border-color:var(--main-color);"
-                    data-sku-id="{{ variant.id }}"
-                    data-sku-warranty-info="{{ variant.metafields.custom.sku_warranty_info.value | default: variant.metafields.custom.sku_warranty_info | escape }}"
-                    data-add-to-cart-btn
-                  >
-                    {% render 'v5-icon-cart', stroke_width: 1, class: 'text-[var(--main-color)] w-[1.75rem] h-[1.75rem] lg:w-10 lg:h-10' %}
-                  </button>
-                  <button
-                    class="jky-v5-button {{ btn_class }} {% if pc_btn_type == 'shop_now_and_add_to_cart' %} lg:hidden {% endif %} {% if mb_btn_type == 'shop_now_and_add_to_cart' %} hidden lg:flex {% endif %}"
-                    data-sku-id="{{ variant.id }}"
-                    data-sku-warranty-info="{{ variant.metafields.custom.sku_warranty_info.value | default: variant.metafields.custom.sku_warranty_info | escape }}"
-                    data-add-to-cart-btn
-                  >
-                    <span class="w-fit line-clamp-1">{{ section.settings.add_to_cart_text | default: 'Add To Cart' | escape }}</span>
-                  </button>
-                </div>
-
                 {% comment %} 分期付款 {% endcomment %}
                 {%- assign price_num = price | plus: 0.0 -%}
                 {%- if section.settings.installment_type == 'custom' -%}
@@ -631,9 +915,7 @@
                     {% comment %} 向上取整 {% endcomment %}
                     {% assign per_affirm = dividend | divided_by: divisor | ceil %}
 
-                    <div 
-                      class="flex items-baseline text-black/65 text-xs lg:text-sm gap-x-2 mt-3 un-ja-text"
-                    >
+                    <div class="flex items-baseline text-black/65 text-xs lg:text-sm gap-x-2 un-ja-text">
                       {%- assign per_affirm_price = per_affirm | times:100 | money_without_trailing_zeros -%}
                       {%- assign per_affirmplaceholder = "{Installment_per}" -%}
                       <span>{{ section.settings.installment_text | replace: per_affirmplaceholder, per_affirm_price }}</span>
@@ -644,14 +926,30 @@
                       {%- endif -%}
                     </div>
                   {%- endif -%}
+                {%- elsif section.settings.installment_type == 'affirm' -%}
+                  <div
+                    class="row-affirm text-black/65 text-xs lg:text-sm un-ja-text"
+                    data-corner="{{ ga_corner }}"
+                    data-title="{{ curr_product.title | escape }}"
+                  >
+                    <p
+                      class="affirm-as-low-as"
+                      data-page-type="{{ affirm_page_type }}"
+                      data-amount="{{ price_num | round }}"
+                      data-affirm-color="blue"
+                      data-learnmore-show="true"
+                    ></p>
+                  </div>
                 {%- elsif section.settings.installment_type == 'klarna' -%}
-                  <div style="--fk-klarna-height: {{ section.settings.fk_klarna_height }}rem;--fk-klarna-height-mb: {{ section.settings.fk_klarna_height_mb }}rem;" class="row-klarna mt-3">
+                  <div style="--fk-klarna-height: {{ section.settings.fk_klarna_height }}rem;--fk-klarna-height-mb: {{ section.settings.fk_klarna_height_mb }}rem;" class="row-klarna" data-corner="{{ ga_corner }}" data-title="{{ curr_product.title | escape }}">
                     <klarna-placement data-key="credit-promotion-badge" data-locale="{{ data_local }}" data-purchase-amount="{{ price_num }}"><span></span></klarna-placement>
                   </div>
                 {%- elsif section.settings.installment_type == 'paypal' -%}
                   <div
                     style="--fk-paypal-height: {{ section.settings.fk_paypal_height }}rem;--fk-paypal-height-mb: {{ section.settings.fk_paypal_height_mb }}rem;"
-                    class="product-info_block mt-3 w-full row-paypal"
+                    class="product-info_block w-full row-paypal"
+                    data-corner="{{ ga_corner }}"
+                    data-title="{{ curr_product.title | escape }}"
                     data-pp-message
                     data-pp-placement="product"
                     data-pp-amount="{{ price_num | money_without_currency }}"
@@ -659,10 +957,14 @@
                     data-pp-style-logo-type="primary"
                     data-pp-style-logo-position="left"
                   ></div>
+                {%- elsif section.settings.installment_type == 'alma' -%}
+                  {%- render 'pdp-alma-installments', block: block, installment_text: section.settings.alma_installment_text, purchase_amount: price -%}
                 {%- elsif section.settings.installment_type == 'splitit' -%}
                   <div 
                     style="--fk-splitit-height: {{ section.settings.fk_splitit_height }}px;--fk-splitit-height-mb: {{ section.settings.fk_splitit_height_mb }}px;"
-                    class="mt-3 w-full row-splitit"
+                    class="w-full row-splitit"
+                    data-corner="{{ ga_corner }}"
+                    data-title="{{ curr_product.title | escape }}"
                   >
                     <spt-one-liner 
                       installments="{{ section.settings.splitit_installments | default: 6 }}" 
@@ -673,31 +975,190 @@
                       amount="{{ price_num | money_without_currency | replace: ',', '' }}"
                     ></spt-one-liner>
                   </div>
+                {%- elsif section.settings.installment_type == 'paidy' and paidy_enabled -%}
+                  {% comment %} Paidy 分期：占位节点与主题既有 poidy block 保持一致 {% endcomment %}
+                  <div
+                    class="row-paidy text-black/65 text-xs lg:text-sm un-ja-text"
+                    data-corner="{{ ga_corner }}"
+                    data-title="{{ curr_product.title | escape }}"
+                  >
+                    <div
+                      class="_paidy-promotional-messaging"
+                      data-amount="{{ price | money }}"
+                      data-alignment="start"
+                      data-font-size="13px"
+                      data-6-pay-enabled
+                      data-12-pay-enabled
+                    ></div>
+                  </div>
+                {%- endif -%}
+
+                {% comment %} 按钮 {% endcomment %}
+                {%- liquid
+                  assign pc_btn_type = section.settings.pc_show_btn_type
+                  assign mb_btn_type = section.settings.mb_show_btn_type
+                -%}
+                <div class="
+                  w-full flex flex-wrap items-center mt-4 lg:mt-5 un-ja-text
+                  {% if pc_btn_type == 'add_to_cart_and_learn_more' or pc_btn_type == 'add_to_cart_and_compare' or pc_btn_type == 'shop_now_and_compare' %} lg:gap-2.5 {% else %} lg:gap-0 {% endif %}
+                  {% if mb_btn_type == 'add_to_cart_and_learn_more' or mb_btn_type == 'add_to_cart_and_compare' or mb_btn_type == 'shop_now_and_compare' %} gap-1.5 {% else %} gap-0 {% endif %}
+                ">
+
+                  {%- capture btn_class -%}
+                    flex-1 un-ja-text appearance-none flex items-center justify-center px-2 lg:px-4 h-[2.125rem] text-[0.875rem] lg:h-12 lg:text-[1.25rem] un-ja-text leading-[2.125rem] lg:leading-[3rem] text-white font-semibold bg-[var(--main-color)]
+                  {%- endcapture -%}
+
+                  <a 
+                    href="{{ curr_product.url }}?variant={{ variant.id }}" 
+                    class="min-w-[50%] max-w-full {{ btn_class }} {% if pc_btn_type == 'shop_now_and_add_to_cart' or pc_btn_type == 'shop_now_and_compare' %} lg:flex {% else %} lg:hidden {% endif %} {% if mb_btn_type == 'shop_now_and_add_to_cart' or mb_btn_type == 'shop_now_and_compare' %} flex {% else %} hidden {% endif %} {% if pc_btn_type == 'shop_now_and_compare' %} lg:!text-[1.125rem] {% endif %}"
+                    data-ga-event="global_component_click"
+                    data-ga-action="click"
+                    {% if section.settings.related_v_tabs and section.settings.belongs_to != blank %}
+                      data-ga-params-banner_name=""
+                    {% endif %}
+                    data-ga-params-module="product_card_1row"
+                    data-ga-params-button_name="{{ section.settings.shop_now_text | default: 'Shop Now' | escape }}"
+                    data-ga-params-corner="{{ ga_corner }}"
+                    data-ga-params-position="1"
+                    data-ga-params-product_spu_name="{{ curr_product.title | escape }}"
+                  >
+                    <span class="w-fit overflow-hidden whitespace-nowrap text-ellipsis un-ja-text">{{ section.settings.shop_now_text | default: 'Shop Now' | escape }}</span>
+                  </a>
+                  <button
+                    class="
+                      jky-v5-button un-ja-text appearance-none bg-transparent px-2 h-[2.125rem] lg:px-3 lg:h-12 flex items-center justify-center border border-solid border-[var(--main-color)]
+                      {% if pc_btn_type == 'shop_now_and_add_to_cart' %} lg:flex {% else %} lg:hidden {% endif %}
+                      {% if mb_btn_type == 'shop_now_and_add_to_cart' %} flex {% else %} hidden {% endif %}
+                      disabled:opacity-40 disabled:!cursor-not-allowed disabled:grayscale
+                    "
+                    style="--border-color:var(--main-color);"
+                    data-sku-id="{{ variant.id }}"
+                    data-sku-warranty-info="{{ variant.metafields.custom.sku_warranty_info.value | default: variant.metafields.custom.sku_warranty_info | escape }}"
+                    data-add-to-cart-btn
+                    {% comment %} 自动化巡检加购标识（仅有库存时添加） {% endcomment %}
+                    {% if variant.available %}
+                      data-auto-addcart="one"
+                    {% endif %}
+                    data-nm-target="add_to_cart_btn"
+                    aria-label="{{ display_title | escape }}"
+                    data-ga-event="global_component_click"
+                    data-ga-action="click"
+                    {% if section.settings.related_v_tabs and section.settings.belongs_to != blank %}
+                      data-ga-params-banner_name=""
+                    {% endif %}
+                    data-ga-params-module="product_card_1row"
+                    data-ga-params-button_name="{{ section.settings.add_to_cart_text | default: 'Add To Cart' | escape }}"
+                    data-ga-params-corner="{{ ga_corner }}"
+                    data-ga-params-position="1"
+                    data-ga-params-product_spu_name="{{ curr_product.title | escape }}"
+                    {% unless variant.available %}
+                      disabled
+                    {% endunless %}
+                  >
+                    {% render 'v5-icon-cart', stroke_width: 1, class: 'text-[var(--main-color)] w-[1.75rem] h-[1.75rem] lg:w-10 lg:h-10' %}
+                  </button>
+                  <button
+                    class="
+                      jky-v5-button min-w-[50%] max-w-full {{ btn_class }}
+                      {% if pc_btn_type == 'shop_now_and_add_to_cart' or pc_btn_type == 'shop_now_and_compare' %} lg:hidden {% endif %}
+                      {% if mb_btn_type == 'shop_now_and_add_to_cart' or mb_btn_type == 'shop_now_and_compare' %} hidden lg:flex {% endif %}
+                      {% if pc_btn_type == 'add_to_cart_and_learn_more' or pc_btn_type == 'add_to_cart_and_compare' %} lg:!text-[1.125rem] {% endif %} 
+                      disabled:opacity-40 disabled:!cursor-not-allowed disabled:grayscale
+                    "
+                    data-sku-id="{{ variant.id }}"
+                    data-sku-warranty-info="{{ variant.metafields.custom.sku_warranty_info.value | default: variant.metafields.custom.sku_warranty_info | escape }}"
+                    data-add-to-cart-btn
+                    {% comment %} 自动化巡检加购标识（仅有库存时添加） {% endcomment %}
+                    {% if variant.available %}
+                      data-auto-addcart="one"
+                    {% endif %}
+                    data-nm-target="add_to_cart_btn"
+                    data-ga-event="global_component_click"
+                    data-ga-action="click"
+                    {% if section.settings.related_v_tabs and section.settings.belongs_to != blank %}
+                      data-ga-params-banner_name=""
+                    {% endif %}
+                    data-ga-params-module="product_card_1row"
+                    data-ga-params-button_name="{{ section.settings.add_to_cart_text | default: 'Add To Cart' | escape }}"
+                    data-ga-params-corner="{{ ga_corner }}"
+                    data-ga-params-position="1"
+                    data-ga-params-product_spu_name="{{ curr_product.title | escape }}"
+                    {% unless variant.available %}
+                      disabled
+                    {% endunless %}
+                  >
+                    <span class="w-fit overflow-hidden whitespace-nowrap text-ellipsis un-ja-text">
+                      {%- if variant.available -%}
+                        {{ section.settings.add_to_cart_text | default: 'Add To Cart' | escape }}
+                      {%- else -%}
+                        {{ 'products.product.sold_out' | t }}
+                      {%- endif -%}
+                    </span>
+                  </button>
+                  <a 
+                    href="{{ curr_product.url }}?variant={{ variant.id }}" 
+                    class="max-w-full {{ btn_class }} !text-[#242F20] !bg-transparent border border-[#242F20] border-solid lg:!text-[1.125rem] {% if pc_btn_type == 'add_to_cart_and_learn_more' %} lg:flex {% else %} lg:hidden {% endif %} {% if mb_btn_type == 'add_to_cart_and_learn_more' %} flex {% else %} hidden {% endif %}"
+                    data-ga-event="global_component_click"
+                    data-ga-action="click"
+                    {% if section.settings.related_v_tabs and section.settings.belongs_to != blank %}
+                      data-ga-params-banner_name=""
+                    {% endif %}
+                    data-ga-params-module="product_card_1row"
+                    data-ga-params-button_name="{{ section.settings.learn_more_text | default: 'Learn More' | escape }}"
+                    data-ga-params-corner="{{ ga_corner }}"
+                    data-ga-params-position="1"
+                    data-ga-params-product_spu_name="{{ curr_product.title | escape }}"
+                  >
+                    <span class="w-fit overflow-hidden whitespace-nowrap text-ellipsis un-ja-text">{{ section.settings.learn_more_text | default: 'Learn More' | escape }}</span>
+                  </a>
+                  <div
+                    class="v5-product-compare max-w-full {{ btn_class }} !border-none !text-[#242F20] !bg-transparent lg:!text-[1.125rem] flex justify-center {% if pc_btn_type == 'add_to_cart_and_compare' or pc_btn_type == 'shop_now_and_compare' %} lg:flex {% else %} lg:hidden {% endif %} {% if mb_btn_type == 'add_to_cart_and_compare' or mb_btn_type == 'shop_now_and_compare' %} flex {% else %} hidden {% endif %}"
+                    goods-id="{{ curr_product.id }}"
+                    data-sku="{{ variant.id }}"
+                    data-title="{{ display_title | escape }}"
+                    data-image="{% if base_img != blank %}{{ base_img | image_url: width: 422 }}{% endif %}"
+                    data-ga-event="global_component_click"
+                    data-ga-action="click"
+                    {% if section.settings.related_v_tabs and section.settings.belongs_to != blank %}
+                      data-ga-params-banner_name=""
+                    {% endif %}
+                    data-ga-params-module="product_card_1row"
+                    data-ga-params-button_name="{{ section.settings.compare_text | default: 'Compare' | escape }}"
+                    data-ga-params-corner="{{ ga_corner }}"
+                    data-ga-params-position="1"
+                    data-ga-params-product_spu_name="{{ curr_product.title | escape }}"
+                  >
+                    <div class="un-ja-text zc-checkbox relative z-[2] block w-full cursor-pointer select-none transition-opacity">
+                      <label class="un-ja-text flex w-full min-w-0 flex-row-reverse items-center justify-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" class="peer sr-only un-ja-text">
+                        <div class="un-ja-text label-text-wrapper min-w-0 max-w-full text-[#242F20] peer-disabled:text-black/25" part="label">
+                          <span class="block truncate whitespace-nowrap text-sm lg:text-lg un-ja-text">{{ section.settings.compare_text | default: 'Compare' | escape }}</span>
+                        </div>
+                        <div class="un-ja-text native-wrapper flex items-center peer-checked:[&_svg]:border-[var(--jds-color-primary)] peer-checked:[&_svg]:bg-[var(--jds-color-primary)] peer-checked:[&_path]:opacity-100 peer-checked:[&_path]:[stroke-dashoffset:0] peer-disabled:[&_svg]:border-black/25">
+                          <svg class="un-ja-text checkbox-icon box-border h-4 w-4 shrink-0 rounded-[0.125rem] border border-solid border-[#242F20] bg-transparent p-px transition-colors duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]" viewBox="0 0 24 24" part="container">
+                            <path class="fill-none stroke-white [stroke-width:3] opacity-0 [stroke-dasharray:30] [stroke-dashoffset:30] transition-[stroke-dashoffset,opacity] duration-90 ease-linear" d="M1.73,12.91 8.1,19.28 22.79,4.59" part="mark"></path>
+                          </svg>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {%- comment %} 虚拟库存值大于0时显示库存提示文案 {% endcomment -%}
+                {%- if block.settings.enable_virtual_stock == true and virtual_stock_val > 0 -%}
+                  <div class="w-full flex items-center justify-center lg:hidden text-[var(--jds-color-primary)] font-semibold text-sm mt-2.5 un-ja-text gap-x-0.5">
+                    {% render 'v5-icon-hot', class: 'v5-icon-hot', size: 15 %} {{ virtual_stock_display_text }}
+                  </div>
                 {%- endif -%}
               </div>
 
-              {% comment %} 订阅 {% endcomment %}
-              {%- if section.settings.show_subscribe == true -%}
-                <button class="appearance-none bg-transparent w-6 h-6 lg:w-9 lg:h-9 lg:p-1 absolute {% if product_layout == 'l_img_r_text' %} lg:right-3 {% else %} lg:right-[38.25rem] {% endif %} right-3 top-3 z-[1] disabled:pointer-events-none [transform:translateZ(0)] [backface-visibility:hidden] [will-change:transform]" data-sku-id="{{ variant.id }}" data-subsciber-btn>
-                  <svg class="w-full h-full" width="80" height="74" viewBox="0 0 80 74">
-                    <use id="heart-use" xlink:href="#icon-heart-line"></use>
-                  </svg>
-                </button>
-              {%- endif -%}
             </li>
           {%- endif -%}
         {%- endfor -%}
       </ul>
 
       {% comment %} 订阅图标 {% endcomment %}
-      <svg style="display: none;">
-        <symbol id="icon-heart-line" viewBox="0 0 80 74">
-          <path d="M0 24.5514C0 17.2425 2.1779 11.4105 5.8838 7.22035C9.568 3.05475 14.5059 0.803047 19.5186 0.179347C26.861 -0.734253 34.986 1.85235 40 7.71545C45.014 1.85245 53.139 -0.733553 60.4814 0.180347C65.494 0.804247 70.4321 3.05575 74.1162 7.22135C77.8221 11.4116 80 17.2435 80 24.5524C80 36.5777 72.7647 45.8585 64.9951 53.3512C61.0822 57.1247 56.798 60.6595 52.9619 63.9215C49.0471 67.2505 45.6103 70.2851 43.0225 73.2711H36.9775C34.3896 70.285 30.953 67.2497 27.0381 63.9205C23.202 60.6583 18.9179 57.1239 15.0049 53.3502C7.2354 45.8572 0.0001 36.5765 0 24.5514ZM8 24.5514C8.0001 33.1584 13.1399 40.4376 20.5576 47.5914C24.2383 51.1411 28.2513 54.4521 32.2197 57.8268C34.9108 60.1153 37.5954 62.445 40 64.8238C42.4047 62.445 45.0891 60.1152 47.7803 57.8268C51.7487 54.4522 55.7617 51.1419 59.4424 47.5924C66.8603 40.4388 72 33.1595 72 24.5524C72 18.8775 70.34 15.0268 68.124 12.5211C65.8863 9.99085 62.818 8.53265 59.4932 8.11885C52.5903 7.25975 45.7487 10.889 43.8145 17.0133H36.1855C34.2513 10.8889 27.4097 7.26005 20.5068 8.11885C17.182 8.53245 14.1136 9.99005 11.876 12.5201C9.66 15.0257 8 18.8765 8 24.5514Z" fill="var(--subscribe-icon-color)"/>
-        </symbol>
-        <symbol id="icon-heart-fill" viewBox="0 0 80 74">
-          <path d="M19.5186 0.179342C26.861 -0.734258 34.986 1.85244 40 7.71544C45.014 1.85254 53.1391 -0.733557 60.4814 0.180243C65.4939 0.804143 70.4321 3.05574 74.1162 7.22134C77.822 11.4115 79.9999 17.2436 80 24.5523C80 36.5776 72.7646 45.8585 64.9951 53.3511C61.0822 57.1246 56.798 60.6595 52.9619 63.9215C49.0472 67.2503 45.6103 70.2851 43.0225 73.2711H36.9775C34.3896 70.285 30.9529 67.2496 27.0381 63.9205C23.202 60.6583 18.9178 57.1238 15.0049 53.3502C7.2355 45.8572 0.0001 36.5764 0 24.5513C0.0001 17.2426 2.1779 11.4104 5.8838 7.22034C9.568 3.05484 14.506 0.803042 19.5186 0.179342Z" fill="var(--subscribe-icon-color)"/>
-        </symbol>
-      </svg>
+      {% render 'icon-subsribe-heart', symbols: true %}
     {%- endif -%}
   </v5-product-row-one>
   
@@ -712,7 +1173,7 @@
     -%}
   {%- endif -%}
 
-  <script src="{{ 'section-v5-product-row-one.min.js' | asset_url }}" defer></script>
+  <script src="{{ 'section-v5-product-row-one.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 {%- endif -%}
 
 {% schema %}
@@ -818,22 +1279,43 @@
     { "type": "text", "id": "use_code_text", "label": "使用Code文案", "default": "Use Code" },
     { "type": "text", "id": "copy_success", "label": "Copy成功提示文案", "default": "Copy Success" },
     { "type": "checkbox", "id": "copy_checkout", "label": "Copy成功后跳转到checkout页", "default": false },
-    { "type": "select", "id": "pc_show_btn_type", "options": [
-      { "value": "shop_now_and_add_to_cart", "label": "Shop Now + Add To Cart" },
-      { "value": "add_to_cart", "label": "Add To Cart" }
-    ], "default": "shop_now_and_add_to_cart", "label": "PC端，显示按钮类型" },
-    { "type": "select", "id": "mb_show_btn_type", "options": [
-      { "value": "shop_now_and_add_to_cart", "label": "Shop Now + Add To Cart" },
-      { "value": "add_to_cart", "label": "Add To Cart" }
-    ], "default": "shop_now_and_add_to_cart", "label": "MB端，显示按钮类型" },
-    { "type": "text", "id": "shop_now_text", "label": "Shop Now文案", "default": "Shop Now", "visible_if": "{{ section.settings.pc_show_btn_type == 'shop_now_and_add_to_cart' or section.settings.mb_show_btn_type == 'shop_now_and_add_to_cart' }}" },
-    { "type": "text", "id": "add_to_cart_text", "label": "Add To Cart文案", "default": "Add To Cart" },
+    
+    { "type": "checkbox", "id": "unavailable_need_show", "label": "商品不可售是否展示", "default": true },
+    { "type": "select", "id": "pc_show_btn_type",
+      "options": [
+        { "value": "shop_now_and_add_to_cart", "label": "Shop Now + Add To Cart" },
+        { "value": "add_to_cart", "label": "Add To Cart" },
+        { "value": "shop_now_and_compare", "label": "Shop Now + Compare" },
+        { "value": "add_to_cart_and_learn_more", "label": "Add To Cart + Learn More" },
+        { "value": "add_to_cart_and_compare", "label": "Add To Cart + Compare" }
+      ],
+      "default": "shop_now_and_add_to_cart",
+      "label": "PC端，显示按钮类型",
+      "info": "如果需要Compare功能，需要在模板里添加【产品对比条】section"
+    },
+    { "type": "select", "id": "mb_show_btn_type",
+      "options": [
+        { "value": "shop_now_and_add_to_cart", "label": "Shop Now + Add To Cart" },
+        { "value": "add_to_cart", "label": "Add To Cart" },
+        { "value": "shop_now_and_compare", "label": "Shop Now + Compare" },
+        { "value": "add_to_cart_and_learn_more", "label": "Add To Cart + Learn More" },
+        { "value": "add_to_cart_and_compare", "label": "Add To Cart + Compare" }
+      ],
+      "default": "shop_now_and_add_to_cart",
+      "label": "MB端，显示按钮类型",
+      "info": "如果需要Compare功能，需要在模板里添加【v5-吸底产品对比模块】section"
+    },
+    { "type": "text", "id": "add_to_cart_text", "label": "Add To Cart文案", "default": "Add To Cart", "visible_if": "{{ section.settings.pc_show_btn_type contains 'add_to_cart' or section.settings.mb_show_btn_type contains 'add_to_cart' }}" },
+    { "type": "text", "id": "shop_now_text", "label": "Shop Now文案", "default": "Shop Now", "visible_if": "{{ section.settings.pc_show_btn_type contains 'shop_now' or section.settings.mb_show_btn_type contains 'shop_now' }}" },
+    { "type": "text", "id": "learn_more_text", "label": "Learn More文案", "default": "Learn More", "visible_if": "{{ section.settings.pc_show_btn_type == 'add_to_cart_and_learn_more' or section.settings.mb_show_btn_type == 'add_to_cart_and_learn_more' }}" },
+    { "type": "text", "id": "compare_text", "label": "Compare文案", "default": "Compare", "visible_if": "{{ section.settings.pc_show_btn_type contains 'compare' or section.settings.mb_show_btn_type contains 'compare' }}" },
     { "type": "header", "content": "分期付款配置" },
     {
       "type": "select",
       "id": "installment_type",
       "label": "分期付款类型",
       "default": "custom",
+      "info": "展示规则：该 section 固定为「一行1个」，无每行数量配置，PC端、MB端均展示，所有分期类型一致。",
       "options": [
         {
           "label": "klarna",
@@ -848,10 +1330,30 @@
           "value": "splitit"
         },
         {
+          "label": "Alma",
+          "value": "alma"
+        },
+        {
+          "label": "Affirm",
+          "value": "affirm"
+        },
+        {
+          "label": "paidy分期",
+          "value": "paidy"
+        },
+        {
           "label": "自定义分期",
           "value": "custom"
         }
       ]
+    },
+    {
+      "type": "text",
+      "id": "alma_installment_text",
+      "label": "Alma分期付款文案",
+      "default": "({price})/mo for 6 months at 0% APR",
+      "info": "{price}为分期金额变量",
+      "visible_if": "{{ section.settings.installment_type == 'alma' }}"
     },
     {
       "type": "number",
@@ -918,6 +1420,13 @@
       "visible_if": "{{ section.settings.installment_type == 'paypal' }}"
     },
     {
+      "type": "text",
+      "id": "affirm_public_api_key",
+      "label": "affirm分期付款public_api_key",
+      "default": "CG00QHEOOXN9D9NI",
+      "visible_if": "{{ section.settings.installment_type == 'affirm' }}"
+    },
+    {
       "type": "range",
       "id": "fk_paypal_height",
       "label": "paypal分期付款高度",
@@ -973,6 +1482,9 @@
 
     { "type": "header", "content": "折扣角标配置" },
     { "type": "checkbox", "id": "show_discount_tag", "label": "显示折扣角标", "default": true },
+
+    { "type": "header", "content": "右侧图片角标配置" },
+    { "type": "checkbox", "id": "show_accessory_badge", "label": "是否同步产品橱窗配件图", "default": true },
     {
       "type": "select",
       "id": "discount_tag_display_style",
@@ -990,7 +1502,7 @@
       "visible_if": "{{ section.settings.show_discount_tag == true }}"
     },
     {
-      "type": "text",
+      "type": "textarea",
       "id": "discount_amount_display_style",
       "label": "折扣角标优惠金额展示形式",
       "default": "() OFF",
@@ -998,7 +1510,7 @@
       "visible_if": "{{ section.settings.show_discount_tag == true and section.settings.discount_tag_display_style == 'amount' }}"
     },
     {
-      "type": "text",
+      "type": "textarea",
       "id": "discount_percent_display_style",
       "label": "折扣角标折扣百分比展示形式",
       "default": "()% OFF",
@@ -1026,6 +1538,8 @@
       ],
       "default": "gift"
     },
+    { "type": "checkbox", "id": "show_gift_icon", "label": "是否显示赠品左侧图标", "default": true, "visible_if": "{{ section.settings.show_priority == 'gift' }}" },
+    { "type": "checkbox", "id": "gift_from_metaobject", "label": "通过元对象获取赠品", "default": false, "visible_if": "{{ section.settings.show_priority == 'gift' }}", "info": "开启后读取卡片绑定变体的 custom.full_gift_list；未配置或不在有效期内时不展示赠品。关闭时使用模板赠品配置。" },
     { "type": "image_picker", "id": "gift_icon", "label": "赠品图标", "visible_if": "{{ section.settings.show_priority == 'gift' }}" },
     { "type": "text", "id": "gift_text", "label": "赠品文案", "default": "FREE GIFT", "visible_if": "{{ section.settings.show_priority == 'gift' }}" },
 
@@ -1096,15 +1610,18 @@
         
         { "type": "header", "content": "赠品配置" },
         { "type": "product", "id": "gift_product", "label": "选择赠品" },
-        { "type": "number", "id": "gift_variant_id", "label": "变体ID(必填)", "visible_if": "{{ block.settings.gift_product != blank }}", "info": "相同商品，变体ID不能重复"},
-        { "type": "textarea", "id": "gift_product_title", "label": "赠品标题", "visible_if": "{{ block.settings.gift_product != blank }}" },
-        { "type": "textarea", "id": "gift_product_desription", "label": "赠品描述", "visible_if": "{{ block.settings.gift_product != blank }}" },
-        { "type": "image_picker", "id": "gift_product_image", "label": "赠品图", "visible_if": "{{ block.settings.gift_product != blank }}", "info": "宽度280, 高度160" },
+        { "type": "number", "id": "gift_variant_id", "label": "变体ID(必填)", "visible_if": "{{ block.settings.gift_product != blank and section.settings.gift_from_metaobject == false }}", "info": "相同商品，变体ID不能重复"},
+        { "type": "textarea", "id": "gift_product_title", "label": "赠品标题", "visible_if": "{{ block.settings.gift_product != blank and section.settings.gift_from_metaobject == false }}" },
+        { "type": "textarea", "id": "gift_product_desription", "label": "赠品描述", "visible_if": "{{ block.settings.gift_product != blank and section.settings.gift_from_metaobject == false }}" },
+        { "type": "image_picker", "id": "gift_product_image", "label": "赠品图", "visible_if": "{{ block.settings.gift_product != blank and section.settings.gift_from_metaobject == false }}", "info": "宽度280, 高度160" },
 
         { "type": "header", "content": "折扣价、折扣码配置" },
         { "type": "text", "id": "price_value", "label": "产品折扣价", "info": "请输入数字，支持2位小数" },
         { "type": "text", "id": "code_value", "label": "折扣码" },
         { "type": "text", "id": "tax_fee_info", "label": "税费说明" },
+        { "type": "header", "content": "活动相关配置" },
+        { "type": "checkbox", "id": "enable_countdown", "label": "是否展示倒计时", "info": "开启后，对应的倒计时配置读取sku元字段值", "default": false },
+        { "type": "checkbox", "id": "enable_virtual_stock", "label": "是否开启虚拟库存展示", "info": "开启后读取并展示虚拟库存元字段值，关闭则隐藏库存展示。", "default": false }
       ]
     }
   ],
@@ -1118,28 +1635,3 @@
   ]
 }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {%- render 'diff-end-img',
-                        class: 'focus-zoom w-full h-full object-cover',
-                        style: '',
-                        anchor: '',
-                        pc_img: p_img,
-                        mb_img: m_img,
-                        pc_img_width: 600,
-                        mb_img_width: 343,
-                        placeholder_name: 'hero-apparel-1',
-                        alt: p_img.alt | default: 'product image',
-                        load_scene: block.settings.load_scene | default: 'default',
-                      -%}
-  to: "{%- render 'diff-end-img', class: 'focus-zoom w-full h-full object-cover',
-    style: '', anchor: '', pc_img: p_img, mb_img: m_img, pc_img_width: 600, mb_img_width:
-    343, placeholder_name: 'hero-apparel-1', alt: p_img.alt, default: 'default', load_scene:
-    block.settings.load_scene -%}"
-  position: 16252..16531
-{% endcomment %}

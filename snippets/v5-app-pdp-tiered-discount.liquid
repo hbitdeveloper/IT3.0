@@ -1,0 +1,274 @@
+{% doc %}
+  Render the PDP tiered discount coupon card.
+
+  @param {object} block - Current section block with coupon settings
+{% enddoc %}
+
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+{%- endcapture -%}
+
+{%- liquid
+  assign max_show_discounts = block.settings.max_show_discounts | default: 4 | at_least: 1
+  assign discount_count = 0
+
+  # 活动时间有效性改由前端对齐服务端接口时间后判断（Liquid 的 now 受 CDN 缓存影响不够准确）
+  # 配置了活动时间时先隐藏版块，待 JS 校验通过后再展示；主题编辑器内始终直接展示
+  assign need_server_time_check = false
+  if block.settings.begin_time_str != blank or block.settings.end_time_str != blank
+    unless request.design_mode
+      assign need_server_time_check = true
+    endunless
+  endif
+
+  assign show_countdown_row = false
+  if block.settings.end_time_str != blank or request.design_mode
+    assign show_countdown_row = true
+  endif
+
+  for i in (1..10)
+    assign discount_code = blank
+    assign discount_amount = blank
+    assign discount_text = blank
+
+    case i
+      when 1
+        assign discount_code = block.settings.discount_code_1 | strip
+        assign discount_amount = block.settings.discount_amount_1 | strip
+        assign discount_text = block.settings.discount_text_1
+      when 2
+        assign discount_code = block.settings.discount_code_2 | strip
+        assign discount_amount = block.settings.discount_amount_2 | strip
+        assign discount_text = block.settings.discount_text_2
+      when 3
+        assign discount_code = block.settings.discount_code_3 | strip
+        assign discount_amount = block.settings.discount_amount_3 | strip
+        assign discount_text = block.settings.discount_text_3
+      when 4
+        assign discount_code = block.settings.discount_code_4 | strip
+        assign discount_amount = block.settings.discount_amount_4 | strip
+        assign discount_text = block.settings.discount_text_4
+      when 5
+        assign discount_code = block.settings.discount_code_5 | strip
+        assign discount_amount = block.settings.discount_amount_5 | strip
+        assign discount_text = block.settings.discount_text_5
+      when 6
+        assign discount_code = block.settings.discount_code_6 | strip
+        assign discount_amount = block.settings.discount_amount_6 | strip
+        assign discount_text = block.settings.discount_text_6
+      when 7
+        assign discount_code = block.settings.discount_code_7 | strip
+        assign discount_amount = block.settings.discount_amount_7 | strip
+        assign discount_text = block.settings.discount_text_7
+      when 8
+        assign discount_code = block.settings.discount_code_8 | strip
+        assign discount_amount = block.settings.discount_amount_8 | strip
+        assign discount_text = block.settings.discount_text_8
+    endcase
+
+    if discount_code != blank or discount_amount != blank or discount_text != blank
+      assign discount_count = discount_count | plus: 1
+    endif
+  endfor
+
+  assign has_hidden_discounts = false
+  if discount_count > max_show_discounts
+    assign has_hidden_discounts = true
+  endif
+
+  assign has_footer_link = false
+  if block.settings.link_url != blank and block.settings.link_text != blank
+    assign has_footer_link = true
+  endif
+
+  # 活动标题文本（用于区域可访问名称）
+  assign title_text = block.settings.title | strip
+-%}
+
+{%- if discount_count > 0 -%}
+  <div {{ block.shopify_attributes }} class="w-full section-padding" style="{{ style }}"{% if need_server_time_check %} hidden{% endif %}>
+    <v5-app-pdp-tiered-discount
+      class="w-full flex flex-col"
+      {% if title_text != blank %}role="region" aria-labelledby="tiered-discount-title-{{ block.id }}"{% endif %}
+      data-expanded="false"
+      data-begin-time="{{ block.settings.begin_time_str | escape }}"
+      data-end-time="{{ block.settings.end_time_str | escape }}"
+      data-copy-success-text="{{ block.settings.copy_success_text | default: 'Coupon code copied!' | escape }}"
+      data-copy-failed-text="{{ block.settings.copy_failed_text | default: 'Failed to copy. Please try again.' | escape }}"
+      data-max-show="{{ max_show_discounts }}"
+      data-variant-filter-type="{{ block.settings.variant_ids_filter_type | default: 'include' | escape }}"
+      {% if need_server_time_check %}data-server-time-check="true"{% endif %}
+    >
+      <div class="w-full min-h-[7.5rem] lg:min-h-24 px-3 pt-4 pb-3 lg:px-6 lg:py-3 flex flex-col justify-start lg:flex-row lg:justify-center lg:items-center gap-y-2 lg:gap-x-5 relative">
+        {%- if block.settings.pc_bg_img != blank or block.settings.mb_bg_img != blank -%}
+          {%- assign picture_class = 'absolute inset-0 w-full h-full z-0' -%}
+          {% if block.settings.mb_bg_img != blank %}
+            {%- assign picture_class = picture_class | append: ' ' | append: 'block' -%}
+          {% endif %}
+          {% if block.settings.pc_bg_img != blank %}
+            {%- assign picture_class = picture_class | append: ' ' | append: 'lg:block' -%}
+          {% endif %}
+          {%- render 'diff-end-img',
+            picture_class: picture_class,
+            class: 'w-full h-full object-cover',
+            pc_img: block.settings.pc_bg_img,
+            mb_img: block.settings.mb_bg_img,
+            pc_img_width: 624,
+            mb_img_width: 686,
+            placeholder_name: 'hero-apparel-1',
+            load_scene: 'eager',
+            alt: '',
+          -%}
+        {%- endif -%}
+        <div class="lg:flex-1 flex flex-col justify-center gap-y-1 relative z-[1]">
+          <h3 {% if title_text != blank %}id="tiered-discount-title-{{ block.id }}"{% endif %} class="font-semibold text-base lg:text-lg !leading-tight line-clamp-2" style="color:{{ block.settings.title_color | default: '#FFF' }};">{{ block.settings.title | strip }}</h3>
+          <p class="text-sm line-clamp-2" style="color:{{ block.settings.description_color | default: '#FFF' }};">{{ block.settings.description | newline_to_br }}</p>
+        </div>
+        {%- if show_countdown_row -%}
+          <div class="shrink-0 flex items-center gap-x-1 relative z-[1]" data-countdown-wrap role="timer" aria-label="Offer countdown">
+            <span class="flex items-center justify-center w-7 h-6 lg:w-9 lg:h-8 text-sm font-semibold rounded-sm lg:rounded lg:text-xl p-1" style="color:{{ block.settings.countdown_text_color | default: '#FFF' }};background-color:{{ block.settings.countdown_bg_color | default: '#FF902E' }};" data-countdown-days>00</span><span class="sr-only"> days</span>
+            <span class="inline-flex items-center justify-center !leading-none font-semibold lg:text-xl -translate-y-[2px]" style="color:{{ block.settings.countdown_colon_color | default: '#FFF' }};" aria-hidden="true">:</span>
+            <span class="flex items-center justify-center w-7 h-6 lg:w-9 lg:h-8 text-sm font-semibold rounded-sm lg:rounded lg:text-xl p-1" style="color:{{ block.settings.countdown_text_color | default: '#FFF' }};background-color:{{ block.settings.countdown_bg_color | default: '#FF902E' }};" data-countdown-hours>00</span><span class="sr-only"> hours</span>
+            <span class="inline-flex items-center justify-center !leading-none font-semibold lg:text-xl -translate-y-[2px]" style="color:{{ block.settings.countdown_colon_color | default: '#FFF' }};" aria-hidden="true">:</span>
+            <span class="flex items-center justify-center w-7 h-6 lg:w-9 lg:h-8 text-sm font-semibold rounded-sm lg:rounded lg:text-xl p-1" style="color:{{ block.settings.countdown_text_color | default: '#FFF' }};background-color:{{ block.settings.countdown_bg_color | default: '#FF902E' }};" data-countdown-mins>00</span><span class="sr-only"> minutes</span>
+            <span class="inline-flex items-center justify-center !leading-none font-semibold lg:text-xl -translate-y-[2px]" style="color:{{ block.settings.countdown_colon_color | default: '#FFF' }};" aria-hidden="true">:</span>
+            <span class="flex items-center justify-center w-7 h-6 lg:w-9 lg:h-8 text-sm font-semibold rounded-sm lg:rounded lg:text-xl p-1" style="color:{{ block.settings.countdown_text_color | default: '#FFF' }};background-color:{{ block.settings.countdown_bg_color | default: '#FF902E' }};" data-countdown-secs>00</span><span class="sr-only"> seconds</span>
+          </div>
+        {%- endif -%}
+      </div>
+      <div class="w-full flex flex-col px-2 py-3 lg:px-3 lg:py-4 gap-y-2 lg:gap-y-3" style="background:{{ block.settings.bg_color | default: '#FFF6EC' }};">
+        <ul id="tiered-discount-list-{{ block.id }}" class="w-full flex flex-col gap-y-2" data-tiered-discount-list>
+          {%- liquid
+            assign rendered_discount_count = 0
+          -%}
+          {% for i in (1..10) %}
+            {%- liquid
+              assign discount_code = blank
+              assign discount_amount = blank
+              assign discount_text = blank
+
+              case i
+                when 1
+                  assign discount_code = block.settings.discount_code_1 | strip
+                  assign discount_amount = block.settings.discount_amount_1 | strip
+                  assign discount_text = block.settings.discount_text_1
+                when 2
+                  assign discount_code = block.settings.discount_code_2 | strip
+                  assign discount_amount = block.settings.discount_amount_2 | strip
+                  assign discount_text = block.settings.discount_text_2
+                when 3
+                  assign discount_code = block.settings.discount_code_3 | strip
+                  assign discount_amount = block.settings.discount_amount_3 | strip
+                  assign discount_text = block.settings.discount_text_3
+                when 4
+                  assign discount_code = block.settings.discount_code_4 | strip
+                  assign discount_amount = block.settings.discount_amount_4 | strip
+                  assign discount_text = block.settings.discount_text_4
+                when 5
+                  assign discount_code = block.settings.discount_code_5 | strip
+                  assign discount_amount = block.settings.discount_amount_5 | strip
+                  assign discount_text = block.settings.discount_text_5
+                when 6
+                  assign discount_code = block.settings.discount_code_6 | strip
+                  assign discount_amount = block.settings.discount_amount_6 | strip
+                  assign discount_text = block.settings.discount_text_6
+                when 7
+                  assign discount_code = block.settings.discount_code_7 | strip
+                  assign discount_amount = block.settings.discount_amount_7 | strip
+                  assign discount_text = block.settings.discount_text_7
+                when 8
+                  assign discount_code = block.settings.discount_code_8 | strip
+                  assign discount_amount = block.settings.discount_amount_8 | strip
+                  assign discount_text = block.settings.discount_text_8
+                when 9
+                  assign discount_code = block.settings.discount_code_9 | strip
+                  assign discount_amount = block.settings.discount_amount_9 | strip
+                  assign discount_text = block.settings.discount_text_9
+                when 10
+                  assign discount_code = block.settings.discount_code_10 | strip
+                  assign discount_amount = block.settings.discount_amount_10 | strip
+                  assign discount_text = block.settings.discount_text_10
+              endcase
+
+              assign variant_ids_key = 'variant_ids_' | append: i
+              assign variant_ids = block.settings[variant_ids_key] | strip
+            -%}
+            {%- if discount_code != blank or discount_amount != blank or discount_text != blank -%}
+              {%- liquid
+                assign rendered_discount_count = rendered_discount_count | plus: 1
+                assign is_hidden_item = false
+                if rendered_discount_count > max_show_discounts
+                  assign is_hidden_item = true
+                endif
+              -%}
+              <li
+                class="flex items-center justify-between gap-x-1 lg:gap-x-4 p-2 lg:px-3 rounded{% if is_hidden_item %} hidden{% endif %}"
+                style="background-color: {{ block.settings.card_color | default: '#FFFFFF' }};"
+                data-tiered-item
+                data-variant-ids="{{ variant_ids | escape }}"
+                {% if is_hidden_item %}data-tiered-hidden-item hidden{% endif %}
+              >
+                <div class="flex-1 flex flex-wrap items-center gap-x-1 lg:gap-x-4">
+                  {%- if discount_amount != blank -%}
+                    <span class="not-italic font-semibold text-xl !leading-tight" style="color: {{ block.settings.discount_amount_color | default: '#FF7800' }};">{{ discount_amount | escape }}</span>
+                  {%- endif -%}
+                  {%- if discount_text != blank -%}
+                    <span class="font-normal lg:font-medium text-sm" style="color: {{ block.settings.discount_text_color | default: '#FF7800' }};">{{ discount_text }}</span>
+                  {%- endif -%}
+                </div>
+                {%- if discount_code != blank -%}
+                  <button
+                    type="button"
+                    class="appearance-none shrink-0 flex items-center justify-center text-white font-medium text-xs rounded-sm px-2 py-0.5 lg:text-sm min-w-16 min-h-6 lg:min-w-[4.5rem]"
+                    style="background-color: {{ block.settings.discount_amount_color | default: '#FF7800' }};"
+                    data-tiered-copy-button
+                    data-code="{{ discount_code | escape }}"
+                    data-default-text="{{ block.settings.copy_text | default: 'Copy' | escape }}"
+                    data-copied-text="{{ block.settings.copied_text | default: 'Copied' | escape }}"
+                  >
+                    <span data-copy-label>{{ block.settings.copy_text | default: 'Copy' | escape }}</span>
+                    {%- if discount_code != blank -%}
+                      <span class="sr-only"> {{ discount_code }}</span>
+                    {%- endif -%}
+                  </button>
+                {%- endif -%}
+              </li>
+            {%- endif -%}
+          {% endfor %}
+        </ul>
+        {%- if has_footer_link or has_hidden_discounts -%}
+          <div class="flex items-center gap-x-6 lg:gap-x-4 {% if has_footer_link and has_hidden_discounts %}justify-between{% elsif has_footer_link %}justify-start{% else %}justify-end{% endif %}">
+            {%- if has_footer_link -%}
+              <a href="{{ block.settings.link_url }}" class="font-medium text-sm underline underline-offset-4" style="color: {{ block.settings.discount_amount_color | default: '#FF7800' }};">{{ block.settings.link_text | escape }}</a>
+            {%- endif -%}
+            {%- if has_hidden_discounts -%}
+              <button
+                type="button"
+                class="appearance-none bg-transparent shrink-0 relative flex items-center justify-center px-2.5 py-0.5 lg:px-3 before:content-[''] before:absolute before:-inset-x-2 before:-inset-y-3"
+                data-tiered-toggle
+                aria-expanded="false"
+                aria-controls="tiered-discount-list-{{ block.id }}"
+                aria-label="Show all discount codes"
+              >
+                <svg data-tiered-toggle-icon class="transition-transform duration-300" width="14" height="8" viewBox="0 0 14 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M13.0569 0.717774L6.86939 6.5959L0.681889 0.717774" stroke="{{ block.settings.discount_amount_color | default: '#FF7800' }}" stroke-width="1.98"/>
+                </svg>
+              </button>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    </v5-app-pdp-tiered-discount>
+
+    {%- comment -%}
+      不能用 strategy: 'visible'：配置了活动时间时容器初始带 hidden（display:none），
+      无布局盒子永远不会与视口相交，IntersectionObserver 不触发，脚本永远不加载，
+      hidden 也就永远无法被 JS 移除。改用 idle 策略在空闲时加载。
+    {%- endcomment -%}
+    {% render 'lazy-load-asset-group',
+      script: 'snippet-v5-app-pdp-tiered-discount.js',
+      strategy: 'idle',
+      delay: 1800,
+    %}
+  </div>
+{%- endif -%}

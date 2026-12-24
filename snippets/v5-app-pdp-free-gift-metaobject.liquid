@@ -1,0 +1,143 @@
+{%- doc -%}
+  Renders the current variant's gift metaobject with countdown and rules.
+  @param {object} block - The free_gift_metaobject block.
+{%- enddoc -%}
+
+<style>
+  v5-app-pdp-free-gift-metaobject jds-button {
+    --jds-btn-underline-display: none;
+    --jds-btn-label-underline-display: none;
+  }
+  v5-app-pdp-free-gift-metaobject jds-button::part(button) {
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  v5-app-pdp-free-gift-metaobject jds-button::part(label) {
+    line-height: inherit;
+  }
+  v5-app-pdp-free-gift-metaobject jds-button::part(button):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+</style>
+
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+{%- endcapture -%}
+
+{%- for gift_variant in product.variants -%}
+{%- liquid
+  assign gift_config = gift_variant.metafields.custom.full_gift_list.value
+  if gift_config == blank
+    continue
+  endif
+  assign first_gift_variant = gift_config.variant_list.value | first
+  assign gift_image = gift_config.icon.value
+  if gift_image == blank
+    assign gift_image = first_gift_variant.product.featured_image
+  endif
+  assign gift_title = gift_config.name.value
+  if gift_title == blank
+    assign gift_title = first_gift_variant.product.title
+  endif
+  assign begin_time_str = gift_config.auto_buy_free_start_time.value
+  assign end_time_str = gift_config.auto_buy_free_end_time.value
+  assign countdown_label_text = 'productCoupon.countdown_label_text' | t
+  assign gift_dialog_btn = ''
+  assign gift_dialog_content = ''
+  if gift_config.rules != blank
+    assign gift_dialog_btn = 'general.action_text.learn_more' | t
+    assign gift_dialog_content = gift_config.rules | metafield_tag
+  endif
+
+  assign time_now = 'now' | date: '%s'
+  assign is_block_valid_time = false
+
+  assign block_begin_time = 0
+  if begin_time_str != blank
+    assign block_begin_time = begin_time_str | date: '%s'
+  endif
+
+  assign block_end_time = 0
+  if end_time_str != blank
+    assign block_end_time = end_time_str | date: '%s'
+  endif
+
+  if block_begin_time == 0 and block_end_time == 0
+    assign is_block_valid_time = true
+  endif
+
+  if block_begin_time != 0 and block_end_time == 0 and block_begin_time < time_now
+    assign is_block_valid_time = true
+  endif
+
+  if block_begin_time == 0 and block_end_time != 0 and block_end_time > time_now
+    assign is_block_valid_time = true
+  endif
+
+  if block_begin_time != 0 and block_end_time != 0 and block_end_time > time_now and block_begin_time < time_now
+    assign is_block_valid_time = true
+  endif
+
+  assign hide_class = 'hidden'
+
+  if gift_variant.id == product.selected_or_first_available_variant.id
+    assign hide_class = ''
+  endif
+-%}
+
+{%- if is_block_valid_time -%}
+  <div {{ block.shopify_attributes }} class="v5-app-pdp-free-gift-metaobject {{ hide_class }} w-full section-padding" style="{{ style }}" data-gift-variant-id="{{ gift_variant.id }}">
+    <v5-app-pdp-free-gift-metaobject class="w-full bg-[#F5F5F3] p-3 flex gap-x-3 lg:gap-x-4" data-product-title="{{ product.title | escape }}" data-initial-variant-id="{{ product.selected_or_first_available_variant.id }}">
+      {%- if gift_image != blank -%}
+        <div class="w-20 h-20 lg:w-[10.375rem] lg:h-[10.375rem]">
+          {%- render 'diff-end-img',
+            class: 'w-full h-full object-contain',
+            pc_img: gift_image,
+            mb_img: gift_image,
+            pc_img_width: 166,
+            mb_img_width: 80,
+            placeholder_name: 'hero-apparel-1'
+          -%}
+        </div>
+      {%- endif -%}
+      <div class="flex-1 flex flex-col items-start justify-center gap-y-2 lg:gap-y-3">
+        {%- if gift_title != blank -%}
+          <h4 class="font-semibold text-black/90 text-base lg:text-2xl line-clamp-5 lg:line-clamp-3">{{ gift_title | escape }}</h4>
+        {%- endif -%}
+        <div
+          class="w-full flex flex-wrap items-center gap-x-1"
+          data-count-down
+          data-ends-in-text="{{ 'productCoupon.ends_in' | t | escape }}"
+          data-countdown-label-text="{{ countdown_label_text | escape }}"
+          data-shopify-timestamp="{{ time_now }}"
+          {% if end_time_str != blank %}data-end-timestamp="{{ block_end_time }}"{% endif %}
+        ></div>
+        {%- if gift_dialog_btn != blank -%}
+          <jds-button
+            variant="text"
+            kind="custom"
+            style="--jds-btn-custom-color:#242F20;"
+            class="appearance-none bg-transparent text-[#242F20] text-sm lg:text-base underline underline-offset-2"
+            data-content="{{ gift_dialog_content | escape | newline_to_br}}"
+            data-dialog-btn
+          >{{ gift_dialog_btn | escape }}</jds-button>
+        {%- endif -%}
+      </div>
+    </v5-app-pdp-free-gift-metaobject>
+
+  </div>
+{%- endif -%}
+{%- endfor -%}
+{% render 'lazy-load-asset-group',
+  script: 'snippet-v5-app-pdp-free-gift-metaobject.js',
+  strategy: 'idle',
+  delay: 1800
+%}

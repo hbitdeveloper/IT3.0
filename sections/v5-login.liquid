@@ -1,27 +1,73 @@
+{%- capture style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
 <div 
-{{ section.shopify_attributes }}
-{% if section.settings.anchor != blank %}
-  anchor-target="{{section.settings.anchor | escape}}"
-{% endif %}
-class="w-[21.4375rem]  lg:w-[82.5rem] mx-auto flex flex-start gap-10 v5-login">
+  {{ section.shopify_attributes }}
+  {% if section.settings.anchor != blank %}
+    anchor-target="{{section.settings.anchor | escape}}"
+  {% endif %}
+  style="{{ style }}"
+  class="w-[21.4375rem]  lg:w-[82.5rem] mx-auto flex items-center gap-10 v5-login section-padding"
+>
     {% if section.settings.pc_img != blank %}
-        <div class="hidden lg:flex w-[40rem] h-[16.5625rem] items-center justify-center">
+        <div class="hidden lg:flex w-[40rem] h-[26.6875rem] items-center justify-center">
             {% render "diff-end-img", pc_img: section.settings.pc_img, pc_img_width: 640, class: 'w-full object-cover' %}
         </div>
     {% endif %}
     <div class="flex-1">
-        {%- for block in section.blocks -%}
-           {%- case block.type -%}
-             {%- when '@app' -%}
-               {% render block %}
-           {%- endcase -%}
-         {%- endfor -%}
+        {%- if settings.use_new_account == true -%}
+            {%- comment -%}
+                登录/注册文案、渠道开关与校验提示统一由全局 jky-account section 的
+                data-jky-account-config 下发，jky-account.js 按 data-jky-config 标记填充内联骨架；
+                本 section 只保留布局相关配置，业务无需重复配置。
+            {%- endcomment -%}
+            <jky-account
+                id="jky-login-{{ section.id }}"
+                class="jky-account jky-login-inline relative"
+                data-default-content="login"
+                data-inline="true"
+            >
+                {% render 'jky-account-content', inline: true %}
+            </jky-account>
+        {%- else -%}
+            {%- for block in section.blocks -%}
+                {%- case block.type -%}
+                    {%- when '@app' -%}
+                    {% render block %}
+                {%- endcase -%}
+            {%- endfor -%}
+        {%- endif -%}
     </div>
 </div>
 {% schema %}
 {
-    "name": "V5 - 免密登陆",
+    "name": "V5 - 免密登录",
     "settings": [
+        {
+            "type": "header",
+            "content": "内边距"
+        },
+        {
+            "type": "range",
+            "id": "padding_top",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "unit": "px",
+            "label": "上边距",
+            "default": 100
+        },
+        {
+            "type": "range",
+            "id": "padding_bottom",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "unit": "px",
+            "label": "下边距",
+            "default": 100
+        },
         {
             "type": "header",
             "content": "当前仅支持 Jackery Login Landing"
@@ -29,7 +75,7 @@ class="w-[21.4375rem]  lg:w-[82.5rem] mx-auto flex flex-start gap-10 v5-login">
         {
             "type": "image_picker",
             "id": "pc_img",
-            "label": "PC 端图片(640*265)"
+            "label": "PC 端图片(640*427)"
         }
     ],
     "limit": 2,
@@ -40,7 +86,7 @@ class="w-[21.4375rem]  lg:w-[82.5rem] mx-auto flex flex-start gap-10 v5-login">
     ],
     "presets": [
         {
-            "name": "V5 - 免密登陆",
+            "name": "V5 - 免密登录",
             "category": "V5.0"
         }
     ]

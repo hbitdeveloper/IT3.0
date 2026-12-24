@@ -4,8 +4,16 @@
 {%- endcomment -%}
 {%- capture collection_item_list_json -%}
   {%- for list_product in collection.products limit: 50 -%}
+    {%- assign list_product_name = list_product.title -%}
+    {%- if settings.shop_cr == 'US' -%}
+      {%- assign list_product_first_variant = list_product.variants | first -%}
+      {%- if list_product.metafields.custom.shortname != blank -%}
+        {%- assign list_product_name = list_product.metafields.custom.shortname | strip_html -%}
+      {%- elsif list_product_first_variant.title != 'Default Title' -%}
+        {%- assign list_product_name = list_product_first_variant.title -%}
+      {%- endif -%}
+    {%- endif -%}
     {%- assign list_product_url = request.origin | append: list_product.url -%}
-    {%- assign list_product_description = list_product.description -%}
     {%- assign list_product_image_url = blank -%}
     {%- if list_product.featured_image != blank -%}
       {%- assign list_product_image_url = list_product.featured_image | image_url: width: 800 -%}
@@ -20,10 +28,9 @@
     {
       "@type": "ListItem",
       "position": {{ forloop.index }},
-      "url": {{ list_product_url | json | replace: '\/', '/' }},
-      "description": {{ list_product_description | json }}{% if list_product_image_url != blank %},
+      "url": {{ list_product_url | json | replace: '\/', '/' }}{% if list_product_image_url != blank %},
       "image": {{ list_product_image_url | json | replace: '\/', '/' }}{% endif %},
-      "name": {{ list_product.title | json }}
+      "name": {{ list_product_name | json }}
     }{% unless forloop.last %},{% endunless %}
   {%- endfor -%}
 {%- endcapture -%}

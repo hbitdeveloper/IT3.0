@@ -1,1 +1,138 @@
-!function(){function e(){var e=document.querySelector(".jky-v5 .popup-mode .pdp-calculator");if(e){e.style.top=document.querySelector("header-v5").offsetHeight+30+"px";var t=document.querySelector(".jky-v5 .pdp-calculator-mask");!function(){var t=e.querySelector(".product-selector");if(t){var o=t.querySelector(".product-name"),r=t.querySelector(".product-dropdown-list"),a=e.querySelectorAll("jds-icon"),c=e.querySelector(".error-tips"),n=c&&c.getAttribute("data-error-message")||"",d=c&&c.getAttribute("data-error-placeholder")||"";o&&r&&(o.addEventListener("click",(function(){a.forEach((function(e){e.setAttribute("name","arrow-up")})),r.style.display="block"})),r.addEventListener("click",(function(t){var o=t.target&&t.target.closest?t.target.closest(".dropdown-item"):null;if(o){a.forEach((function(e){e.setAttribute("name","arrow-down")}));var i=o.getAttribute("data-max-power")||"",u=o.getAttribute("data-ac-consumption")||"",l=o.getAttribute("data-image")||"",s=o.getAttribute("data-short-name")||"",p=document.querySelector(".power-inp"),m=p?p.value:"",f=document.querySelector(".btn-enter");f&&(f.disabled=!m),document.querySelectorAll(".pdp-calculator").forEach((function(e){e.setAttribute("data-capacity",o.getAttribute("data-capacity")||""),e.setAttribute("data-efficiency",o.getAttribute("data-efficiency")||"")})),p&&(p.setAttribute("max",i),p.setAttribute("data-max-power",i),p.setAttribute("data-ac_consumption",u)),c&&(c.textContent=n.replace(d,i+"W"));var y=document.querySelector(".product-image");if(y){y.innerHTML="";var v=document.createElement("img");v.src=l,v.alt=s,y.appendChild(v)}var b=document.querySelector(".product-name .item-title");b&&(b.textContent=s),r.style.display="none";var g=e.querySelector(".btn-enter");g&&g.click()}})),document.addEventListener("click",(function(e){var t=e.target;t&&t.closest&&!t.closest(".product-selector")&&(r.style.display="none")})))}}();var o=e.querySelector(".dropdown-item");o&&o.click();var r=document.querySelector(".jky-v5 .popup-mode .popup-title span");r&&r.addEventListener("click",(function(){c(!0)}));var a=document.querySelector(".jky-v5 .popup-mode .top-title-part svg");a&&a.addEventListener("click",(function(){c(!1)}))}function c(o){if(t){if(o)return document.body.style.overflow="hidden",t.style.zIndex="998",e.style.zIndex="999",void setTimeout((function(){t.classList.add("fade-in"),t.classList.remove("fade-out"),e.classList.add("fade-in"),e.classList.remove("fade-out")}),20);e.classList.add("fade-out"),t.classList.add("fade-out"),setTimeout((function(){e.classList.remove("fade-in","fade-out"),t.classList.remove("fade-in","fade-out"),document.body.style.overflow="auto",t.style.zIndex="-1",e.style.zIndex="-1"}),300)}}}"loading"===document.readyState?document.addEventListener("DOMContentLoaded",e):e()}();
+(function() {
+
+function init() {
+    var calculator = document.querySelector('.jky-v5 .popup-mode .pdp-calculator');
+    if (!calculator) return;
+    calculator.style.top = document.querySelector("header-v5").offsetHeight + 30 + 'px';
+    var mask = document.querySelector('.jky-v5 .pdp-calculator-mask');
+
+    function initProductSelector() {
+        var productSelector = calculator.querySelector('.product-selector');
+        if (!productSelector) return;
+
+        var productItem = productSelector.querySelector('.product-name');
+        var dropdownList = productSelector.querySelector('.product-dropdown-list');
+        var arrowIcons = calculator.querySelectorAll('jds-icon');
+
+        var errorTips = calculator.querySelector('.error-tips');
+        var errorMsg = errorTips ? errorTips.getAttribute('data-error-message') || '' : '';
+        var errorPlaceholder = errorTips ? errorTips.getAttribute('data-error-placeholder') || '' : '';
+
+        if (productItem && dropdownList) {
+            productItem.addEventListener('click', function () {
+                arrowIcons.forEach(function (icon) {
+                    icon.setAttribute('name', 'arrow-up');
+                });
+                dropdownList.style.display = 'block';
+            });
+
+            dropdownList.addEventListener('click', function (e) {
+                var target = e.target && e.target.closest ? e.target.closest('.dropdown-item') : null;
+                if (!target) return;
+
+                arrowIcons.forEach(function (icon) {
+                    icon.setAttribute('name', 'arrow-down');
+                });
+
+                var maxPower = target.getAttribute('data-max-power') || '';
+                var acConsumption = target.getAttribute('data-ac-consumption') || '';
+                var itemImage = target.getAttribute('data-image') || '';
+                var itemTitle = target.getAttribute('data-short-name') || '';
+
+                var input = document.querySelector('.power-inp');
+                var inputValue = input ? input.value : '';
+                var btnEnter = document.querySelector('.btn-enter');
+                if (btnEnter) btnEnter.disabled = !inputValue;
+
+                document.querySelectorAll('.pdp-calculator').forEach(function (el) {
+                    el.setAttribute('data-capacity', target.getAttribute('data-capacity') || '');
+                    el.setAttribute('data-efficiency', target.getAttribute('data-efficiency') || '');
+                });
+
+                if (input) {
+                    input.setAttribute('max', maxPower);
+                    input.setAttribute('data-max-power', maxPower);
+                    input.setAttribute('data-ac_consumption', acConsumption);
+                }
+
+                if (errorTips) {
+                    errorTips.textContent = errorMsg.replace(errorPlaceholder, maxPower + 'W');
+                }
+
+                var productImage = document.querySelector('.product-image');
+                if (productImage) {
+                    productImage.innerHTML = '';
+                    var img = document.createElement('img');
+                    img.src = itemImage;
+                    img.alt = itemTitle;
+                    productImage.appendChild(img);
+                }
+
+                var itemTitleEl = document.querySelector('.product-name .item-title');
+                if (itemTitleEl) itemTitleEl.textContent = itemTitle;
+
+                dropdownList.style.display = 'none';
+                var enterBtnInCalc = calculator.querySelector('.btn-enter');
+                if (enterBtnInCalc) enterBtnInCalc.click();
+            });
+
+            document.addEventListener('click', function (e) {
+                var clickTarget = e.target;
+                if (!clickTarget || !clickTarget.closest || clickTarget.closest('.product-selector')) return;
+                dropdownList.style.display = 'none';
+            });
+        }
+    }
+
+    function togglePopup(toggle) {
+        if (!mask) return;
+
+        if (toggle) {
+            document.body.style.overflow = 'hidden';
+            mask.style.zIndex = '998';
+            calculator.style.zIndex = '999';
+            setTimeout(function () {
+                mask.classList.add('fade-in');
+                mask.classList.remove('fade-out');
+                calculator.classList.add('fade-in');
+                calculator.classList.remove('fade-out');
+            }, 20);
+            return;
+        }
+
+        calculator.classList.add('fade-out');
+        mask.classList.add('fade-out');
+        setTimeout(function () {
+            calculator.classList.remove('fade-in', 'fade-out');
+            mask.classList.remove('fade-in', 'fade-out');
+            document.body.style.overflow = 'auto';
+            mask.style.zIndex = '-1';
+            calculator.style.zIndex = '-1';
+        }, 300);
+    }
+
+    initProductSelector();
+    var firstDropdownItem = calculator.querySelector('.dropdown-item');
+    if (firstDropdownItem) firstDropdownItem.click();
+
+    var openTrigger = document.querySelector('.jky-v5 .popup-mode .popup-title span');
+    if (openTrigger) {
+        openTrigger.addEventListener('click', function () {
+            togglePopup(true);
+        });
+    }
+
+    var closeTrigger = document.querySelector('.jky-v5 .popup-mode .top-title-part svg');
+    if (closeTrigger) {
+        closeTrigger.addEventListener('click', function () {
+            togglePopup(false);
+        });
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+} else {
+    init();
+}
+})();

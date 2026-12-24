@@ -1,0 +1,151 @@
+{% assign content_max_width = section.settings.content_max_width %}
+{% assign background_color = section.settings.background_color %}
+{% assign game_activity_id = section.settings.game_activity_id %}
+{% assign game_js_url = section.settings.game_js_url %}
+
+{% if game_js_url != blank %}
+  <link rel="modulepreload" href="{{ game_js_url | escape }}" crossorigin="anonymous">
+{% endif %}
+
+{% style %}
+  .game-entry {
+    --game-container-content-gutter: 0px;
+  }
+
+  .game-entry:has(> [data-game-root]:not([hidden])) > .game-container-header {
+    display: none;
+  }
+
+  .game-entry__content {
+    max-width: min(100%, var(--game-container-content-width));
+  }
+
+  .interactive-game-retry-button {
+    --jds-btn-custom-color: #bd4000;
+    --jds-btn-primary-custom-text-color: #ffffff;
+    --jds-btn-border-radius: 0px;
+    --jds-btn-disabled-bg: var(--jds-btn-custom-color);
+    --jds-btn-disabled-color: var(--jds-btn-primary-custom-text-color);
+    --jds-btn-disabled-border: var(--game-board-retry-border-color, transparent);
+    --jds-btn-disabled-opacity: 1;
+  }
+
+  .interactive-game-retry-button::part(button) {
+    height: auto;
+    min-height: var(--jds-btn-height, var(--jds-size-48, 48px));
+    border: 1px solid var(--game-board-retry-border-color, transparent);
+  }
+
+  .interactive-game-retry-button::part(label) {
+    font-size: var(--game-board-retry-size-desktop, 16px);
+    font-weight: var(--game-board-retry-weight, 600);
+    line-height: var(--game-board-retry-line-height, 120%);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 600px) {
+    .game-entry {
+      --game-container-content-gutter: 16px;
+    }
+
+    .game-entry .game-entry__content {
+      width: auto;
+    }
+
+    .interactive-game-retry-button::part(label) {
+      font-size: var(--game-board-retry-size-mobile, 16px);
+    }
+  }
+{% endstyle %}
+
+<section
+  class="game-entry"
+  style="background-color: {{ background_color }}; --game-container-content-width: {{ content_max_width }};"
+  data-game-section-id="{{ section.id | escape }}"
+  data-game-activity-id="{{ game_activity_id | escape }}"
+  data-game-js-url="{{ game_js_url | escape }}"
+>
+  {% content_for 'block', type: 'v5-interactive-game-header', id: 'game-header' %}
+  {% comment %} 这一段主要是为了能够在shopify店铺装修页面的时候能切换到各种页面场景进行配置 {% endcomment %}
+  {% if request.design_mode %}
+    <label class="game-entry__editor-preview">
+      预览画面
+      <select id="game-editor-view-{{ section.id }}" data-game-editor-view>
+        <option value="landing">活动入口</option>
+        <option value="public">公开榜单</option>
+        <option value="completed">完赛结算</option>
+      </select>
+    </label>
+    {% style %}
+      .game-entry__editor-preview {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 8px 16px;
+        background: #f4f8fb;
+        color: #0a1522;
+      }
+    {% endstyle %}
+  {% endif %}
+  {% content_for 'block', type: 'v5-interactive-game-landing', id: 'game-landing' %}
+  <div data-game-root hidden tabindex="-1"></div>
+  {% content_for 'block', type: 'v5-interactive-game-leaderboard', id: 'game-leaderboard' %}
+  {% content_for 'block', type: 'v5-interactive-game-footer', id: 'game-footer' %}
+</section>
+
+{% schema %}
+{
+  "name": "互动游戏容器",
+  "settings": [
+    {
+      "type": "select",
+      "id": "content_max_width",
+      "options": [
+        {
+          "value": "1200px",
+          "label": "版心/1200px"
+        },
+        {
+          "value": "1320px",
+          "label": "大版心/1320px"
+        },
+        {
+          "value": "1450px",
+          "label": "默认"
+        }
+      ],
+      "default": "1450px",
+      "label": "核心内容宽度"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "区块背景色",
+      "default": "#091928"
+    },
+    {
+      "type": "header",
+      "content": "游戏资源"
+    },
+    {
+      "type": "text",
+      "id": "game_activity_id",
+      "label": "游戏活动 ID"
+    },
+    {
+      "type": "url",
+      "id": "game_js_url",
+      "label": "游戏 JS 预加载地址",
+      "info": "填写后，页面打开时会预加载此地址的游戏 JS。留空时，只有在开始游戏时才会加载活动后台配置的游戏 JS。"
+
+    }
+  ],
+  "presets": [
+    {
+      "name": "互动游戏容器"
+    }
+  ]
+}
+{% endschema %}

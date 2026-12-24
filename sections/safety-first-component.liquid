@@ -66,21 +66,35 @@
     ]
 }
 {% endschema %}
-<div class="safety-first-box">
-	<ul class="tab-list">
+<div class="safety-first-box" role="region" aria-label="Safety First">
+	<ul class="tab-list" role="tablist" aria-label="Safety first categories">
 		{% for block in section.blocks %}
-			<li {% if forloop.index == 1 %}
-				class="active" {% endif %} data-index="{{ forloop.index }}">
+			<li role="tab"
+				{% if forloop.index == 1 %}
+				class="active" aria-selected="true" tabindex="0"
+				{% else %}
+				aria-selected="false" tabindex="-1"
+				{% endif %}
+				data-index="{{ forloop.index }}"
+				id="safety-tab-{{ forloop.index }}"
+				aria-controls="safety-tab-panel-{{ forloop.index }}">
 				{{ block.settings.title }}
 			</li>
 		{% endfor %}
 	</ul>
 	<div class="tab-content">
 		{% for block in section.blocks %}
-			<div  class="not-show img-box
+			<div class="img-box
 			{% if forloop.index == 1 %}
 			show
-		 	{% endif %}">
+			{% else %}
+			not-show
+		 	{% endif %}"
+			 role="tabpanel"
+			 id="safety-tab-panel-{{ forloop.index }}"
+			 aria-labelledby="safety-tab-{{ forloop.index }}"
+			 tabindex="0"
+			 {% if forloop.index != 1 %}hidden{% endif %}>
 			   {% render 'responsive-image',
 				  image: block.settings.pcSafetyItemImg,
 				  mimage: block.settings.mbSafetyItemImg,
@@ -105,7 +119,7 @@
 	</div>
 </div>
 
-<script defer>
+<script type="module">
     (function () {
         function onReady(fn) {
             if (document.readyState === 'loading') {
@@ -125,19 +139,35 @@
 
             function setActive(index) {
                 tabLis.forEach(function (li, i) {
-                    li.classList.toggle('active', i === index);
+                    var isActive = i === index;
+                    li.classList.toggle('active', isActive);
+                    li.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    li.setAttribute('tabindex', isActive ? '0' : '-1');
                 });
                 imgBoxes.forEach(function (box, i) {
-                    box.classList.toggle('show', i === index);
-                    box.classList.toggle('not-show', i !== index);
+                    var isActive = i === index;
+                    box.classList.toggle('show', isActive);
+                    box.classList.toggle('not-show', !isActive);
+                    if (isActive) {
+                        box.removeAttribute('hidden');
+                    } else {
+                        box.setAttribute('hidden', '');
+                    }
                 });
             }
 
             tabLis.forEach(function (li) {
-                li.addEventListener('click', function () {
+                function activateTab() {
                     var dataIndex = parseInt(li.getAttribute('data-index') || '1', 10);
                     var idx = Math.max(0, dataIndex - 1);
                     setActive(idx);
+                }
+                li.addEventListener('click', activateTab);
+                li.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        activateTab();
+                    }
                 });
             });
         });

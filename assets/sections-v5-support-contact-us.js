@@ -1,1 +1,62 @@
-!function(){function t(t){if(!t||"true"===t.dataset.initialized)return;t.dataset.initialized="true";const e=t.querySelector("[data-contact-chat-modal]"),a=t.querySelector("[data-contact-chat-iframe]"),i=t.querySelectorAll("jds-button"),c=window.Jackery&&window.Jackery.Utils;c&&c.isiOS&&c.isiOS()&&document.documentElement.classList.add("ios-browser"),i.forEach((function(t){t.addEventListener("click",(function(){const i=t.getAttribute("data-contact-type"),o=t.getAttribute("data-ai-chat-href"),n=t.getAttribute("data-email-href"),r=t.getAttribute("data-phone-href");"ai_chat"===i&&o&&e&&a&&(a.getAttribute("src")!==o&&a.setAttribute("src",o),e.classList.add("active"),a.classList.add("active")),"email"===i&&n&&(window.location.href="mailto:"+n),"phone"===i&&r&&c&&c.isMobile&&c.isMobile()&&(window.location.href="tel:"+r)}))})),e&&a&&e.addEventListener("click",(function(t){t.stopPropagation(),e.classList.remove("active"),a.classList.remove("active")}))}function e(){document.querySelectorAll(".v5-support-contact-us").forEach(t)}"loading"===document.readyState?document.addEventListener("DOMContentLoaded",e):e()}();
+
+;(function () {
+    function initContactUs(root) {
+        if (!root || root.dataset.initialized === 'true') {
+            return;
+        }
+
+        root.dataset.initialized = 'true';
+
+        const modal = root.querySelector('[data-contact-chat-modal]');
+        const iframe = root.querySelector('[data-contact-chat-iframe]');
+        const items = root.querySelectorAll('jds-button');
+        const utils = window.Jackery && window.Jackery.Utils;
+
+        if (utils && utils.isiOS && utils.isiOS()) {
+            document.documentElement.classList.add('ios-browser');
+        }
+
+        items.forEach(function (item) {
+            item.addEventListener('click', function () {
+                const contactType = item.getAttribute('data-contact-type');
+                const aiChatHref = item.getAttribute('data-ai-chat-href');
+                const emailHref = item.getAttribute('data-email-href');
+                const phoneHref = item.getAttribute('data-phone-href');
+
+                if (contactType === 'ai_chat' && aiChatHref && modal && iframe) {
+                    if (iframe.getAttribute('src') !== aiChatHref) {
+                        iframe.setAttribute('src', aiChatHref);
+                    }
+                    modal.classList.add('active');
+                    iframe.classList.add('active');
+                }
+
+                if (contactType === 'email' && emailHref) {
+                    window.location.href = 'mailto:' + emailHref;
+                }
+
+                if (contactType === 'phone' && phoneHref && utils && utils.isMobile && utils.isMobile()) {
+                    window.location.href = 'tel:' + phoneHref;
+                }
+            });
+        });
+
+        if (modal && iframe) {
+            modal.addEventListener('click', function (event) {
+                event.stopPropagation();
+                modal.classList.remove('active');
+                iframe.classList.remove('active');
+            });
+        }
+    }
+
+    function initAll() {
+        document.querySelectorAll('.v5-support-contact-us').forEach(initContactUs);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
+    }
+})();

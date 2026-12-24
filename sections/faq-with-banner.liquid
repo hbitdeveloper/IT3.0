@@ -180,21 +180,21 @@
 
 <div class="faq-container flex justify-center {% if section.settings.faq_image == blank  %} faq-container-noimg{% endif %}" style="background: {{section.settings.bg_color | default: '#F6F6F6'}}; --faq-img-h-pc: {{ section.settings.faq_img_h_pc | default: 600 }}px; --faq-img-h-mb: {{ section.settings.faq_img_h_mb | default: 500 }};">
     {% if section.settings.faq_image != blank %}
-        {% render 'responsive-image', image: section.settings.faq_image, mimage: section.settings.faq_image, image_class: 'faq-banner'  %}
+        {% render 'responsive-image', image: section.settings.faq_image, mimage: section.settings.faq_image, image_class: 'faq-banner', alt: ''  %}
     {% endif %}
 
     {% assign options = '' %}
-    <div class="faq-main section-container">
-        <h2 class="text-center jky-text-2xl font-bold main-title">FAQ</h2>
+    <div class="faq-main section-container" role="region" aria-labelledby="faq-title-{{ section.id }}">
+        <h2 id="faq-title-{{ section.id }}" class="text-center jky-text-2xl font-bold main-title">FAQ</h2>
 
         <div class="swiper {% if section.settings.show_cate != false %}swiper-thumbs{% endif %}" {% if section.settings.show_cate == false %}style="display: none;"{% endif %}>
-            <div class="swiper-wrapper"> 
+            <div class="swiper-wrapper" role="tablist" aria-label="{{ 'common.categories' | t | default: 'Categories' | escape }}"> 
                 {% for block in section.blocks %}
                     {% assign options = options | append: ',' | append: block.settings.faq_cate %}
                 {% endfor %}
                 {% assign options = options | remove_first: ',' | split: ',' | uniq %}
                 {% for option in options %}
-                    <div class="swiper-slide">
+                    <div class="swiper-slide" id="faq-cate-{{ section.id }}-{{ forloop.index }}" role="tab" tabindex="{% if forloop.index == 1 %}0{% else %}-1{% endif %}" aria-selected="{% if forloop.index == 1 %}true{% else %}false{% endif %}" aria-controls="faq-panel-{{ section.id }}-{{ forloop.index }}">
                         <div class="jky-text-lg underlines-btn">{{option}}</div>
                     </div>
                 {% endfor %}
@@ -205,19 +205,19 @@
         <div class="swiper faq-swiper-main">
             <div class="swiper-wrapper">
                 {% for option in options %}
-                    <div class="swiper-slide">
+                    <div class="swiper-slide" id="faq-panel-{{ section.id }}-{{ forloop.index }}" role="tabpanel" aria-labelledby="faq-cate-{{ section.id }}-{{ forloop.index }}">
                         <ul class="faq-accordion-menu">
                         {% for block in section.blocks %}
                                 {% if block.settings.faq_cate == option %}
-                                    <li>
-                                        <h3 class="dropdownlink jky-text-lg flex justify-between items-center">
+                                    <li id="faq-item-{{ section.id }}-{{ forloop.index }}" {% if forloop.index == 1 %}class="open"{% endif %}>
+                                        <h3 class="dropdownlink jky-text-lg flex justify-between items-center" role="button" tabindex="0" aria-expanded="{% if forloop.index == 1 %}true{% else %}false{% endif %}" aria-controls="faq-answer-{{ section.id }}-{{ forloop.index }}">
                                             {{block.settings.title | newline_to_br}}
                                             {% comment %} <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base"></jds-icon> {% endcomment %}
-                                            <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base"></jds-icon>
+                                            <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base" aria-hidden="true"></jds-icon>
                                         </h3>
-                                        <ul class="submenuItems">
+                                        <div id="faq-answer-{{ section.id }}-{{ forloop.index }}" class="submenuItems"{% if forloop.index == 1 %} style="display: block;"{% endif %}>
                                             <div class="submenu-content jky-text-base">{{block.settings.faq_content | newline_to_br}}</div>
-                                        </ul>
+                                        </div>
                                     </li>
                                 {% endif %}
                         {% endfor %} 
@@ -229,14 +229,14 @@
         {% else %}
         <ul class="faq-accordion-menu">
             {% for block in section.blocks %}
-                <li>
-                    <h3 class="dropdownlink jky-text-lg flex justify-between items-center">
+                <li id="faq-item-{{ section.id }}-{{ forloop.index }}" {% if forloop.index == 1 %}class="open"{% endif %}>
+                    <h3 class="dropdownlink jky-text-lg flex justify-between items-center" role="button" tabindex="0" aria-expanded="{% if forloop.index == 1 %}true{% else %}false{% endif %}" aria-controls="faq-answer-{{ section.id }}-{{ forloop.index }}">
                         {{block.settings.title | newline_to_br}}
-                        <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base"></jds-icon>
+                        <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base" aria-hidden="true"></jds-icon>
                     </h3>
-                    <ul class="submenuItems">
+                    <div id="faq-answer-{{ section.id }}-{{ forloop.index }}" class="submenuItems"{% if forloop.index == 1 %} style="display: block;"{% endif %}>
                         <div class="submenu-content jky-text-base">{{block.settings.faq_content | newline_to_br}}</div>
-                    </ul>
+                    </div>
                 </li>
             {% endfor %}
         </ul>
@@ -246,9 +246,14 @@
             class="z-button-fill-middle"
             data-more="{{'general.action_text.view_more' | t}}"
             data-less="{{'general.action_text.view_less' | t}}"
+            role="button"
+            tabindex="0"
+            aria-expanded="false"
+            aria-pressed="false"
+            aria-label="{{'general.action_text.view_more' | t}}"
         >
             <span data-text>{{'general.action_text.view_more' | t}}</span>
-            <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base"></jds-icon>
+            <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right text-base" aria-hidden="true"></jds-icon>
         </div>
     </div>
 </div>
@@ -276,6 +281,16 @@
             const handler = this.dropdown.bind(this);
             dropdown.__accordionDropdownHandler = handler;
             dropdown.addEventListener('click', handler);
+            const keyHandler = function(e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    dropdown.click();
+                }
+            };
+            if (!dropdown.__accordionKeyHandler) {
+                dropdown.__accordionKeyHandler = keyHandler;
+                dropdown.addEventListener('keydown', keyHandler);
+            }
         });
     };
 
@@ -349,13 +364,16 @@
         const current = event.currentTarget;
         const next = current?.nextElementSibling;
         this.slideToggle(next);
-        current?.parentElement?.classList.toggle('open');
+        const isOpen = current?.parentElement?.classList.toggle('open');
+        current?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 
         if (!this.multiple) {
             this.el.querySelectorAll('.submenuItems').forEach((item) => {
                 if (item === next) return;
                 this.slideUp(item);
                 item.parentElement?.classList.remove('open');
+                const link = item.parentElement?.querySelector('.dropdownlink');
+                if (link) link.setAttribute('aria-expanded', 'false');
             });
         }
     };
@@ -415,11 +433,24 @@
                     menu.classList.toggle('active', !isActive);
                 });
                 toggleBtn.classList.toggle('active', !isActive);
+                toggleBtn.setAttribute('aria-expanded', !isActive ? 'true' : 'false');
+                toggleBtn.setAttribute('aria-pressed', !isActive ? 'true' : 'false');
+                toggleBtn.setAttribute('aria-label', !isActive ? viewText : moreText);
                 if (textDOM) textDOM.textContent = isActive ? moreText : viewText;
             };
 
             toggleBtn.__faqToggleHandler = toggleHandler;
             toggleBtn.addEventListener('click', toggleHandler);
+            const keyHandler = function(e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault();
+                    toggleBtn.click();
+                }
+            };
+            if (!toggleBtn.__faqKeyHandler) {
+                toggleBtn.__faqKeyHandler = keyHandler;
+                toggleBtn.addEventListener('keydown', keyHandler);
+            }
         }
 
         if (sectionRoot.querySelector('.faq-main .swiper-thumbs')) {
@@ -427,6 +458,34 @@
                 slidesPerView: 'auto',
                 freeMode: true,
                 clickable: true,
+                // Swiper A11y 默认使用 role="group"；分类项是 tab，必须保留 tab 语义。
+                a11y: {
+                    slideRole: 'tab',
+                },
+            });
+
+            const syncCategoryTabs = function(activeIndex) {
+                sectionRoot.querySelectorAll(".faq-main .swiper-thumbs .swiper-slide").forEach((tab, idx) => {
+                    const isActive = idx === activeIndex;
+                    // Swiper 更新/重建后防御性恢复合法的 tab + aria-selected 组合。
+                    tab.setAttribute('role', 'tab');
+                    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    tab.setAttribute('tabindex', isActive ? '0' : '-1');
+                });
+            };
+
+            syncCategoryTabs(0);
+
+            sectionRoot.querySelectorAll(".faq-main .swiper-thumbs .swiper-slide").forEach((tab, idx) => {
+                if (tab.__faqCateKeyHandler) return;
+                const keyHandler = function(e) {
+                    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                        e.preventDefault();
+                        swiperFaqCate.slideTo(idx);
+                    }
+                };
+                tab.__faqCateKeyHandler = keyHandler;
+                tab.addEventListener('keydown', keyHandler);
             });
 
             new Swiper(sectionIdNoSpace + ".section-faq-withbanner .faq-swiper-main", {
@@ -441,7 +500,13 @@
                             menu.classList.remove('active');
                         });
                         toggleBtn?.classList.remove('active');
+                        if (toggleBtn) {
+                            toggleBtn.setAttribute('aria-expanded', 'false');
+                            toggleBtn.setAttribute('aria-pressed', 'false');
+                            toggleBtn.setAttribute('aria-label', moreText);
+                        }
                         if (textDOM) textDOM.textContent = moreText;
+                        syncCategoryTabs(this.activeIndex);
                         updateToggleBtnDisplay();
                     }
                 },

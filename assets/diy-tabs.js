@@ -1,1 +1,574 @@
-document.addEventListener("DOMContentLoaded",(function(){const t=window.innerWidth<1024,e=document.querySelector(".product-tabs-box"),s="column"===e?.getAttribute("a_mode_type"),i=()=>document.querySelectorAll(".subnav-list .navli");function o(t=0){document.querySelectorAll(".produc-detail--contetn_item").forEach(((e,s)=>{e.style.height=s===t?"max-content":"0px"}))}function r(t="auto"){const e=document.querySelector(".produc-detail--contetn_item"),s=document.querySelector(".product-tabs-container");if(!e||!s)return;const i=e.getBoundingClientRect().top+window.scrollY-s.offsetHeight;window.scrollTo({top:i,behavior:t})}if(!t){function n(){const t=document.querySelector(".subnav-list .slider-main"),e=document.querySelector(".subnav-list .navli.active");t&&e&&(t.style.width=`${e.offsetWidth}px`,t.style.left=`${e.offsetLeft}px`)}!location.hash&&o(0),n(),i().forEach(((t,e)=>{t.addEventListener("click",(function(){i().forEach((t=>t.classList.remove("active"))),t.classList.add("active"),n();const c=e;if(s){const t=document.querySelectorAll(".inner--container_column .produc-detail--contetn_item")[c];if(!t)return;const e=t.getBoundingClientRect(),s=document.querySelector(".product-tabs-container"),i=s?s.offsetHeight:0,o=e.top+window.scrollY-i;window.scrollTo({top:o,behavior:"smooth"})}else{o(c);const t=document.querySelector(".produc-detail--content .inner--container");t&&t.style.setProperty("--translate-active",c),r()}l();const a=this.getAttribute("data-cate");a&&history.pushState(null,null,`#${a}`)}))})),setTimeout((()=>function(){const t=location.hash.replace("#","");let e="";if(e=location.hash&&-1!==t.indexOf("product_tab_")?t:null,e){const t=document.querySelector(`.product-tabs-container .navli[data-cate="${e}"]`);t&&t.click()}}()),200),document.addEventListener("variantChangeEvent",(t=>{if(t.detail&&t.detail.variant){const e=t.detail.variant.option1;document.querySelectorAll(".product-detail-variants .product-tabs-container .product-name").forEach((t=>{t.textContent=e})),document.querySelectorAll(".product-detail-variants .product-tabs-container .subnav-list .navli").forEach((t=>{t.setAttribute("data-ga-params-content",e)}))}}))}function l(){const o=e;function r(){const e=document.querySelector(".inner--container");if(!e)return;const r=function(t){const e=window.getComputedStyle(t);return Number(e.getPropertyValue("--translate-active"))||0}(e),l=document.querySelectorAll(".produc-detail--contetn_item")[r],c=Array.from(l.querySelectorAll(".product-block-section")),a=window.innerWidth<1024,u=c.find((t=>{const e=a?45:65,{top:s,bottom:i}=t.getBoundingClientRect();return s<e&&i>e}));if(s){const e=document.querySelector(".inner--container_column");if(!e)return;const s=Array.from(e.querySelectorAll(".produc-detail--contetn_item")).find((t=>{const e=a?25:65,{top:s,bottom:i}=t.getBoundingClientRect();return s<e&&i>e}));if(s){const e=i();try{const i=Array.from(s.parentElement.children).indexOf(s);e.forEach((t=>t.classList.remove("active"))),e[i]&&e[i].classList.add("active"),!t&&n();const o=document.querySelector(".product-tabs-container jky-tabs");if(o&&t){o.querySelectorAll(".jky-tabs-item").forEach((t=>{t.classList.remove("curr_tab","active")}));const t=o.querySelectorAll(".jky-tabs-item");t[i]&&t[i].classList.add("active","curr_tab"),o?.setTabsUnderline()}}catch(s){e.forEach((t=>t.classList.remove("active"))),!t&&n()}}}if(u)if(a&&u.dataset.invertMobile){const t="true"===u.dataset.invertMobile;o.classList.toggle("inverted",t)}else u.dataset.invert?o.classList.add("inverted"):o.classList.remove("inverted");else o.classList.remove("inverted")}return window.addEventListener("scroll",r,{passive:!0}),r(),function(){window.removeEventListener("scroll",r)}}!customElements.get("jky-tabs")&&t&&customElements.define("jky-tabs",class extends HTMLElement{constructor(){super(),this.selectors={container:this.querySelector(".jky-tabs-scroll-inner"),next:this.querySelector(".next-action"),next_btn:this.querySelector(".next-action"),prev:this.querySelector(".prev-action"),prev_btn:this.querySelector(".prev-action")},this.isProdctTab=!this.getAttribute("data-type"),this.dragging=!1,this.curYPos=0,this.curXPos=0,this.isMobile=window.innerWidth<1024,this.onmousedown_event=this.isMobile?"ontouchstart":"onmousedown",this.onmouseup_event=this.isMobile?"touchend":"onmouseup",this.onmousemove_event=this.isMobile?"touchmove":"mousemove",this.init(),this.scrolling=!1}init(){this.move(),this.setTabsUnderline();let t=this;t.isProdctTab&&!s&&o(0),this.querySelectorAll(".jky-tabs-item").forEach(((e,i)=>{e.addEventListener("click",(n=>{if((this.endtime-this.startime<300||!n.pointerType)&&(this.querySelectorAll(".jky-tabs-item").forEach((t=>{t.classList.remove("curr_tab","active")})),e.classList.add("active","curr_tab"),this.setTabsUnderline(),i===this.querySelectorAll(".jky-tabs-item").length-1&&(this.selectors.next.classList.add("unvisible"),this.selectors.prev.classList.remove("unvisible")),0===i&&(this.selectors.prev.classList.add("unvisible"),this.selectors.next.classList.remove("unvisible")),t.isProdctTab)){if(t.slideToVisiable(e),l(),s){const e=document.querySelectorAll(".inner--container_column .produc-detail--contetn_item")[i];if(!e||t.scrolling)return;t.scrolling=!0;const s=e.getBoundingClientRect(),o=document.querySelector(".product-tabs-container"),r=o?o.offsetHeight:0,n=s.top+window.scrollY-r+50;window.scrollTo({top:n,behavior:"smooth"}),setTimeout((()=>{t.scrolling=!1}),250)}else{const t=document.querySelector(".produc-detail--content .inner--container");t&&t.style.setProperty("--translate-active",i),o(i),r()}const n=e.getAttribute("data-cate");n&&history.pushState(null,null,`#${n}`)}}))})),this.selectors.next_btn.addEventListener("click",(()=>{const t=this.querySelector(".jky-tabs-item.curr_tab").nextElementSibling;if(!t||!t.classList.contains("jky-tabs-item"))return;const e=this.querySelector(".jky-tabs-scroll"),s=this.isCloserToLeftOrRight(t,e),i=this.isElementInsideParent(t,e);setTimeout((()=>{const e=Array.from(t.parentElement.children).indexOf(t);e===this.querySelectorAll(".jky-tabs-item").length-1&&(this.selectors.next.classList.add("unvisible"),this.selectors.prev.classList.remove("unvisible")),0===e&&(this.selectors.prev.classList.add("unvisible"),this.selectors.next.classList.remove("unvisible")),this.querySelectorAll(".jky-tabs-item").forEach((t=>{t.classList.remove("curr_tab")})),t.classList.add("curr_tab")}),120),i||(this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="smooth"})),setTimeout((()=>{this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="unset"}))}),200),1===s.dir?this.selectors.container.scrollLeft=this.selectors.container.scrollLeft-s.value+60:requestAnimationFrame((()=>{this.selectors.container.scrollLeft=this.selectors.container.scrollLeft+s.value})))})),this.selectors.prev_btn.addEventListener("click",(()=>{const t=this.querySelector(".jky-tabs-item.curr_tab").previousElementSibling;if(!t||!t.classList.contains("jky-tabs-item"))return;if(!t)return;const e=this.querySelector(".jky-tabs-scroll"),s=this.isCloserToLeftOrRight(t,e),i=this.isElementInsideParent(t,e);setTimeout((()=>{const e=Array.from(t.parentElement.children).indexOf(t);e===this.querySelectorAll(".jky-tabs-item").length-1&&(this.selectors.next.classList.add("unvisible"),this.selectors.prev.classList.remove("unvisible")),0===e&&(this.selectors.prev.classList.add("unvisible"),this.selectors.next.classList.remove("unvisible")),this.querySelectorAll(".jky-tabs-item").forEach((t=>{t.classList.remove("curr_tab")})),t.classList.add("curr_tab")}),120),i||(this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="smooth"})),setTimeout((()=>{this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="unset"}))}),200),1===s.dir?this.selectors.container.scrollLeft=this.selectors.container.scrollLeft-s.value:this.selectors.container.scrollLeft=this.selectors.container.scrollLeft+s.value-60)})),this.isProdctTab&&setTimeout((()=>{this.handleHash()}),200)}slideToVisiable(t){const e=this.querySelector(".jky-tabs-scroll"),s=this.isCloserToLeftOrRight(t,e);this.isElementInsideParent(t,e)||(this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="smooth"})),setTimeout((()=>{this.querySelectorAll(".jky-tabs-scroll-inner").forEach((t=>{t.style.scrollBehavior="unset"}))}),200),1===s.dir?this.selectors.container.scrollLeft=this.selectors.container.scrollLeft-s.value:requestAnimationFrame((()=>{this.selectors.container.scrollLeft=this.selectors.container.scrollLeft+s.value})))}setTabsUnderline(){const t=this.querySelector(".jky-tabs-slideline .jky-tabs-slideline--inner"),e=this.querySelector(".jky-tabs-item.active");t&&e&&(t.style.width=e.offsetWidth+"px",t.style.left=e.offsetLeft+"px")}isCloserToLeftOrRight(t,e){var s=t.getBoundingClientRect(),i=e.getBoundingClientRect();return s.x-i.x<0?{dir:-1,value:s.x-i.x}:{dir:1,value:i.right-s.right}}isElementInsideParent(t,e){var s=t.getBoundingClientRect(),i=e.getBoundingClientRect();return s.left>=i.left&&s.top>=i.top&&s.right<=i.right&&s.bottom<=i.bottom}move(){let t=this,e=this.selectors.container,s=this.selectors.container;t.startime=0,t.endtime=0,t.onselectstart=function(){return!1};let i=0,o=0,r=0,n=0,l=0,c=0,a=null,u=null;function d(s){n=t.isMobile?s.touches[0].clientX:s.clientX,e.scrollLeft=i+(o-n),e.scrollWidth<=e.scrollLeft+e.clientWidth&&e.scrollLeft>0&&(t.selectors.next.classList.add("unvisible"),t.selectors.prev.classList.remove("unvisible")),e.scrollLeft<=0&&(t.selectors.prev.classList.add("unvisible"),t.selectors.next.classList.remove("unvisible"))}s.onmouseleave=function(){s.removeEventListener(t.onmousemove_event,d)},s[t.onmousedown_event]=function(s){t.startime=s.timeStamp,i=e.scrollLeft,o=t.isMobile?s.touches[0].clientX:s.clientX,r=o,n=o,clearInterval(u),u=setInterval((function(){l=Math.abs(n-r),c=n>r?-1:1,r=n}),50),this.addEventListener(t.onmousemove_event,d)},s[t.onmouseup_event]=function(i){let o=0;clearInterval(u),clearInterval(a),o=l,a=setInterval((function(){e.scrollLeft=e.scrollLeft+o*c,o*=.875,Math.abs(o)<1&&clearInterval(a)}),15),s.removeEventListener(t.onmousemove_event,d),t.endtime=i.timeStamp}}handleHash(){if(!this.isProdctTab)return;const t=location.hash.replace("#","");let e="";if(e=location.hash&&-1!==t.indexOf("product_tab_")?t:null,e){const t=this.querySelector(`.jky-tabs-item[data-cate="${e}"]`);t&&t.click()}}}),setTimeout((()=>l()),200)}));
+document.addEventListener('DOMContentLoaded', function() {
+    const tabs_is_mobile = window.innerWidth < 1024;
+    const productTabsBox = document.querySelector(".product-tabs-box");
+    const type_column = productTabsBox?.getAttribute("a_mode_type")  === "column";
+
+    const getItems = () => document.querySelectorAll('.produc-detail--contetn_item');
+    const getTabs = () => document.querySelectorAll('.subnav-list .navli');
+    
+    function initItemsHeight(index = 0) {
+        getItems().forEach((el, i) => {
+            el.style.height = i === index ? 'max-content' : '0px';
+        });
+    }
+
+    function scrollToTopOfTabs(behavior = 'auto') {
+        const firstItem = document.querySelector('.produc-detail--contetn_item');
+        const tabsContainer = document.querySelector('.product-tabs-container');
+        if (!firstItem || !tabsContainer) return;
+
+        const scrollTop = firstItem.getBoundingClientRect().top + window.scrollY - tabsContainer.offsetHeight;
+        window.scrollTo({ top: scrollTop, behavior });
+    }
+
+    if(!tabs_is_mobile) {
+        !location.hash && initItemsHeight(0);
+
+        function setTabsUnderline() {
+            const tabs_under = document.querySelector('.subnav-list .slider-main');
+            const active_tab = document.querySelector('.subnav-list .navli.active');
+            if (!tabs_under || !active_tab) return;
+            tabs_under.style.width = `${active_tab.offsetWidth}px`
+            tabs_under.style.left = `${active_tab.offsetLeft}px`
+        }
+        setTabsUnderline()
+
+        getTabs().forEach((tab, idx) => {
+            tab.addEventListener('click', function () {
+                getTabs().forEach(el => el.classList.remove('active'));
+                tab.classList.add('active');
+                setTabsUnderline();
+
+                const index = idx;
+                if(!type_column) {
+                    initItemsHeight(index);
+                    const container = document.querySelector('.produc-detail--content .inner--container');
+                    container && container.style.setProperty('--translate-active', index);
+                    scrollToTopOfTabs();
+                } else {
+                    const contents = document.querySelectorAll('.inner--container_column .produc-detail--contetn_item');
+                    const _content = contents[index];
+                    if (!_content) return;
+
+                    const rect = _content.getBoundingClientRect();
+                    const tabsContainer = document.querySelector('.product-tabs-container');
+                    const needNavHeight = tabsContainer ? tabsContainer.offsetHeight : 0;
+
+                    const scrollY = rect.top + window.scrollY - needNavHeight;
+
+                    window.scrollTo({
+                        top: scrollY,
+                        behavior: 'smooth' // 对应 200ms
+                    });
+                }
+                invertNavigation();
+
+                const cate = this.getAttribute('data-cate');
+                cate && history.pushState(null, null, `#${cate}`);
+            })
+        })
+
+        function handleHash() {
+            const hash = location.hash.replace("#", "");
+            let target = ''
+            if(!location.hash || hash.indexOf("product_tab_") === -1) {
+                target = null
+            } else {
+                target = hash
+            }
+
+            if (target) {
+                const el = document.querySelector(`.product-tabs-container .navli[data-cate="${target}"]`);
+                el && el.click();
+            }
+        }
+        setTimeout(() => handleHash(), 200)
+
+        document.addEventListener('variantChangeEvent', (e) => {
+            if(e.detail && e.detail.variant) {
+                const value = e.detail.variant.option1;
+                const nameEls = document.querySelectorAll('.product-detail-variants .product-tabs-container .product-name');
+                nameEls.forEach((nameEl) => {
+                    nameEl.textContent = value;
+                })
+
+                document.querySelectorAll('.product-detail-variants .product-tabs-container .subnav-list .navli').forEach(el => {
+                    el.setAttribute('data-ga-params-content', value);
+                });
+            }
+        });
+    }
+
+    if (!customElements.get('jky-tabs') && tabs_is_mobile) {
+        customElements.define('jky-tabs', class JkyTabs extends HTMLElement {
+            constructor() {
+                super();
+                this.selectors = {
+                    container: this.querySelector(".jky-tabs-scroll-inner"),
+                    next: this.querySelector(".next-action"),
+                    next_btn: this.querySelector(".next-action"),
+                    prev: this.querySelector(".prev-action"),
+                    prev_btn: this.querySelector(".prev-action")
+                }
+                this.isProdctTab = !this.getAttribute('data-type')
+                this.dragging = false
+                this.curYPos = 0
+                this.curXPos = 0
+                this.isMobile = window.innerWidth < 1024;
+                this.onmousedown_event = this.isMobile ? 'ontouchstart' : 'onmousedown'
+                this.onmouseup_event = this.isMobile ? 'touchend' : 'onmouseup'
+                this.onmousemove_event = this.isMobile ? 'touchmove' : 'mousemove'
+                this.init()
+                this.scrolling = false
+            }
+
+            init() {
+                this.move()
+                this.setTabsUnderline()
+
+                let this_ = this
+
+                // 商详页，左右切换模式时，初始更新高度
+                if(this_.isProdctTab && !type_column) {
+                    initItemsHeight(0);
+                }
+
+                this.querySelectorAll(".jky-tabs-item").forEach((item, index) => {
+                    item.addEventListener("click", (e) => {
+                        // 区分拖拽和点击操作
+                        if(this.endtime - this.startime < 300 || !e.pointerType) {
+                            this.querySelectorAll('.jky-tabs-item').forEach(el => {
+                                el.classList.remove('curr_tab', 'active');
+                            });
+                            item.classList.add("active", "curr_tab")
+                            this.setTabsUnderline()
+
+                            if(index === this.querySelectorAll(".jky-tabs-item").length - 1) {
+                                this.selectors.next.classList.add("unvisible")
+                                this.selectors.prev.classList.remove("unvisible")
+                            }
+
+                            if(index === 0) {
+                                this.selectors.prev.classList.add("unvisible")
+                                this.selectors.next.classList.remove("unvisible")
+                            }
+
+                            if(this_.isProdctTab) {
+                                this_.slideToVisiable(item)
+                                invertNavigation()
+
+                                if(!type_column) {
+                                    const container = document.querySelector('.produc-detail--content .inner--container');
+                                    container && container.style.setProperty('--translate-active', index);
+                                    initItemsHeight(index);
+                                    scrollToTopOfTabs();
+                                } else {
+                                    const contents = document.querySelectorAll(".inner--container_column .produc-detail--contetn_item");
+                                    const _content = contents[index]
+                                    if(!_content || this_.scrolling) return
+                                    this_.scrolling = true
+                                    const rect = _content.getBoundingClientRect()
+
+                                    const tabsContainer = document.querySelector('.product-tabs-container');
+                                    const needNavHeight = tabsContainer ? tabsContainer.offsetHeight : 0;
+                                    const scrollY = rect.top + window.scrollY - needNavHeight + 50;
+                                    window.scrollTo({
+                                        top: scrollY,
+                                        behavior: 'smooth'
+                                    });
+                                    setTimeout(() => { this_.scrolling = false }, 250);
+                                }
+
+                                const cate = item.getAttribute('data-cate');
+                                cate && history.pushState(null, null, `#${cate}`);
+                            }
+                        }
+                    })
+                })
+
+                this.selectors.next_btn.addEventListener("click", () => {
+                    const active_tab = this.querySelector(".jky-tabs-item.curr_tab")
+                    const next_tab = active_tab.nextElementSibling;
+                    if(!next_tab || !next_tab.classList.contains("jky-tabs-item")) return;
+                    const scrollEl = this.querySelector('.jky-tabs-scroll');
+                    const dirConfig = this.isCloserToLeftOrRight(next_tab, scrollEl);
+                    const isIn = this.isElementInsideParent(next_tab, scrollEl);
+
+                    setTimeout(() => {
+                        const index = Array.from(next_tab.parentElement.children).indexOf(next_tab);
+                        if(index === this.querySelectorAll(".jky-tabs-item").length - 1) {
+                            this.selectors.next.classList.add("unvisible")
+                            this.selectors.prev.classList.remove("unvisible")
+                        }
+
+                        if(index === 0) {
+                            this.selectors.prev.classList.add("unvisible")
+                            this.selectors.next.classList.remove("unvisible")
+                        }
+
+                        this.querySelectorAll('.jky-tabs-item').forEach(el => {
+                            el.classList.remove('curr_tab');
+                        });
+                        next_tab.classList.add("curr_tab")
+                    }, 120);
+                    if(isIn) return
+                    this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                        el.style.scrollBehavior = 'smooth';
+                    });
+                    setTimeout(() => {
+                        this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                            el.style.scrollBehavior = 'unset';
+                        });
+                    }, 200);
+
+                    // 目标tab超出可视容器范围
+                    if(dirConfig.dir === 1) { // 右边界
+                        this.selectors.container.scrollLeft = this.selectors.container.scrollLeft - dirConfig.value + 60
+                    } else {
+                        requestAnimationFrame(() => {
+                            this.selectors.container.scrollLeft = this.selectors.container.scrollLeft + dirConfig.value
+                        })
+                    }
+                })
+
+                this.selectors.prev_btn.addEventListener("click", () => {
+                    const active_tab = this.querySelector(".jky-tabs-item.curr_tab")
+                    const prev_tab = active_tab.previousElementSibling;
+                    if(!prev_tab || !prev_tab.classList.contains("jky-tabs-item")) return;
+                    if(!prev_tab) return;
+                    const scrollEl = this.querySelector('.jky-tabs-scroll');
+                    const dirConfig = this.isCloserToLeftOrRight(prev_tab, scrollEl);
+                    const isIn = this.isElementInsideParent(prev_tab, scrollEl);
+
+                    setTimeout(() => {
+                        const index = Array.from(prev_tab.parentElement.children).indexOf(prev_tab);
+                        if(index === this.querySelectorAll(".jky-tabs-item").length - 1) {
+                            this.selectors.next.classList.add("unvisible")
+                            this.selectors.prev.classList.remove("unvisible")
+                        }
+                        if(index === 0) {
+                            this.selectors.prev.classList.add("unvisible")
+                            this.selectors.next.classList.remove("unvisible")
+                        }
+
+                        this.querySelectorAll('.jky-tabs-item').forEach(el => {
+                            el.classList.remove('curr_tab');
+                        });
+                        prev_tab.classList.add("curr_tab")
+                    }, 120);
+                    if(isIn) return
+                    this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                        el.style.scrollBehavior = 'smooth';
+                    });
+                    setTimeout(() => {
+                        this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                            el.style.scrollBehavior = 'unset';
+                        });
+                    }, 200);
+                    // 目标tab超出可视容器范围
+                    if(dirConfig.dir === 1) { // 右边界
+                        this.selectors.container.scrollLeft = this.selectors.container.scrollLeft - dirConfig.value
+                    } else {
+                        this.selectors.container.scrollLeft = this.selectors.container.scrollLeft + dirConfig.value - 60
+                    }
+                })
+
+                if(this.isProdctTab) {
+                    setTimeout(() => {
+                        this.handleHash()
+                    }, 200)
+                }
+            }
+
+            slideToVisiable(next_tab) {
+                const scrollEl = this.querySelector('.jky-tabs-scroll');
+                const dirConfig = this.isCloserToLeftOrRight(next_tab, scrollEl);
+                const isIn = this.isElementInsideParent(next_tab, scrollEl);
+
+                // 目标tab超出可视容器范围
+                if(isIn) return
+                this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                    el.style.scrollBehavior = 'smooth';
+                });
+                setTimeout(() => {
+                    this.querySelectorAll('.jky-tabs-scroll-inner').forEach(el => {
+                        el.style.scrollBehavior = 'unset';
+                    });
+                }, 200);
+
+                if (dirConfig.dir === 1) { // 右边界
+                    this.selectors.container.scrollLeft = this.selectors.container
+                        .scrollLeft - dirConfig.value
+                } else {
+                    requestAnimationFrame(() => {
+                        this.selectors.container.scrollLeft = this.selectors
+                            .container.scrollLeft + dirConfig.value
+                    })
+                }
+            }
+
+            setTabsUnderline() {
+                const tabs_under = this.querySelector('.jky-tabs-slideline .jky-tabs-slideline--inner');
+                const active_tab = this.querySelector('.jky-tabs-item.active');
+                if (!tabs_under || !active_tab) return;
+                tabs_under.style.width = active_tab.offsetWidth + 'px';
+                tabs_under.style.left = active_tab.offsetLeft + 'px';
+            }
+
+            isCloserToLeftOrRight(element, parentElement) { // 判断元素靠近左边界还是右边界
+                var elementRect = element.getBoundingClientRect();
+                var parentRect = parentElement.getBoundingClientRect();
+
+                if (elementRect.x - parentRect.x < 0) {
+                    return {
+                        dir: -1,
+                        value: elementRect.x - parentRect.x
+                    }
+                } else {
+                    return {
+                        dir: 1,
+                        value: parentRect.right - elementRect.right
+                    }
+                }
+            }
+            isElementInsideParent(element, parentElement) { // 判断元素是否在内部
+                var elementRect = element.getBoundingClientRect();
+                var parentRect = parentElement.getBoundingClientRect();
+
+                var isInside = (
+                    elementRect.left >= parentRect.left &&
+                    elementRect.top >= parentRect.top &&
+                    elementRect.right <= parentRect.right &&
+                    elementRect.bottom <= parentRect.bottom
+                );
+                return isInside;
+            }
+            move() {
+                let doc = this;
+                let html = this.selectors.container;
+                let content = this.selectors.container;
+                doc.startime = 0
+                doc.endtime = 0
+                // 禁止选中文字
+                doc.onselectstart = function () { return false; };
+
+                let startScroll = 0;
+                let startX = 0;
+                let previousX = 0; // 保存上一次的clientX坐标
+                let currentX = 0; // 获取每次移动的位置
+                let velocity = 0; // 控制速度
+                let direction = 0; // 控制左右滑动
+                let momentum = 0.875; // 控制滑动距离
+                let momentumInterval = null;
+                let velocityInterval = null;
+
+                /**
+                    * 鼠标移动事件
+                    **/
+                function f(event) {
+                    // 获取每次移动的位置
+                    currentX = doc.isMobile ? event.touches[0].clientX : event.clientX;
+                    html.scrollLeft = startScroll + (startX - currentX);
+
+                    if(html.scrollWidth <= html.scrollLeft + html.clientWidth  && html.scrollLeft > 0) { // 滚动到最右边
+                        doc.selectors.next.classList.add("unvisible")
+                        doc.selectors.prev.classList.remove("unvisible")
+                    }
+
+                    if(html.scrollLeft <= 0) { // 滚动到最左边
+                        doc.selectors.prev.classList.add("unvisible")
+                        doc.selectors.next.classList.remove("unvisible")
+                    }
+                }
+
+                /**
+                    * 鼠标离开.content
+                    **/
+                content.onmouseleave = function () {
+                    /**
+                        * 移除.content的鼠标移动事件
+                        * @see f
+                        **/
+                    content.removeEventListener(doc.onmousemove_event, f);
+
+                };
+
+                /**
+                    * 鼠标点击事件
+                    **/
+                content[doc.onmousedown_event] = function (event) {
+                    doc.startime = event.timeStamp
+
+                    startScroll = html.scrollLeft;
+                    startX = doc.isMobile ? event.touches[0].clientX : event.clientX;
+
+                    previousX = startX;
+                    currentX = startX;
+                    clearInterval(velocityInterval);
+                    velocityInterval = setInterval(function () {
+                        // previousX保存上一次移动鼠标的clientX值
+                        // 慢速移动时currentX与previousX数值相同或者差值较小（慢速移动鼠标一直在一个点上）
+                        // 快速滑动时鼠标左滑previousX大于currentX，右滑currentX大于previousX
+                        // 原理：当快速移动时，松开鼠标的时候已经不在当时点击的点位上，50毫秒后就出现了2个变量的数值差
+                        // 原因：鼠标移动时，不会存储所有的移动信息。尤其是在快速移动鼠标时
+                        velocity = Math.abs(currentX - previousX);
+
+                        // 正负数转换用于控制左右滑动
+                        // 左滑动为正数，右滑动为负数
+                        direction = currentX > previousX ? -1 : 1;
+
+                        previousX = currentX;
+                    }, 50);
+
+                    /**
+                        * .content添加鼠标移动事件
+                        * @see f
+                        **/
+                    this.addEventListener(doc.onmousemove_event, f);
+                };
+
+                /**
+                    * 松开鼠标事件
+                    **/
+                content[doc.onmouseup_event] = function (event) {
+                    let num = 0;
+                    clearInterval(velocityInterval);
+                    clearInterval(momentumInterval);
+                    num = velocity;
+                    // 鼠标松开后开始执行滑动
+                    momentumInterval = setInterval(function () {
+                        // 滑动距离
+                        // 滑动距离依次减小
+                        html.scrollLeft = html.scrollLeft + num * direction;
+
+                        // 数值依次减小
+                        num *= momentum;
+
+                        // 小于1销毁定时器，滑动结束
+                        if (Math.abs(num) < 1) {
+                            clearInterval(momentumInterval);
+                        }
+                    }, 15);
+
+                    /**
+                        * 移除.content的鼠标移动事件
+                        * @see f
+                        **/
+                    content.removeEventListener(doc.onmousemove_event, f);
+                    doc.endtime = event.timeStamp
+                };
+            }
+
+            handleHash() {
+                if(!this.isProdctTab) return
+                const hash = location.hash.replace("#", "");
+                let target = ''
+                if(!location.hash || hash.indexOf("product_tab_") === -1) {
+                    target = null
+                } else {
+                    target = hash
+                }
+                if (target) {
+                    const el = this.querySelector(`.jky-tabs-item[data-cate="${target}"]`);
+                    el && el.click();
+                }
+            }
+        })
+    }
+
+    // 深色浅色块交叉
+    function getPro(element) {
+        const style = window.getComputedStyle(element);
+        const index = Number(style.getPropertyValue('--translate-active')) || 0;
+        return index
+    }
+    function invertNavigation() {
+        const nav = productTabsBox;
+
+        function didChangeViewport() {
+            const ele = document.querySelector(".inner--container")
+            if (!ele) return
+
+            const index = getPro(ele)
+            const doc = document.querySelectorAll('.produc-detail--contetn_item')[index];
+            const elements = Array.from(doc.querySelectorAll(".product-block-section"));
+            const isMobile = window.innerWidth < 1024;
+
+            const slide = elements.find((element) => {
+                const MARGIN = isMobile ? 45.0 : 65.0;
+                const {
+                    top,
+                    bottom
+                } = element.getBoundingClientRect();
+                return top < MARGIN && bottom > MARGIN;
+            });
+
+            if(type_column) {
+                const innerDom = document.querySelector(".inner--container_column")
+                if(!innerDom) return
+                const contents = Array.from(innerDom.querySelectorAll(".produc-detail--contetn_item"));
+                const curr_content = contents.find((element) => {
+                    const MARGIN = isMobile ? 25.0 : 65.0;
+                    const {
+                        top,
+                        bottom
+                    } = element.getBoundingClientRect();
+                    return top < MARGIN && bottom > MARGIN;
+                });
+
+                if(curr_content) {
+                    const tabs = getTabs();
+                    try {
+                        const index = Array.from(curr_content.parentElement.children).indexOf(curr_content);
+                        tabs.forEach(el => el.classList.remove('active'));
+                        if (tabs[index]) {
+                            tabs[index].classList.add('active');
+                        }
+
+                        !tabs_is_mobile && setTabsUnderline()
+
+                        const product_tabs = document.querySelector(".product-tabs-container jky-tabs")
+                        if(product_tabs && tabs_is_mobile) {
+                            product_tabs.querySelectorAll('.jky-tabs-item').forEach(el => {
+                                el.classList.remove('curr_tab', 'active');
+                            });
+
+                            const items = product_tabs.querySelectorAll('.jky-tabs-item');
+                            if (items[index]) {
+                                items[index].classList.add('active', 'curr_tab');
+                            }
+                            product_tabs?.setTabsUnderline()
+                        }
+                    } catch(e) {
+                        tabs.forEach(el => el.classList.remove('active'));
+                        !tabs_is_mobile && setTabsUnderline()
+                    }
+                }
+            }
+
+            if (slide) {
+                if (isMobile && slide.dataset.invertMobile) {
+                    const shouldInvertMobile = slide.dataset.invertMobile === "true";
+                    nav.classList.toggle("inverted", shouldInvertMobile);
+                } else {
+                    if(slide.dataset.invert) {
+                        nav.classList.add("inverted")
+                    } else {
+                        nav.classList.remove("inverted")
+                    }
+                }
+            } else {
+                nav.classList.remove("inverted")
+            }
+        }
+
+        window.addEventListener("scroll", didChangeViewport, { passive: true });
+        didChangeViewport();
+
+        return function destroyInvertNavigation() {
+            window.removeEventListener("scroll", didChangeViewport);
+        };
+    };
+    setTimeout(() => invertNavigation(), 200)
+    // 深色浅色块交叉
+})

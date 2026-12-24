@@ -1,0 +1,108 @@
+{%- doc -%}
+  数量选择器。
+  可用于pdp页面、购物车页面。
+
+  @param {object} product - 用于渲染数量选择器的商品
+  @param {object} [variant] - 使用的特定商品变体（用于购物车商品），如未提供则使用 selected_or_first_available_variant
+  @param {number} [in_cart_quantity] - 购物车中的数量，用于设置input值
+  @param {number} [line_index] - 购物车中的行索引，用于购物车页面的渲染，如未提供则使用默认组件
+  @param {string} [class] - custom class for the quantity selector, optional
+  @param {boolean} [can_update_quantity] - 是否可更新数量，默认为 true
+  @param {number} [min] - 覆盖最小数量（例如，快速订单列表中为 0）
+  @param {block} [block] - The block object, used for Shopify editor attributes.
+  @param {string} [wrapper_class] - 自定义包装器类名，用于范围覆盖块级CSS变量，以允许表面级样式覆盖它们。
+{%- enddoc -%}
+
+{%- liquid
+  if variant
+    assign variant = variant
+  else
+    assign variant = product.selected_or_first_available_variant
+  endif
+
+  if min != null
+    assign min_quantity = min
+  else
+    assign min_quantity = variant.quantity_rule.min | default: 1
+  endif
+-%}
+
+<div {% if block %}{{block.shopify_attributes}}{% endif%} class="jky-quantity-selector-wrapper{% if wrapper_class %} {{ wrapper_class }}{% endif %}">
+  <jky-quantity-selector
+    can_update_quantity="{{ can_update_quantity }}"
+    class="jky-quantity-selector {% if can_update_quantity == false %}pointer-events-none {% endif %}inline-flex{% if class %} {{ class }}{% endif %}"
+    data-variant-id="{{ variant.id }}"
+    ref="quantitySelectors[]"
+  >
+    <button
+      class="jky-quantity-button {% if can_update_quantity == false %}opacity-50 {% endif %}jky-quantity-minus flex items-center justify-center h-8 w-9 relative"
+      type="button"
+      name="minus"
+      on:click="/decreaseQuantity"
+      ref="minusButton"
+    >
+        <span class="visually-hidden">{{ 'products.product.quantity.decrease' | t: product.title | escape }}</span>
+            
+        <svg class="pointer-events-none" width="12" height="2" viewBox="0 0 12 2" fill="none">
+            <rect x="0.5" y="0.5" width="11" height="1" stroke="var(--cart-text-main)" />
+        </svg>
+    </button>
+
+    {%-liquid
+      assign max_quantity = 0
+      if variant.inventory_quantity > 0
+        assign max_quantity = variant.inventory_quantity
+      endif
+
+      if variant.quantity_rule.max < max_quantity
+        assign max_quantity = variant.quantity_rule.max
+      endif
+    -%}
+    <input
+      class="jky-quantity-input cart-text-main text-center text-base"
+      type="number"
+      on:blur="/setQuantity"
+      on:keydown="/confirmQuantity"
+      on:focus="/selectInputValue"
+      ref="quantityInput"
+      name="{% if line_index %}updates[]{% else %}quantity{% endif %}"
+      value="{{ in_cart_quantity | default: variant.quantity_rule.min | default: 1 }}"
+      data-cart-quantity="{{ cart | item_count_for_variant: variant.id }}"
+      min="{{ min_quantity }}"
+      data-min="{{ variant.quantity_rule.min | default: 1 }}"
+      aria-live="polite"
+      aria-label="{{ 'products.product.quantity.input_label' | t: product.title | escape }}"
+      {% if line_index %}
+        data-cart-line="{{ line_index | plus: 1 }}"
+      {% endif %}
+      {% if max_quantity > 0 %}
+      max="{{ max_quantity }}"
+      {% endif %}
+      step="{{ variant.quantity_rule.increment | default: 1 }}"
+      {% if can_update_quantity == false or variant.available == false %}
+        disabled
+      {% endif %}
+    >
+
+    <button
+      class="jky-quantity-button {% if can_update_quantity == false %}opacity-30 {% endif %}jky-quantity-plus flex items-center justify-center h-8 w-9 relative"
+      type="button"
+      name="plus"
+      on:click="/increaseQuantity"
+      ref="plusButton"
+      {% if can_update_quantity == false %}
+        disabled
+      {% endif %}
+    >
+        <span class="visually-hidden">{{ 'products.product.quantity.increase' | t: product.title | escape }}</span>
+        <svg class="pointer-events-none" width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <g>
+                <mask id="path-1-inside-1_353_6719" fill="white">
+                <path d="M7 5.25H12V7.25H7V12H5V7.25H0V5.25H5V0H7V5.25Z"/>
+                </mask>
+                <path d="M7 5.25H6V6.25H7V5.25ZM12 5.25H13V4.25H12V5.25ZM12 7.25V8.25H13V7.25H12ZM7 7.25V6.25H6V7.25H7ZM7 12V13H8V12H7ZM5 12H4V13H5V12ZM5 7.25H6V6.25H5V7.25ZM0 7.25H-1V8.25H0V7.25ZM0 5.25V4.25H-1V5.25H0ZM5 5.25V6.25H6V5.25H5ZM5 0V-1H4V0H5ZM7 0H8V-1H7V0ZM7 5.25V6.25H12V5.25V4.25H7V5.25ZM12 5.25H11V7.25H12H13V5.25H12ZM12 7.25V6.25H7V7.25V8.25H12V7.25ZM7 7.25H6V12H7H8V7.25H7ZM7 12V11H5V12V13H7V12ZM5 12H6V7.25H5H4V12H5ZM5 7.25V6.25H0V7.25V8.25H5V7.25ZM0 7.25H1V5.25H0H-1V7.25H0ZM0 5.25V6.25H5V5.25V4.25H0V5.25ZM5 5.25H6V0H5H4V5.25H5ZM5 0V1H7V0V-1H5V0ZM7 0H6V5.25H7H8V0H7Z" fill="var(--cart-text-main)" mask="url(#path-1-inside-1_353_6719)"/>
+            </g>
+        </svg>
+    </button>
+  </jky-quantity-selector>
+</div>

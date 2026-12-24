@@ -42,22 +42,22 @@
   ]
 }
 {% endschema %}
-<div class="article-wrapper {{ section.settings.componentStyle }}">
+<div class="article-wrapper {{ section.settings.componentStyle }}" role="region" {% if section.settings.sectionTitle != blank %}aria-labelledby="article-title-{{ section.id }}"{% endif %}>
   <div class="layer-container section-container">
     <div class="article-box">
-      <div class="title-box">
-        <h2 class="section-title">{{ section.settings.sectionTitle }}</h2>
+      <div class="title-box"{% if section.settings.componentStyle == 'foldable' %} role="button" tabindex="0" aria-expanded="false" aria-controls="article-content-{{ section.id }}" aria-label="{{ section.settings.sectionTitle | escape }}"{% endif %}>
+        <h2 id="article-title-{{ section.id }}" class="section-title">{{ section.settings.sectionTitle }}</h2>
         {% comment %} <i class="iconfont jackery-icon-arrowdown"></i> {% endcomment %}
-        <jds-icon name="arrow-down" class="jackery-icon-arrowdown"></jds-icon>
+        <jds-icon name="arrow-down" class="jackery-icon-arrowdown" aria-hidden="true"></jds-icon>
       </div>
-      <div class="content-box">
+      <div id="article-content-{{ section.id }}" class="content-box"{% if section.settings.componentStyle == 'foldable' %} role="region" aria-label="{{ section.settings.sectionTitle | escape | default: 'Article content' }}"{% endif %}>
         <div class="article-content">{{ section.settings.sectionContent }}</div>
       </div>
     </div>
   </div>
 </div>
 {% if section.settings.componentStyle == 'foldable' %}
-  <script>
+  <script type="module">
     (function() {
       const initArticleComponent = () => {
         const slideUp = (element, duration = 300) => {
@@ -127,12 +127,20 @@
         document.querySelectorAll('.article-component .title-box').forEach((titleBox) => {
           titleBox.addEventListener('click', function () {
             this.classList.toggle('active');
+            const expanded = this.classList.contains('active');
+            this.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             const siblings = Array.from(this.parentElement?.children || []).filter(
               (node) => node !== this && node.classList.contains('content-box')
             );
             siblings.forEach((contentBox) => {
               slideToggle(contentBox);
             });
+          });
+          titleBox.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+              e.preventDefault();
+              this.click();
+            }
           });
         });
       };

@@ -1,0 +1,796 @@
+{%- comment -%}
+  SEO 作者详情页：以当前 metaobject 为数据源，渲染作者资料、文章列表、
+  推荐产品、Newsletter、结构化数据和客户端按批加载。
+{%- endcomment -%}
+{%- comment -%}作者页样式独立维护，避免与博客页和文章页样式互相覆盖。{%- endcomment -%}
+{{ 'section-seo-author-template.css' | asset_url | stylesheet_tag }}
+
+{%- comment -%}
+  数据准备阶段负责字段回退、社媒 URL 校验、文章排序与侧栏显示条件。
+  blogs_total 只用于可见总数，实际卡片与按批加载仍以 blogs 列表为准。
+{%- endcomment -%}
+{%- liquid
+  assign author_object = metaobject
+
+  assign author_name_field = author_object['name']
+  assign author_name = author_name_field.value | default: author_name_field
+  if author_name == blank
+    assign author_name = section.settings.author_name_fallback
+  endif
+
+  assign author_identity_field = author_object['identity']
+  assign author_identity = author_identity_field.value | default: author_identity_field
+  assign author_description_field = author_object['description']
+  assign author_description_value = author_description_field.value | default: author_description_field
+  assign author_avatar_field = author_object['avatar']
+  assign author_avatar = author_avatar_field.value | default: author_avatar_field
+
+  # 普通文章列表来自 blogs；blogs_total 仅覆盖页面上展示的文章总数。
+  assign author_articles_field = author_object['blogs']
+  assign author_articles = author_articles_field.value | default: author_articles_field
+  assign author_articles_count = author_articles_field.value.count | default: author_articles_field.count | default: author_articles.size | default: 0
+  assign author_articles_total = author_articles_count
+  assign author_blogs_total_field = author_object['blogs_total']
+  assign author_blogs_total_value = author_blogs_total_field.value | default: author_blogs_total_field
+
+  if author_blogs_total_value != blank
+    assign author_blogs_total_text = author_blogs_total_value | append: '' | strip
+    assign author_blogs_total_number = author_blogs_total_text | plus: 0
+
+    if author_blogs_total_text == '0' or author_blogs_total_number > 0
+      assign author_articles_total = author_blogs_total_number
+    endif
+  endif
+
+  assign author_articles_sorted = author_articles | sort: 'published_at' | reverse
+  assign articles_per_page = section.settings.articles_per_page
+
+  # 精选文章独立于 blogs 渲染，前四篇组成主布局，超出部分进入下方补充网格。
+  assign author_featured_articles_field = author_object['featured_articles']
+  assign author_featured_articles = author_featured_articles_field.value | default: author_featured_articles_field
+  assign author_featured_articles_count = author_featured_articles_field.value.count | default: author_featured_articles_field.count | default: author_featured_articles.size | default: 0
+  assign author_featured_layout_count = author_featured_articles_count
+  if author_featured_layout_count > 4
+    assign author_featured_layout_count = 4
+  endif
+
+  assign articles_heading = section.settings.articles_heading | replace: ':author', author_name
+  assign article_count_label = section.settings.article_plural_label
+  if author_articles_total == 1
+    assign article_count_label = section.settings.article_singular_label
+  endif
+
+  # 社媒地址在输出前统一校验协议，避免生成无效或不可点击链接。
+  assign author_facebook_field = author_object['facebook']
+  assign author_facebook = author_facebook_field.value | default: author_facebook_field | append: '' | strip
+  assign author_instagram_field = author_object['instagram']
+  assign author_instagram = author_instagram_field.value | default: author_instagram_field | append: '' | strip
+  assign author_tiktok_field = author_object['tiktok']
+  assign author_tiktok = author_tiktok_field.value | default: author_tiktok_field | append: '' | strip
+  assign author_linkedin_field = author_object['linkedin']
+  assign author_linkedin = author_linkedin_field.value | default: author_linkedin_field | append: '' | strip
+  assign author_youtube_field = author_object['youtube']
+  assign author_youtube = author_youtube_field.value | default: author_youtube_field | append: '' | strip
+  assign author_pinterest_field = author_object['pinterest']
+  assign author_pinterest = author_pinterest_field.value | default: author_pinterest_field | append: '' | strip
+  assign author_x_field = author_object['x_formerly_twitter']
+  assign author_x = author_x_field.value | default: author_x_field | append: '' | strip
+
+  assign author_facebook_https_prefix = author_facebook | slice: 0, 8
+  assign author_facebook_http_prefix = author_facebook | slice: 0, 7
+  unless author_facebook_https_prefix == 'https://' or author_facebook_http_prefix == 'http://'
+    assign author_facebook = blank
+  endunless
+
+  assign author_instagram_https_prefix = author_instagram | slice: 0, 8
+  assign author_instagram_http_prefix = author_instagram | slice: 0, 7
+  unless author_instagram_https_prefix == 'https://' or author_instagram_http_prefix == 'http://'
+    assign author_instagram = blank
+  endunless
+
+  assign author_tiktok_https_prefix = author_tiktok | slice: 0, 8
+  assign author_tiktok_http_prefix = author_tiktok | slice: 0, 7
+  unless author_tiktok_https_prefix == 'https://' or author_tiktok_http_prefix == 'http://'
+    assign author_tiktok = blank
+  endunless
+
+  assign author_linkedin_https_prefix = author_linkedin | slice: 0, 8
+  assign author_linkedin_http_prefix = author_linkedin | slice: 0, 7
+  unless author_linkedin_https_prefix == 'https://' or author_linkedin_http_prefix == 'http://'
+    assign author_linkedin = blank
+  endunless
+
+  assign author_youtube_https_prefix = author_youtube | slice: 0, 8
+  assign author_youtube_http_prefix = author_youtube | slice: 0, 7
+  unless author_youtube_https_prefix == 'https://' or author_youtube_http_prefix == 'http://'
+    assign author_youtube = blank
+  endunless
+
+  assign author_pinterest_https_prefix = author_pinterest | slice: 0, 8
+  assign author_pinterest_http_prefix = author_pinterest | slice: 0, 7
+  unless author_pinterest_https_prefix == 'https://' or author_pinterest_http_prefix == 'http://'
+    assign author_pinterest = blank
+  endunless
+
+  assign author_x_https_prefix = author_x | slice: 0, 8
+  assign author_x_http_prefix = author_x | slice: 0, 7
+  unless author_x_https_prefix == 'https://' or author_x_http_prefix == 'http://'
+    assign author_x = blank
+  endunless
+
+  assign author_social_count = 0
+  if author_facebook != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_instagram != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_tiktok != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_linkedin != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_youtube != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_pinterest != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+  if author_x != blank
+    assign author_social_count = author_social_count | plus: 1
+  endif
+
+  # 推荐产品与 Newsletter 都为空时移除侧栏，让主内容自动占满可用宽度。
+  assign picked_product_count = 0
+  for product_index in (1..3)
+    assign product_setting_id = 'picked_product_' | append: product_index
+    if section.settings[product_setting_id] != blank
+      assign picked_product_count = picked_product_count | plus: 1
+    endif
+  endfor
+
+  assign render_sidebar_products = false
+  if section.settings.show_sidebar_products and picked_product_count > 0
+    assign render_sidebar_products = true
+  endif
+
+  assign render_sidebar = false
+  if render_sidebar_products or section.settings.show_sidebar_newsletter
+    assign render_sidebar = true
+  endif
+
+  assign author_canonical_url = canonical_url
+  if author_canonical_url == blank
+    assign author_canonical_url = request.origin | append: request.path
+  endif
+
+  capture author_description_markup
+    if author_description_value != blank
+      echo author_description_field | metafield_tag
+    endif
+  endcapture
+  assign author_description_text = author_description_markup | strip_html | strip
+  if author_description_text == blank
+    assign author_description_text = section.settings.author_description_fallback | replace: ':author', author_name
+  endif
+-%}
+
+{%- comment -%}外层底色与 section-container-lg 共同保证作者页和导航边界对齐。{%- endcomment -%}
+<div class="seo-author-surface">
+  <main
+    id="SEOAuthor-{{ section.id }}"
+    class="seo-author section-container-lg"
+    data-seo-author-root
+    data-section-id="{{ section.id }}"
+  >
+    {% comment %}面包屑与作者主体共用容器宽度，保持与全站导航左右边界对齐。{% endcomment %}
+    <nav class="seo-author-breadcrumb" aria-label="Breadcrumb">
+      <ol role="list">
+        <li><a href="{{ routes.root_url }}">{{ section.settings.breadcrumb_home | escape }}</a></li>
+        <li aria-current="page">{{ author_name | escape }}</li>
+      </ol>
+    </nav>
+
+    {% comment %}作者首屏集中展示头像、唯一可见 H1、身份标签、简介和社媒入口。{% endcomment %}
+    <header class="seo-author-hero">
+      <figure class="seo-author-hero__avatar-wrap">
+        {%- if author_avatar != blank -%}
+          {{
+            author_avatar
+            | image_url: width: 480
+            | image_tag:
+              class: 'seo-author-hero__avatar',
+              widths: '160, 240, 360, 480',
+              sizes: '(max-width: 767px) 96px, (max-width: 1023px) 120px, 136px',
+              width: 136,
+              height: 136,
+              loading: 'eager',
+              fetchpriority: 'high',
+              alt: author_name
+          }}
+        {%- else -%}
+          <span class="seo-author-hero__avatar-fallback" aria-hidden="true">{{ author_name | slice: 0 }}</span>
+        {%- endif -%}
+      </figure>
+
+      <div class="seo-author-hero__content">
+        <h1>{{ author_name | escape }}</h1>
+
+        {%- if author_identity != blank -%}
+          {%- assign author_identity_items = author_identity | split: ',' -%}
+          <ul class="seo-author-identity" role="list" aria-label="{{ author_name | escape }} roles">
+            {%- for identity_item in author_identity_items -%}
+              {%- assign identity_text = identity_item | strip -%}
+              {%- if identity_text != blank -%}
+                <li>{{ identity_text | escape }}</li>
+              {%- endif -%}
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+
+        <div class="seo-author-description">
+          {%- if author_description_value != blank -%}
+            {{ author_description_field | metafield_tag }}
+          {%- else -%}
+            <p>{{ author_description_text | escape }}</p>
+          {%- endif -%}
+        </div>
+
+        {%- if section.settings.show_social_links and author_social_count > 0 -%}
+          {% comment %}图形由 icon-social-share-* snippets 提供，链接负责可访问名称。{% endcomment %}
+          <div class="seo-author-socials" role="group" aria-label="{{ author_name | escape }} social links">
+            {%- if author_facebook != blank -%}
+              <a href="{{ author_facebook | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on Facebook">
+                {% render 'icon-social-share', name: 'facebook' %}
+              </a>
+            {%- endif -%}
+            {%- if author_instagram != blank -%}
+              <a href="{{ author_instagram | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on Instagram">
+                {% render 'icon-social-share', name: 'instagram' %}
+              </a>
+            {%- endif -%}
+            {%- if author_tiktok != blank -%}
+              <a href="{{ author_tiktok | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on TikTok">
+                {% render 'icon-social-share', name: 'tiktok' %}
+              </a>
+            {%- endif -%}
+            {%- if author_linkedin != blank -%}
+              <a href="{{ author_linkedin | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on LinkedIn">
+                {% render 'icon-social-share', name: 'linkedin' %}
+              </a>
+            {%- endif -%}
+            {%- if author_youtube != blank -%}
+              <a href="{{ author_youtube | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on YouTube">
+                {% render 'icon-social-share', name: 'youtube' %}
+              </a>
+            {%- endif -%}
+            {%- if author_pinterest != blank -%}
+              <a href="{{ author_pinterest | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on Pinterest">
+                {% render 'icon-social-share', name: 'pinterest' %}
+              </a>
+            {%- endif -%}
+            {%- if author_x != blank -%}
+              <a href="{{ author_x | escape }}" target="_blank" rel="nofollow noopener noreferrer" aria-label="{{ author_name | escape }} on X">
+                {% render 'icon-social-share', name: 'x' %}
+              </a>
+            {%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+    </header>
+
+    {% comment %}桌面端使用正文加侧栏布局；无侧栏内容时正文切换为单栏。{% endcomment %}
+    <div class="seo-author-layout{% unless render_sidebar %} seo-author-layout--no-sidebar{% endunless %}">
+      <div class="seo-author-main">
+        {%- if author_featured_articles_count > 0 -%}
+          {% comment %}
+            精选文章按数量适配：1 篇单卡、2 篇双主卡、3 至 4 篇主次组合，超过 4 篇进入 overflow 网格。
+          {% endcomment %}
+          <section class="seo-author-featured" data-author-featured aria-labelledby="SEOAuthorFeatured-{{ section.id }}">
+            <div class="seo-author-section-heading">
+              <h2 id="SEOAuthorFeatured-{{ section.id }}">{{ section.settings.featured_articles_heading | escape }}</h2>
+            </div>
+
+            <div class="seo-author-featured__grid seo-author-featured__grid--count-{{ author_featured_layout_count }}">
+              {%- if author_featured_articles_count == 2 -%}
+                {%- for featured_article in author_featured_articles limit: 2 -%}
+                  {% render 'seo-author-article-item',
+                    article_item: featured_article,
+                    variant: 'featured-primary',
+                    position: forloop.index,
+                    section_id: section.id,
+                    reading_time_pattern: section.settings.reading_time_pattern
+                  %}
+                {%- endfor -%}
+              {%- else -%}
+                {%- for featured_article in author_featured_articles limit: 1 -%}
+                  {% render 'seo-author-article-item',
+                    article_item: featured_article,
+                    variant: 'featured-primary',
+                    position: 1,
+                    section_id: section.id,
+                    reading_time_pattern: section.settings.reading_time_pattern
+                  %}
+                {%- endfor -%}
+
+                {%- if author_featured_articles_count > 2 -%}
+                  <div class="seo-author-featured__secondary" role="list">
+                    {%- for featured_article in author_featured_articles offset: 1 limit: 3 -%}
+                      {%- assign featured_position = forloop.index | plus: 1 -%}
+                      <div role="listitem">
+                        {% render 'seo-author-article-item',
+                          article_item: featured_article,
+                          variant: 'featured-secondary',
+                          position: featured_position,
+                          section_id: section.id,
+                          reading_time_pattern: section.settings.reading_time_pattern
+                        %}
+                      </div>
+                    {%- endfor -%}
+                  </div>
+                {%- endif -%}
+              {%- endif -%}
+            </div>
+
+            {%- if author_featured_articles_count > 4 -%}
+              <div class="seo-author-featured__overflow" role="list">
+                {%- for featured_article in author_featured_articles offset: 4 -%}
+                  {%- assign featured_position = forloop.index | plus: 4 -%}
+                  <div role="listitem">
+                    {% render 'seo-author-article-item',
+                      article_item: featured_article,
+                      variant: 'featured-extra',
+                      position: featured_position,
+                      section_id: section.id,
+                      reading_time_pattern: section.settings.reading_time_pattern
+                    %}
+                  </div>
+                {%- endfor -%}
+              </div>
+            {%- endif -%}
+          </section>
+        {%- endif -%}
+
+        {%- if author_articles_count > 0 -%}
+          {% comment %}普通文章始终来自 blogs，并由独立脚本按 articles_per_page 分批展示。{% endcomment %}
+          <section class="seo-author-articles" aria-labelledby="SEOAuthorArticles-{{ section.id }}">
+            <div class="seo-author-section-heading">
+              <h2 id="SEOAuthorArticles-{{ section.id }}">{{ articles_heading | escape }}</h2>
+              <p>{{ author_articles_total }} {{ article_count_label | escape }}</p>
+            </div>
+
+            <div class="seo-author-article-list" id="SEOAuthorArticleList-{{ section.id }}" data-author-article-list>
+              {%- for author_article in author_articles_sorted -%}
+                {% render 'seo-author-article-item',
+                  article_item: author_article,
+                  variant: 'list',
+                  position: forloop.index,
+                  section_id: section.id,
+                  initial_count: articles_per_page,
+                  reading_time_pattern: section.settings.reading_time_pattern
+                %}
+              {%- endfor -%}
+            </div>
+
+            <div class="seo-author-load-more" data-author-load-more-container>
+              <button
+                type="button"
+                data-author-load-more
+                data-per-load="{{ articles_per_page }}"
+                aria-controls="SEOAuthorArticleList-{{ section.id }}"
+              >
+                {{ section.settings.load_more_button | escape }}
+              </button>
+            </div>
+          </section>
+        {%- endif -%}
+      </div>
+
+      {%- if render_sidebar -%}
+        {% comment %}侧栏仅输出已配置的推荐产品和 Newsletter 模块。{% endcomment %}
+        <aside class="seo-author-sidebar" aria-label="Author recommendations">
+          {%- if render_sidebar_products -%}
+            <section class="seo-author-sidebar__card" aria-labelledby="SEOAuthorProducts-{{ section.id }}">
+              <h2 class="seo-author-sidebar__heading" id="SEOAuthorProducts-{{ section.id }}">
+                {{ section.settings.products_heading | escape }}
+              </h2>
+              <div class="seo-author-products">
+                {%- for product_index in (1..3) -%}
+                  {%- assign product_setting_id = 'picked_product_' | append: product_index -%}
+                  {%- assign picked_product = section.settings[product_setting_id] -%}
+                  {%- if picked_product != blank -%}
+                    <article class="seo-author-product">
+                      <a
+                        class="seo-author-product__media"
+                        href="{{ picked_product.url }}"
+                        aria-label="View {{ picked_product.title | escape }}"
+                      >
+                        {%- if picked_product.featured_image != blank -%}
+                          {{
+                            picked_product.featured_image
+                            | image_url: width: 360
+                            | image_tag:
+                              class: 'seo-author-product__image',
+                              widths: '160, 240, 360',
+                              sizes: '96px',
+                              loading: 'lazy',
+                              alt: picked_product.featured_image.alt | default: picked_product.title
+                          }}
+                        {%- else -%}
+                          {{ 'product-1' | placeholder_svg_tag: 'seo-author-product__image' }}
+                        {%- endif -%}
+                      </a>
+                      <div class="seo-author-product__content">
+                        <h3><a href="{{ picked_product.url }}">{{ picked_product.title | escape }}</a></h3>
+                        <div class="seo-author-product__price">
+                          {%- if picked_product.compare_at_price > picked_product.price -%}
+                            <s>{{ picked_product.compare_at_price | money }}</s>
+                          {%- endif -%}
+                          <strong>{{ picked_product.price | money }}</strong>
+                        </div>
+                        <a class="seo-author-product__button" href="{{ picked_product.url }}">
+                          {% if picked_product.available %}
+                            {{ section.settings.product_available_button | escape }}
+                          {% else %}
+                            {{ section.settings.product_unavailable_button | escape }}
+                          {% endif %}
+                        </a>
+                      </div>
+                    </article>
+                  {%- endif -%}
+                {%- endfor -%}
+              </div>
+            </section>
+          {%- endif -%}
+
+          {%- if section.settings.show_sidebar_newsletter -%}
+            <section class="seo-author-sidebar__card seo-author-newsletter" aria-labelledby="SEOAuthorNewsletter-{{ section.id }}">
+              <h2 class="seo-author-sidebar__heading" id="SEOAuthorNewsletter-{{ section.id }}">
+                {{ section.settings.newsletter_heading | escape }}
+              </h2>
+              {%- if section.settings.newsletter_text != blank -%}
+                <p class="seo-author-newsletter__text">{{ section.settings.newsletter_text | escape }}</p>
+              {%- endif -%}
+              {%- assign newsletter_form_id = 'SEOAuthorNewsletterForm-' | append: section.id -%}
+              {%- form 'customer', id: newsletter_form_id, class: 'seo-author-newsletter__form' -%}
+                <input type="hidden" name="contact[tags]" value="newsletter">
+                <label for="SEOAuthorNewsletterEmail-{{ section.id }}">
+                  {{ section.settings.newsletter_email_label | escape }}
+                </label>
+                <input
+                  id="SEOAuthorNewsletterEmail-{{ section.id }}"
+                  type="email"
+                  name="contact[email]"
+                  value="{{ form.email | escape }}"
+                  autocomplete="email"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="{{ section.settings.newsletter_email_placeholder | escape }}"
+                  required
+                >
+                <button type="submit">{{ section.settings.newsletter_button | escape }}</button>
+                {%- if form.posted_successfully? -%}
+                  <p class="seo-author-newsletter__message seo-author-newsletter__message--success" tabindex="-1">
+                    {{ section.settings.newsletter_success_message | escape }}
+                  </p>
+                {%- elsif form.errors -%}
+                  <div class="seo-author-newsletter__message seo-author-newsletter__message--error" role="alert">
+                    {{ form.errors | default_errors }}
+                  </div>
+                {%- endif -%}
+              {%- endform -%}
+            </section>
+          {%- endif -%}
+        </aside>
+      {%- endif -%}
+    </div>
+
+    {%- if section.settings.show_contribution_block -%}
+      {% comment %}投稿引导位于主布局之后，联系方式由 section 设置控制。{% endcomment %}
+      {%- liquid
+        assign contribution_contact_url = section.settings.contribution_contact_url
+        if contribution_contact_url == blank
+          assign contribution_contact_url = '/pages/contact'
+        endif
+      -%}
+      {%- capture contribution_contact_link -%}
+        <a href="{{ contribution_contact_url | escape }}">{{ section.settings.contribution_contact_label | escape }}</a>
+      {%- endcapture -%}
+      <section class="seo-author-contribute" aria-labelledby="SEOAuthorContribute-{{ section.id }}">
+        <h2 id="SEOAuthorContribute-{{ section.id }}">
+          {{ section.settings.contribution_heading | escape }}
+        </h2>
+        <div class="seo-author-contribute__copy">
+          <p>
+            <span>{{ section.settings.contribution_text | escape }}</span>
+            <span>
+              {{ section.settings.contribution_contact_prompt | escape | replace: ':contact', contribution_contact_link }}
+            </span>
+          </p>
+        </div>
+      </section>
+    {%- endif -%}
+  </main>
+</div>
+
+{%- comment -%}Person 结构化数据只收录已通过 URL 校验的社媒地址。{%- endcomment -%}
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": {{ author_name | json }},
+    "url": {{ author_canonical_url | json }},
+    "description": {{ author_description_text | json }}{% if author_avatar != blank %},
+    "image": {{ author_avatar | image_url: width: 600 | prepend: 'https:' | json }}{% endif %}{% if author_social_count > 0 %},
+    "sameAs": [
+      {%- assign printed_social_count = 0 -%}
+      {%- if author_facebook != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_facebook | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_instagram != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_instagram | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_tiktok != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_tiktok | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_linkedin != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_linkedin | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_youtube != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_youtube | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_pinterest != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_pinterest | json }}{% assign printed_social_count = printed_social_count | plus: 1 %}{%- endif -%}
+      {%- if author_x != blank -%}{% if printed_social_count > 0 %},{% endif %}{{ author_x | json }}{%- endif -%}
+    ]{% endif %}
+  }
+</script>
+
+{%- comment -%}ItemList 使用真实 blogs 列表，不使用仅代表总数的 blogs_total。{%- endcomment -%}
+{%- if author_articles_count > 0 -%}
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      "name": {{ articles_heading | json }},
+      "numberOfItems": {{ author_articles_count }},
+      "itemListElement": [
+        {%- for author_article in author_articles_sorted -%}
+          {
+            "@type": "ListItem",
+            "position": {{ forloop.index }},
+            "url": {{ request.origin | append: author_article.url | json }},
+            "name": {{ author_article.title | strip_html | json }}
+          }{% unless forloop.last %},{% endunless %}
+        {%- endfor -%}
+      ]
+    }
+  </script>
+{%- endif -%}
+
+{%- comment -%}按批加载脚本独立异步下载，避免阻塞作者页主体 HTML 解析。{%- endcomment -%}
+<script src="{{ 'section-seo-author-template.js' | asset_url }}" async></script>
+
+{%- comment -%}以下 schema 仅控制作者页展示和侧栏模块，不定义 metaobject 字段。{%- endcomment -%}
+{% schema %}
+{
+  "name": "SEO Author Template",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Author"
+    },
+    {
+      "type": "text",
+      "id": "author_name_fallback",
+      "label": "Fallback name",
+      "default": "Jackery Editorial Team"
+    },
+    {
+      "type": "text",
+      "id": "author_description_fallback",
+      "label": "Fallback description",
+      "info": "Use :author for the author's name.",
+      "default": "Discover practical guides and insights from :author."
+    },
+    {
+      "type": "text",
+      "id": "breadcrumb_home",
+      "label": "Home breadcrumb",
+      "default": "Home"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_social_links",
+      "label": "Show social links",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Articles"
+    },
+    {
+      "type": "text",
+      "id": "featured_articles_heading",
+      "label": "Featured heading",
+      "default": "Featured articles"
+    },
+    {
+      "type": "text",
+      "id": "articles_heading",
+      "label": "All articles heading",
+      "info": "Use :author for the author's name.",
+      "default": "Articles by :author"
+    },
+    {
+      "type": "text",
+      "id": "article_singular_label",
+      "label": "Singular article label",
+      "default": "article"
+    },
+    {
+      "type": "text",
+      "id": "article_plural_label",
+      "label": "Plural article label",
+      "default": "articles"
+    },
+    {
+      "type": "text",
+      "id": "reading_time_pattern",
+      "label": "Reading time",
+      "info": "Use :minutes for the estimated reading time.",
+      "default": ":minutes min read"
+    },
+    {
+      "type": "text",
+      "id": "load_more_button",
+      "label": "Load more button",
+      "default": "Load More"
+    },
+    {
+      "type": "range",
+      "id": "articles_per_page",
+      "min": 5,
+      "max": 20,
+      "step": 1,
+      "label": "Articles per load",
+      "default": 10
+    },
+    {
+      "type": "header",
+      "content": "Recommended products"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_sidebar_products",
+      "label": "Show recommended products",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "products_heading",
+      "label": "Heading",
+      "default": "Recommended Products"
+    },
+    {
+      "type": "text",
+      "id": "product_available_button",
+      "label": "Available product button",
+      "default": "View product"
+    },
+    {
+      "type": "text",
+      "id": "product_unavailable_button",
+      "label": "Unavailable product button",
+      "default": "View details"
+    },
+    {
+      "type": "product",
+      "id": "picked_product_1",
+      "label": "Product 1"
+    },
+    {
+      "type": "product",
+      "id": "picked_product_2",
+      "label": "Product 2"
+    },
+    {
+      "type": "product",
+      "id": "picked_product_3",
+      "label": "Product 3"
+    },
+    {
+      "type": "header",
+      "content": "Newsletter"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_sidebar_newsletter",
+      "label": "Show newsletter",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "newsletter_heading",
+      "label": "Heading",
+      "default": "Stay in the Know"
+    },
+    {
+      "type": "textarea",
+      "id": "newsletter_text",
+      "label": "Text",
+      "default": "Get practical energy tips and new stories delivered to your inbox."
+    },
+    {
+      "type": "text",
+      "id": "newsletter_button",
+      "label": "Button label",
+      "default": "Subscribe"
+    },
+    {
+      "type": "text",
+      "id": "newsletter_email_label",
+      "label": "Email field label",
+      "default": "Email address"
+    },
+    {
+      "type": "text",
+      "id": "newsletter_email_placeholder",
+      "label": "Email placeholder",
+      "default": "you@example.com"
+    },
+    {
+      "type": "text",
+      "id": "newsletter_success_message",
+      "label": "Success message",
+      "default": "Thanks for subscribing."
+    },
+    {
+      "type": "header",
+      "content": "Contributor invitation"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_contribution_block",
+      "label": "Show contributor invitation",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "contribution_heading",
+      "label": "Heading",
+      "default": "Join in Jackery Editor Team"
+    },
+    {
+      "type": "textarea",
+      "id": "contribution_text",
+      "label": "Invitation text",
+      "default": "Join us, become a professional writer and benefit from high website traffic and renowned authorship!"
+    },
+    {
+      "type": "text",
+      "id": "contribution_contact_prompt",
+      "label": "Contact sentence",
+      "info": "Use :contact where the contact link should appear.",
+      "default": "If you are interested, please :contact."
+    },
+    {
+      "type": "text",
+      "id": "contribution_contact_label",
+      "label": "Contact link label",
+      "default": "contact us"
+    },
+    {
+      "type": "url",
+      "id": "contribution_contact_url",
+      "label": "Contact page URL",
+      "info": "Defaults to /pages/contact when blank."
+    },
+    {
+      "type": "header",
+      "content": "Empty state"
+    },
+    {
+      "type": "text",
+      "id": "empty_state_text",
+      "label": "Text",
+      "default": "No articles are available for this author yet."
+    }
+  ],
+  "presets": [
+    {
+      "name": "SEO Author Template"
+    }
+  ]
+}
+{% endschema %}

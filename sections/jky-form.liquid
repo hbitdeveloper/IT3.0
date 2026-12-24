@@ -13,8 +13,8 @@
     }
 {% endstyle %}
 
-<jky-form onsubmitcall="{{section.settings.submit_cb}}" jky-form-id="{{section.settings.form_id | handleize}}">
-    <form data-action="{{section.settings.action_url}}" data-extras="{{section.settings.extra_params}}">
+<jky-form onsubmitcall="{{section.settings.submit_cb}}" jky-form-id="{{section.settings.form_id | handleize}}" data-success-msg="{{ section.settings.success_tips }}">
+    <form data-action="{{section.settings.action_url}}" data-extras="{{section.settings.extra_params}}" data-is-html-submit="{{section.settings.is_html_submit | default: false }}" data-html-content-key="{{section.settings.html_content_key | default: 'content'}}">
         <div class="form-container newbee-form section-container newbee-form_{{section.id}}" style="max-width: {{section.settings.form_container_max}}px;padding: {{section.settings.form_container_padding}}px;">
             {% if section.settings.form_title != blank %}
             <h3 class="newbee-form-title">{{section.settings.form_title | escape}}</h3>
@@ -28,6 +28,7 @@
                         <div
                             class="form-item {% if block.settings.required %} required{% endif %}"
                             data-field="input"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             <label for="{{block.settings.value | handleize}}">{{block.settings.key}}</label>
                             <input
@@ -49,6 +50,7 @@
                         <div
                             class="form-item {% if block.settings.required %} required{% endif %}"
                             data-field="phone_input"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             {% render "jky-formField-phoneSelect", id: section.id, required: block.settings.required, error_text: block.settings.error, value: block.settings.value, key: block.settings.key %}
                         </div>
@@ -60,6 +62,7 @@
                         <div
                             class="form-item {% if block.settings.required %} required{% endif %}"
                             data-field="open_drop"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             {% render "jky-formField-select_open", id: section.id, required: block.settings.required, error_text: block.settings.error, value: block.settings.value, key: block.settings.key, options: block.settings.options, extra_type: block.settings.extra_type, max_height: block.settings.max_height, placeholder:block.settings.placeholder %}
                         </div>
@@ -71,6 +74,7 @@
                         <div
                             class="form-item {% if block.settings.required %} required{% endif %}"
                             data-field="dropmenu"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             {% render "jky-formField-menu_drop", id: section.id, required: block.settings.required, error_text: block.settings.error, value: block.settings.value, key: block.settings.key, options: block.settings.options, placeholder: block.settings.placeholder %}
                         </div>
@@ -83,6 +87,7 @@
                             class="form-item {% if block.settings.required %} required{% endif %}"
                             data-field="check_box"
                             data-error="{{block.settings.error}}"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             {% render "jky-formField-checkbox", key: block.settings.key, value: block.settings.value %}
                         </div>
@@ -96,6 +101,7 @@
                             data-error="{{block.settings.error}}"
                             data-field="radio"
                             data-value="{{block.settings.value}}"
+                            {% if section.settings.is_html_submit %}data-submit-as-param="{{block.settings.submit_as_param | default: false}}"{% endif %}
                         >
                             <label for="{{block.settings.value}}">{{block.settings.key | escape}}</label>
 
@@ -116,6 +122,12 @@
                                 {% endfor %}
                             </div>
                         </div>
+                    </div>
+
+                    {% comment %} 隐藏域（不在页面展示，仅作为独立入参提交） {% endcomment %}
+                    {% when 'hidden_input' %}
+                    <div class="form-item hidden" data-field="hidden_input" data-value="{{block.settings.key | escape}}">
+                        <input type="hidden" name="{{block.settings.key | handleize}}" value="{{block.settings.value | escape}}" data-value="{{block.settings.key | escape}}" />
                     </div>
                 {% endcase %}
             {% endfor %}
@@ -161,6 +173,20 @@
       "label": "Form ID",
       "info": "每个表单独特ID标识"
     },
+    {
+      "type": "checkbox",
+      "id": "is_html_submit",
+      "label": "是否以HTML格式提交表单内容",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "html_content_key",
+      "label": "HTML 内容提交的参数 Key",
+      "info": "开启 HTML 提交后，表单内容合并为 HTML 字符串后使用该 key 提交",
+      "default": "content",
+      "visible_if": "{{ section.settings.is_html_submit == true }}"
+    },
     {"type": "header", "content": "表单操作按钮相关配置"},
     {
       "type": "text",
@@ -175,6 +201,12 @@
       "label": "Submit Callback",
       "info": "表单提交成功后回调-根据业务由IT补充",
       "default": "null"
+    },
+    { 
+      "type": "text", 
+      "id": "success_tips", 
+      "label": "成功提示", 
+      "default": "Submitted successfully" 
     },
     {
         "type": "select",
@@ -387,6 +419,17 @@
             "default": "text",
             "label": "input 表单域类型",
             "info": "可以默认text类型"
+          },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
           }
         ]
       },
@@ -434,6 +477,17 @@
             "default": false,
             "label": "是否占据全行?",
             "info": "是否占据全行(全行/一半)?"
+          },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
           }
         ]
       },
@@ -517,7 +571,18 @@
             "unit": "px",
             "label": "列表最大高度（超出部分滚动）",
             "default": 150
-        }
+        },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
+          }
         ]
       },
       {
@@ -571,6 +636,17 @@
             "default": false,
             "label": "是否占据全行?",
             "info": "是否占据全行(全行/一半)?"
+          },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
           }
         ]
       },
@@ -621,6 +697,17 @@
             "unit": "px",
             "label": "上部间隔",
             "default": 0
+          },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
           }
         ]
       },
@@ -668,6 +755,41 @@
             "default": true,
             "label": "是否占据全行?",
             "info": "是否占据全行(全行/一半)?"
+          },
+          {
+            "type": "header",
+            "content": "特定配置项"
+          },
+          {
+            "type": "checkbox",
+            "id": "submit_as_param",
+            "default": false,
+            "label": "同时作为独立参数提交",
+            "info": "仅在开启「HTML 格式提交」时生效。开启后，该字段除拼入 HTML 内容外，还会作为独立参数同时提交（参数 key 为该字段的 value）"
+          }
+        ]
+      },
+      {
+        "type": "hidden_input",
+        "name": "Form Field - 隐藏域",
+        "settings": [
+          {
+            "type": "text",
+            "id": "key",
+            "label": "参数 Key",
+            "info": "提交给后端的参数名称（不在页面上展示）",
+            "default": "pageName"
+          },
+          {
+            "type": "textarea",
+            "id": "value",
+            "label": "参数 Value",
+            "default": "/pages/v5-privacy-form",
+            "info": "提交给后端的参数值"
+          },
+          {
+            "type": "paragraph",
+            "content": "提示：若参数值为收件人邮箱，请使用公司邮箱（后缀 @jackery.com 或 @hello-tech.com）；多人接收请用英文逗号分隔。"
           }
         ]
       }

@@ -1,0 +1,64 @@
+{%- doc -%}
+  Noumena（物自体）归因承接脚本 J7 —— 页面承接那一刻把 URL 上的归因标识 nmid 与六个点击标识
+  （fbclid / gclid / gbraid / wbraid / ttclid / msclkid）读进内存，挂在 window.__nm，供用户同意后加载的
+  Noumena app embed 取用。只做这一件事：不写 cookie、不写任何 storage、不发任何请求、不写 cart attributes。
+  纯 ES5，整段 IIFE + try/catch，任何异常后页面行为与它不存在时一致。
+  <script> 内容与我方仓库 src/theme-delivery/assets/nm-bootstrap.js 逐字节相同，版本号在脚本首行与 window.__nm.v。
+  受灰度总开关 settings.noumena_attribution_enable 管（与 global-core.js 的 window.__nmEnabled 同一个开关），关闭时不输出任何内容。
+  data-cookieconsent="ignore" 的依据即上面四条「不做」（纯内存、无持久化、无外发），同 global-core.js 的先例。
+{%- enddoc -%}
+{%- if settings.noumena_attribution_enable -%}
+<script data-cookieconsent="ignore">
+/*! J7 bootstrap 0.3.0+ad72419 · @nm/theme-delivery · 见 README / CHANGELOG
+ * 承接那一刻把 URL 上的 nmid 与点击标识读进内存挂 window.__nm，供同意后的 app embed 取用。
+ * 不写 cookie / storage、不发请求、不写 cart attributes —— 四条都是 ignore 白名单的论据。
+ * 纯 ES5 是失败模式要求：语法错误在解析期就让整个 <script> 块不执行，try 挡不住。
+ */
+(function (w) {
+  'use strict';
+  try {
+    var loc = w.location;
+    if (!loc) { return; }
+
+    var CLICK = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid', 'msclkid'];
+    var NMID = /^[a-z]\.[A-Za-z0-9_-]{1,20}$/;
+
+    function dec(s) {  // 一个坏参数不该带塌整次捕获
+      try { return decodeURIComponent(s); } catch (e) { return s; }
+    }
+
+    var q = String(loc.search || '');
+    var parts = (q.charAt(0) === '?' ? q.slice(1) : q).split('&');
+    var click = {};
+    var nmidRaw = null;
+    var i, p, at, k, v;
+
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i];
+      if (!p) { continue; }
+      at = p.indexOf('=');
+      // 只归一参数名；值逐字节保留 —— fbclid 大小写敏感
+      k = dec(at < 0 ? p : p.slice(0, at)).toLowerCase();
+      v = at < 0 ? '' : dec(p.slice(at + 1));
+      if (k === 'nmid') {
+        if (nmidRaw === null) { nmidRaw = v; }
+      } else if (CLICK.indexOf(k) >= 0 && click[k] === undefined) {
+        click[k] = v;
+      }
+    }
+
+    if (w.__nm && w.__nm.ts) { return; }  // 已捕获过；第一次才是承接那一刻
+
+    // 本地组装、最后一次性挂出去：中途抛错也不会留下半个对象，尤其是 ts
+    var nm = {};
+    nm.v = '0.3.0+ad72419';
+    nm.ts = +new Date();
+    nm.nmid = nmidRaw !== null && NMID.test(nmidRaw) ? nmidRaw : null;
+    nm.nmidRaw = nmidRaw;  // 非法值也留着，占位符污染要看得见
+    nm.click = click;
+
+    w.__nm = nm;
+  } catch (e) { /* 失败即隐身：页面行为必须与本段不存在时一致 */ }
+})(window);
+</script>
+{%- endif -%}

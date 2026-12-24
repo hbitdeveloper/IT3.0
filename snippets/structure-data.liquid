@@ -1,5 +1,5 @@
 {%- comment -%}
-  结构化数据主入口：集中管理九个独立开关，并调用页面对应的新版 JSON-LD snippet。
+  结构化数据主入口：集中管理十个独立开关，并调用页面对应的新版 JSON-LD snippet。
 {%- endcomment -%}
 {%- liquid
   assign site_url = request.origin | append: routes.root_url
@@ -53,26 +53,66 @@
     endif
   endif
 
-  assign use_new_product_schema = false
-  if request.page_type == 'product' and settings.enable_product_schema
+  if request.page_type == 'product'
     assign product_schema_config = product.metafields.schema.config.value
-    if product_schema_config != blank and product_schema_config.use_new_schema.value == true
-      assign use_new_product_schema = true
+  endif
+
+  assign is_public_webpage_request = false
+  assign webpage_schema_name = page_title | strip
+  assign webpage_schema_description = page_description | strip_html | strip
+  assign page_schema_config = blank
+  assign configured_page_schema_type = blank
+  assign page_breadcrumb_parent_name = blank
+  assign page_breadcrumb_parent_url = blank
+  if request.page_type == 'page'
+    assign page_schema_config = page.metafields.schema.config.value
+    assign configured_page_schema_type = page_schema_config.page_type.value | default: page_schema_config.page_type | strip
+    assign page_breadcrumb_parent_name = page_schema_config.breadcrumb_parent_name.value | default: page_schema_config.breadcrumb_parent_name | strip
+    assign page_breadcrumb_parent_url = page_schema_config.breadcrumb_parent_url.value | default: page_schema_config.breadcrumb_parent_url | strip
+
+    if page_breadcrumb_parent_url != blank
+      if page_breadcrumb_parent_url contains '://'
+        assign request_origin_length = request.origin.size
+        assign page_breadcrumb_parent_origin = page_breadcrumb_parent_url | slice: 0, request_origin_length
+        if page_breadcrumb_parent_origin != request.origin
+          assign page_breadcrumb_parent_url = blank
+        else
+          assign page_breadcrumb_parent_path_prefix = page_breadcrumb_parent_url | slice: request_origin_length, 1
+          if page_breadcrumb_parent_path_prefix != '/' and page_breadcrumb_parent_path_prefix != blank
+            assign page_breadcrumb_parent_url = blank
+          endif
+        endif
+      else
+        assign page_breadcrumb_parent_url_first_character = page_breadcrumb_parent_url | slice: 0, 1
+        if page_breadcrumb_parent_url_first_character != '/'
+          assign page_breadcrumb_parent_url = page_breadcrumb_parent_url | prepend: '/'
+        endif
+        assign page_breadcrumb_parent_url = request.origin | append: page_breadcrumb_parent_url
+      endif
     endif
   endif
 
-  assign collection_schema_resource_enabled = false
+  case request.page_type
+    when 'page'
+      assign is_public_webpage_request = true
+      assign webpage_schema_name = page.title | strip
+    when 'policy'
+      assign is_public_webpage_request = true
+      assign webpage_schema_name = policy.title | strip
+      if webpage_schema_description == blank
+        assign webpage_schema_description = policy.body | strip_html | strip | truncate: 300
+      endif
+    when 'metaobject', 'search', 'list-collections'
+      assign is_public_webpage_request = true
+  endcase
+
   assign output_collection_page_schema = false
   assign output_collection_itemlist_schema = false
   if request.page_type == 'collection'
-    assign collection_schema_config = collection.metafields.schema.config.value
-    if collection_schema_config != blank and collection_schema_config.use_new_schema.value == true
-      assign collection_schema_resource_enabled = true
-    endif
-    if collection_schema_resource_enabled and settings.enable_collection_page_schema
+    if settings.enable_collection_page_schema
       assign output_collection_page_schema = true
     endif
-    if collection_schema_resource_enabled and settings.enable_collection_itemlist_schema
+    if settings.enable_collection_itemlist_schema
       assign output_collection_itemlist_schema = true
     endif
   endif
@@ -80,6 +120,7 @@
   assign show_organization_schema = false
   assign show_website_schema = false
   assign show_primary_breadcrumb_schema = false
+  assign show_page_schema = false
   assign is_blog_posts_entry = false
 
   if schema_entry == 'blog_posts'
@@ -111,6 +152,23 @@
     endif
     if settings.enable_breadcrumb_schema
       assign show_primary_breadcrumb_schema = true
+    endif
+  elsif is_public_webpage_request
+    if settings.enable_page_schema
+      if webpage_schema_name != blank and canonical_url != blank
+        assign show_page_schema = true
+      endif
+      if request.page_type == 'page'
+        if settings.enable_breadcrumb_schema
+          assign show_primary_breadcrumb_schema = true
+        endif
+        if settings.enable_organization_schema
+          case configured_page_schema_type
+            when 'AboutPage', 'ContactPage'
+              assign show_organization_schema = true
+          endcase
+        endif
+      endif
     endif
   elsif request.page_type == 'product' or request.page_type == 'collection'
     if settings.enable_organization_schema
@@ -147,6 +205,11 @@
       assign breadcrumb_current_position = 3
     when 'page'
       assign breadcrumb_current_name = page.title | strip
+      if page_breadcrumb_parent_name != blank and page_breadcrumb_parent_url != blank
+        assign breadcrumb_parent_name = page_breadcrumb_parent_name
+        assign breadcrumb_parent_url = page_breadcrumb_parent_url
+        assign breadcrumb_current_position = 3
+      endif
     when 'search'
       assign breadcrumb_current_name = 'Search'
     when 'cart'
@@ -178,13 +241,7 @@
         "name": {{ shop.name | json }},
         "url": {{ site_url | json | replace: '\/', '/' }}{% if organization_description != blank %},
         "description": {{ organization_description | json }}{% endif %}{% if organization_logo_url != blank %},
-        "logo": {
-          "@type": "ImageObject",
-          "url": {{ organization_logo_url | json | replace: '\/', '/' }}{% if organization_logo.width != blank and organization_logo.height != blank %},
-          "width": {{ organization_logo.width | json }},
-          "height": {{ organization_logo.height | json }}{% endif %}
-        },
-        "image": {{ organization_logo_url | json | replace: '\/', '/' }}{% endif %}{% if organization_phone != blank %},
+        "logo": {{ organization_logo_url | json | replace: '\/', '/' }}{% endif %}{% if organization_phone != blank %},
         "telephone": {{ organization_phone | json }}{% endif %}{% if same_as_json != blank %},
         "sameAs": [{{ same_as_json }}]{% endif %}{% if has_organization_address %},
         "address": {
@@ -273,8 +330,28 @@
   %}
 {% endif %}
 
+{% if show_page_schema %}
+  {%- liquid
+    assign include_page_breadcrumb_reference = false
+    if show_primary_breadcrumb_schema and show_breadcrumb_schema
+      assign include_page_breadcrumb_reference = true
+    endif
+  -%}
+  {% render 'structure-data-page',
+    page_schema_config: page_schema_config,
+    webpage_schema_name: webpage_schema_name,
+    webpage_schema_description: webpage_schema_description,
+    organization_id: organization_id,
+    website_id: website_id,
+    breadcrumb_schema_id: breadcrumb_schema_id,
+    include_organization_reference: show_organization_schema,
+    include_website_reference: settings.enable_website_schema,
+    include_breadcrumb_reference: include_page_breadcrumb_reference
+  %}
+{% endif %}
+
 {% if request.page_type == 'product' %}
-  {% if use_new_product_schema %}
+  {% if settings.enable_product_schema %}
     {% render 'structure-data-product',
       product_schema_config: product_schema_config,
       organization_id: organization_id

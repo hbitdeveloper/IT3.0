@@ -1,0 +1,516 @@
+{%- comment -%}
+  jky-account 通用内容：login/password/verify/reset/register 五个面板。
+  由 jky-account section（modal）与 v5-login section（内联）共用，避免表单重复维护。
+  参数 inline: true 时为页面内联形态（不渲染遮罩、不使用 fixed dialog 属性）；
+  未传或 false 时保持原有 modal 形态。
+  表单校验文案与业务文案统一由 jky-account section 的 data-jky-account-config 输出，
+  内联骨架用 data-jky-config 标记，由 jky-account.js 按全局配置填充。
+{%- endcomment -%}
+
+        {%- unless inline -%}
+        <div
+            ref="backdrop"
+            class="jky-account__backdrop fixed inset-0"
+            hidden
+            style="z-index: 999998;background: rgba(0,0,0,0.45);"
+        ></div>
+        {%- endunless -%}
+
+        <div
+            ref="modal"
+            {% if inline %}class="jky-login-inline__modal"{% else %}class="jky-account__modal fixed inset-0 m-auto h-fit w-full bg-white shadow-2xl overflow-hidden"{% endif %}
+            {% unless inline %}role="dialog"
+            aria-modal="true"
+            aria-label="{{ section.settings.sign_in_heading | escape }}"
+            tabindex="-1"
+            hidden
+            style="z-index: 999999;"{% endunless %}
+        >
+            <div ref="main" class="jky-account-main flex flex-col">
+                <div class="jky-account__body overflow-y-auto">
+                    {%- comment -%} 登录内容 {%- endcomment -%}
+                    <div ref="loginContent" class="jky-account__content" data-content="login" hidden>
+                        <div class="jky-account__head relative w-full lg:h-14 h-10">
+                            {%- comment -%}
+                                返回注册的箭头默认隐藏：只在「注册首步查新发现老用户 → 自动切到登录」
+                                这条路径上由 JS（#syncLoginBackButton）打开，其余情况不显示。
+                            {%- endcomment -%}
+                            <button
+                                type="button"
+                                ref="loginBackButton"
+                                class="jky-account__head-back absolute top-3 left-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/showContent?content=register"
+                                aria-label="Back"
+                                hidden
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M20.667 25.3332L11.3337 15.9998L20.667 6.6665" stroke-width="2" stroke-linecap="square" stroke="#242F20"/>
+                                </svg>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="jky-account__head-close absolute top-3 right-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/close"
+                                data-ga-event="password_free_login_user_clicks"
+                                data-ga-action="click"
+                                data-ga-params-module="Login_Modal_V2"
+                                data-ga-params-button_name="close"
+                                aria-label="{{ 'accessibility.close' | t }}"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M9.33301 9.33325L22.6663 22.6666" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                    <path d="M9.33301 22.6666L22.6663 9.33325" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <form novalidate class="jky-account__form bg-white px-4 lg:px-8 pb-6 lg:pb-8">
+                            <div class="jky-account__form-inner w-full mx-auto">
+                                <h2 class="jky-account__title text-xl text-center font-semibold {% if inline %} px-6 {% endif %}" data-jky-config="login_heading">{{ section.settings.login_heading | default: 'Login to Jackery' }}</h2>
+
+                                <div class="jky-account__fields lg:mt-5 mt-4 flex flex-col lg:gap-4 gap-2.5">
+                                    <div class="jky-account__field">
+                                        <input
+                                            ref="loginEmailInput"
+                                            class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:px-4 px-3 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                            type="email"
+                                            name="email"
+                                            autocomplete="username"
+                                            placeholder="{{'newsletter.email_placeholder' | t}}*"
+                                        />
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+
+                                    <div class="jky-account__field">
+                                        <div class="jky-account__code-field relative">
+                                            <input
+                                                class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:pl-4 pl-3 lg:pr-60 pr-44 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                                type="text"
+                                                name="code"
+                                                autocomplete="one-time-code"
+                                                inputmode="numeric"
+                                                maxlength="8"
+                                                placeholder="{{ section.settings.code_label | default: 'Code*' }}" data-jky-config="code_label" data-jky-config-type="placeholder"
+                                            />
+                                            <button
+                                                ref="loginObtainCode"
+                                                type="button"
+                                                class="jky-account__obtain-code absolute right-4 top-1/2 -translate-y-1/2 p-0 border-0 bg-transparent lg:text-base text-xs font-normal" data-jky-config="obtain_code"
+                                                on:click="/obtainCode?scope=login"
+                                                aria-disabled="true"
+                                                data-ga-event="password_free_login_user_clicks" 
+                                                data-ga-action="click" 
+                                                data-ga-params-module="Login_Modal_V2" 
+                                                data-ga-params-button_name="obtain_verification_code">
+                                                {{ section.settings.obtain_code | default: 'Obtain your verification code' }}
+                                            </button>
+                                        </div>
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    type="button" 
+                                    class="jky-account__submit flex items-center justify-center w-full lg:h-14 h-10 lg:mt-4 mt-2.5 p-0 border-0 lg:text-xl text-base font-semibold text-white line-clamp-1" 
+                                    on:click="/submit" 
+                                    data-ga-event="password_free_login_user_clicks" 
+                                    data-ga-action="click" 
+                                    data-ga-params-module="Login_Modal_V2" 
+                                    data-ga-params-button_name="log_in" data-jky-config="log_in">
+                                    {{ section.settings.log_in | default: 'log in' }}
+                                </button>
+
+                                <button type="button" class="jky-account__text-action lg:mt-5 mt-3 block w-full p-0 border-0 bg-transparent text-center text-sm" on:click="/showContent?content=password" data-jky-config="password_login_txt">{{ section.settings.password_login_txt | default: 'Login with Password' }}</button>
+
+                                {%- render 'jky-account-socials', or_text: section.settings.or_text, inline: inline -%}
+                            </div>
+                        </form>
+                    </div>
+
+                    {%- comment -%} 密码登录内容 {%- endcomment -%}
+                    <div ref="passwordContent" class="jky-account__content" data-content="password" hidden>
+                        <div class="jky-account__head relative w-full lg:h-14 h-10">
+                            <button
+                                type="button"
+                                class="jky-account__head-back absolute top-3 left-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/showContent?content=login"
+                                aria-label="Back"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M20.667 25.3332L11.3337 15.9998L20.667 6.6665" stroke-width="2" stroke-linecap="square" stroke="#242F20"/>
+                                </svg>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="jky-account__head-close absolute top-3 right-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/close"
+                                data-ga-event="password_free_login_user_clicks"
+                                data-ga-action="click"
+                                data-ga-params-module="Login_Modal_V2"
+                                data-ga-params-button_name="close"
+                                aria-label="{{ 'accessibility.close' | t }}">
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M9.33301 9.3335L22.6663 22.6668" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                    <path d="M9.33301 22.6668L22.6663 9.3335" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <form novalidate class="jky-account__form bg-white px-4 lg:px-8 pb-6 lg:pb-8">
+                            <div class="jky-account__form-inner w-full mx-auto">
+                                <h2 class="jky-account__title text-xl text-center font-semibold {% if inline %} px-6 {% endif %}" data-jky-config="login_heading">{{ section.settings.login_heading | default: 'Login to Jackery' }}</h2>
+
+                                <div class="jky-account__fields lg:mt-5 mt-4 flex flex-col lg:gap-4 gap-2.5">
+                                    <div class="jky-account__field">
+                                        <input
+                                            ref="passwordEmailInput"
+                                            class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:px-4 px-3 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                            type="email"
+                                            name="email"
+                                            autocomplete="username"
+                                            placeholder="{{'newsletter.email_placeholder' | t}}*"
+                                        />
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+
+                                    <div class="jky-account__field jky-account__password">
+                                        <div class="jky-account__password-box relative">
+                                            <input
+                                                ref="loginPasswordInput"
+                                                class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:pl-4 pl-3 lg:pr-12 pr-10 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                                type="password"
+                                                name="password"
+                                                maxlength="16"
+                                                autocomplete="current-password"
+                                                placeholder="{{ 'customer.activate_account.password' | t }}"
+                                            />
+                                            {%- render 'jky-account-password-toggle', ref: 'loginPasswordToggle', scope: 'login' -%}
+                                        </div>
+
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+
+                                        <button 
+                                            type="button" 
+                                            class="jky-account__forgot mt-2 p-0 border-0 bg-transparent text-sm" 
+                                            on:click="/showContent?content=verify"
+                                            data-ga-event="password_free_login_user_clicks"
+                                            data-ga-action="click"
+                                            data-ga-params-module="Login_Modal_V2"
+                                            data-ga-params-button_name="forgot_password" data-jky-config="forgot_password">
+                                            {{ section.settings.forgot_password | default: 'Forgot Password?' }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="button" class="jky-account__submit flex items-center justify-center w-full lg:h-14 h-10 lg:mt-4 mt-2.5 p-0 border-0 lg:text-xl text-base font-semibold text-white line-clamp-1" on:click="/submit" data-jky-config="log_in">{{ section.settings.log_in | default: 'log in' }}</button>
+
+                                {%- render 'jky-account-socials', or_text: section.settings.or_text, inline: inline -%}
+                            </div>
+                        </form>
+                    </div>
+
+                    {%- comment -%} 身份验证内容（忘记密码） {%- endcomment -%}
+                    <div ref="verifyContent" class="jky-account__content" data-content="verify" hidden>
+                        <div class="jky-account__head relative w-full lg:h-14 h-10">
+                            <button
+                                type="button"
+                                class="jky-account__head-back absolute top-3 left-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/showContent?content=password"
+                                aria-label="Back"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M20.667 25.3332L11.3337 15.9998L20.667 6.6665" stroke-width="2" stroke-linecap="square" stroke="#242F20"/>
+                                </svg>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="jky-account__head-close absolute top-3 right-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/close"
+                                aria-label="{{ 'accessibility.close' | t }}"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M9.33301 9.3335L22.6663 22.6668" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                    <path d="M9.33301 22.6668L22.6663 9.3335" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <form novalidate class="jky-account__form bg-white px-4 lg:px-8 pb-6 lg:pb-8">
+                            <div class="jky-account__form-inner w-full mx-auto">
+                                <h2 class="jky-account__title text-xl text-center font-semibold {% if inline %} px-6 {% endif %}" data-jky-config="password_reset_heading">{{ section.settings.password_reset_heading | default: 'Verify your identity' }}</h2>
+
+                                <div class="jky-account__fields lg:mt-5 mt-4 flex flex-col lg:gap-4 gap-2.5">
+                                    <div class="jky-account__field">
+                                        <input
+                                            ref="verifyEmailInput"
+                                            class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:px-4 px-3 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                            type="email"
+                                            name="email"
+                                            autocomplete="username"
+                                            placeholder="{{'newsletter.email_placeholder' | t}}*"
+                                        />
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+
+                                    <div class="jky-account__field">
+                                        <div class="jky-account__code-field relative">
+                                            <input
+                                                class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:pl-4 pl-3 lg:pr-60 pr-44 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                                type="text"
+                                                name="code"
+                                                autocomplete="one-time-code"
+                                                inputmode="numeric"
+                                                maxlength="8"
+                                                placeholder="{{ section.settings.code_label | default: 'Code*' }}" data-jky-config="code_label" data-jky-config-type="placeholder"
+                                            />
+                                            <button
+                                                ref="verifyObtainCode"
+                                                type="button"
+                                                class="jky-account__obtain-code absolute right-4 top-1/2 -translate-y-1/2 p-0 border-0 bg-transparent lg:text-base text-xs font-normal" data-jky-config="obtain_code"
+                                                on:click="/obtainCode?scope=verify"
+                                                aria-disabled="true"
+                                            >{{ section.settings.obtain_code | default: 'Obtain your verification code' }}</button>
+                                        </div>
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+                                </div>
+
+                                <button type="button" class="jky-account__submit flex items-center justify-center w-full lg:h-14 h-10 lg:mt-4 mt-2.5 p-0 border-0 lg:text-xl text-base font-semibold text-white line-clamp-1" on:click="/submit" data-jky-config="rest_verify_btn">{{ section.settings.rest_verify_btn | default: 'Next' }}</button>
+
+                                {%- render 'jky-account-socials', or_text: section.settings.or_text, inline: inline -%}
+                            </div>
+                        </form>
+                    </div>
+
+                    {%- comment -%} 修改密码内容 {%- endcomment -%}
+                    <div ref="resetContent" class="jky-account__content" data-content="reset" hidden>
+                        <div class="jky-account__head relative w-full lg:h-14 h-10">
+                            {%- comment -%} 修改密码的上一步是身份验证（verify），返回回 verify 而不是登录 {%- endcomment -%}
+                            <button
+                                type="button"
+                                class="jky-account__head-back absolute top-3 left-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/showContent?content=verify"
+                                aria-label="Back"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M20.667 25.3332L11.3337 15.9998L20.667 6.6665" stroke-width="2" stroke-linecap="square" stroke="#242F20"/>
+                                </svg>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="jky-account__head-close absolute top-3 right-3 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/close"
+                                aria-label="{{ 'accessibility.close' | t }}"
+                            >
+                                <svg class="lg:w-8 w-6 lg:h-8 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M9.33301 9.3335L22.6663 22.6668" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                    <path d="M9.33301 22.6668L22.6663 9.3335" stroke-width="2" stroke-linecap="square" stroke-linejoin="round" stroke="#242F20"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <form novalidate class="jky-account__form bg-white px-4 lg:px-8 pb-6 lg:pb-8">
+                            <div class="jky-account__form-inner w-full mx-auto">
+                                <h2 class="jky-account__title text-xl text-center font-semibold {% if inline %} px-6 {% endif %}" data-jky-config="password_change_heading">{{ section.settings.password_change_heading | default: 'Change your password' }}</h2>
+
+                                <div class="jky-account__fields lg:mt-5 mt-4 flex flex-col lg:gap-4 gap-2.5">
+                                    <div class="jky-account__field jky-account__password">
+                                        <div class="jky-account__password-box relative">
+                                            <input
+                                                ref="resetPasswordCurrentInput"
+                                                class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:pl-4 pl-3 lg:pr-12 pr-10 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                                type="password"
+                                                name="currentPassword"
+                                                autocomplete="new-password"
+                                                maxlength="16"
+                                                placeholder="{{ section.settings.password_label | default: 'Password *' }}" data-jky-config="password_label" data-jky-config-type="placeholder"
+                                            />
+                                            {%- render 'jky-account-password-toggle', ref: 'resetPasswordCurrentToggle', scope: 'current' -%}
+                                        </div>
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+
+                                    <div class="jky-account__field jky-account__password">
+                                        <div class="jky-account__password-box relative">
+                                            <input
+                                                ref="resetPasswordNewInput"
+                                                class="jky-account__input block w-full lg:h-12 h-11 py-3 lg:pl-4 pl-3 lg:pr-12 pr-10 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                                type="password"
+                                                maxlength="16"
+                                                name="newPassword"
+                                                autocomplete="new-password"
+                                                placeholder="{{ section.settings.new_password_label | default: 'New password *' }}" data-jky-config="new_password_label" data-jky-config-type="placeholder"
+                                            />
+                                            {%- render 'jky-account-password-toggle', ref: 'resetPasswordNewToggle', scope: 'new' -%}
+                                        </div>
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+                                </div>
+
+                                <button type="button" class="jky-account__submit flex items-center justify-center w-full lg:h-14 h-10 lg:mt-4 mt-2.5 p-0 border-0 lg:text-xl text-base font-semibold text-white line-clamp-1" on:click="/submit" data-jky-config="password_change_btn">{{ section.settings.password_change_btn | default: 'Submit' }}</button>
+                                {%- render 'jky-account-socials', or_text: section.settings.or_text, inline: inline -%}
+                            </div>
+                        </form>
+                    </div>
+
+                    {%- comment -%} 注册内容 {%- endcomment -%}
+                    <div ref="registerContent" class="jky-account__content" data-content="register" hidden>
+                        {%- unless inline -%}
+                        <div class="jky-account__hero relative w-full flex items-end justify-center">
+                            {%- if section.settings.sign_in_background != blank -%}
+                                {{ section.settings.sign_in_background
+                                    | image_url: width: 1120
+                                    | image_tag:
+                                        widths: '375, 550, 768, 1120',
+                                        sizes: '(max-width: 1024px) 90vw, 1120px',
+                                        class: 'jky-account__hero-image absolute inset-0 w-full h-full object-cover',
+                                        loading: 'lazy',
+                                        alt: ''
+                                }}
+                            {%- endif -%}
+
+                            <button
+                                type="button"
+                                class="jky-account__hero-close absolute top-3 right-3 z-10 flex w-8 h-8 p-0 border-0 bg-transparent"
+                                on:click="/close"
+                                data-ga-event="password_free_login_user_clicks"
+                                data-ga-action="click"
+                                data-ga-params-module="Signup_Modal_V2"
+                                data-ga-params-button_name="close"
+                                aria-label="{{ 'accessibility.close' | t }}">
+                                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                                    <path d="M0 16C0 7.16344 7.16344 0 16 0C24.8366 0 32 7.16344 32 16C32 24.8366 24.8366 32 16 32C7.16344 32 0 24.8366 0 16Z" fill="#000000" fill-opacity="0.3"/>
+                                    <path d="M22.375 10.4004L21.667 11.1074L17.0938 15.6797L21.9863 20.5723L22.6943 21.2793L21.2793 22.6943L20.5723 21.9863L15.6797 17.0938L11.1074 21.667L10.4004 22.375L8.98633 20.96L14.2656 15.6797L9.30566 10.7197L10.7197 9.30566L15.6797 14.2656L20.96 8.98633L22.375 10.4004Z" fill="#ffffff"/>
+                                </svg>
+                            </button>
+
+                            {%- if section.settings.sign_in_heading != blank -%}
+                                <p
+                                    class="jky-account__hero-text relative z-10 w-full text-center font-semibold lg:text-2xl text-lg px-4 lg:px-8 lg:pb-8 pb-4"
+                                    {%- if section.settings.sign_heading_color != blank -%}
+                                        style="color: {{ section.settings.sign_heading_color }};"
+                                    {%- endif -%}
+                                >
+                                    {{ section.settings.sign_in_heading | newline_to_br }}
+                                </p>
+                            {%- endif -%}
+                        </div>
+                        {%- endunless -%}
+
+                        <form novalidate class="jky-account__form bg-white {% if inline %}px-4 lg:px-8 pb-6 lg:pb-8{% else %}pt-4 lg:pt-6 px-4 lg:px-8 pb-6 lg:pb-8{% endif %}">
+                            <div class="jky-account__form-inner w-full mx-auto">
+                                {%- if inline -%}
+                                    {%- comment -%} sign_heading_color 只服务于 modal 福利图上的浅色标题，内联注册标题沿用登录标题的继承色 {%- endcomment -%}
+                                    <h2 class="jky-account__title text-xl text-center font-semibold {% if inline %} px-6 {% endif %}" data-jky-config="sign_in_heading" data-jky-config-type="lines">
+                                        Sign Up for Exclusive Offers<br />Up to $20 or Get 15% Off
+                                    </h2>
+                                {%- endif -%}
+                                <div class="jky-account__field{% if inline %} lg:mt-5 mt-4{% endif %}">
+                                    <input
+                                        ref="registerEmailInput"
+                                        class="jky-account__input block w-full h-12 py-3 px-4 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                        type="email"
+                                        name="email"
+                                        autocomplete="email"
+                                        placeholder="{{'newsletter.email_placeholder' | t}}*"
+                                    />
+                                    <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                </div>
+
+                                {%- comment -%} 验证码字段：确认为新用户后由 JS 移除 hidden 展开 {%- endcomment -%}
+                                <div ref="registerCodeField" class="jky-account__field mt-2.5" hidden>
+                                    <div class="jky-account__code-field relative">
+                                        <input
+                                            class="jky-account__input block w-full h-12 py-3 pl-4 pr-44 text-sm bg-white border-0 rounded-none placeholder:text-black/30"
+                                            type="text"
+                                            name="code"
+                                            autocomplete="one-time-code"
+                                            inputmode="numeric"
+                                            maxlength="8"
+                                            placeholder="{{ section.settings.code_label | default: 'Code*' }}" data-jky-config="code_label" data-jky-config-type="placeholder"
+                                        />
+                                        <button
+                                            ref="registerObtainCode"
+                                            type="button"
+                                            class="jky-account__obtain-code absolute right-4 top-1/2 -translate-y-1/2 p-0 border-0 bg-transparent lg:text-base text-xs font-normal" data-jky-config="obtain_code"
+                                            on:click="/obtainCode?scope=register"
+                                            aria-disabled="true"
+                                        >{{ section.settings.obtain_code | default: 'Obtain your verification code' }}</button>
+                                    </div>
+                                    <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                </div>
+
+                                {%- comment -%}
+                                    隐私协议与营销订阅只在注册内容里出现：登录 / 密码登录 / 身份验证 /
+                                    修改密码都不收集这两项同意，切换 content 时整块跟着面板一起隐藏。
+                                {%- endcomment -%}
+                                <div class="jky-account__agreements mt-4 flex flex-col gap-2.5">
+                                    {%- comment -%} data-final-field：注册首步不校验，展开验证码后才校验 {%- endcomment -%}
+                                    <div class="jky-account__field" data-final-field>
+                                        <label class="jky-account__agreement flex items-center gap-x-2.5">
+                                            <input
+                                                class="jky-account__agreement-checkbox cursor-pointer shrink-0 w-4 h-4 appearance-none bg-white bg-center bg-no-repeat"
+                                                type="checkbox"
+                                                name="agreement" data-jky-config-checked="privacy_default_checked"
+                                                {% if inline or section.settings.privacy_default_checked %}
+                                                    checked
+                                                {% endif %}
+                                            />
+                                            <div class="jky-account__agreement-text text-sm text-black/65" data-jky-config="privacy_policy" data-jky-config-type="html">
+                                                {{ section.settings.privacy_policy | default: "<p>I agree to Jackery's Privacy Policy and Terms of Service.</p>" }}
+                                            </div>
+                                        </label>
+                                        <p class="jky-account__error mt-1 text-xs" hidden></p>
+                                    </div>
+
+                                    <div class="jky-account__field">
+                                        <label class="jky-account__agreement flex items-center gap-x-2.5">
+                                            <input
+                                                class="jky-account__agreement-checkbox cursor-pointer shrink-0 w-4 h-4 appearance-none bg-white bg-center bg-no-repeat"
+                                                type="checkbox"
+                                                name="subscribe" data-jky-config-checked="subscribe_default_checked"
+                                                {% if inline or section.settings.subscribe_default_checked %}
+                                                    checked
+                                                {% endif %}
+                                            />
+                                            <div class="jky-account__agreement-text text-sm text-black/65" data-jky-config="subscribe_actived" data-jky-config-type="html">
+                                                {{ section.settings.subscribe_actived | default: "<p>I agree to receive Jackery's latest news, promotion and product information.</p>" }}
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    type="button" 
+                                    class="jky-account__submit flex items-center justify-center w-full h-14 mt-4 p-0 border-0 text-xl font-semibold text-white" 
+                                    on:click="/submit"
+                                    data-ga-event="password_free_login_user_clicks"
+                                    data-ga-action="click"
+                                    data-ga-params-module="Signup_Modal_V2"
+                                    data-ga-params-button_name="sign_up" data-jky-config="sign_btn">
+                                    {{ section.settings.sign_btn | default: 'sign up' }}
+                                </button>
+                            </div>
+
+                            <p class="jky-account__switch mt-5 text-center text-sm">
+                                <span data-jky-config="already_signed">{{ section.settings.already_signed | default: 'Already signed up?' }}</span>
+                                <button 
+                                    type="button" 
+                                    class="jky-account__switch-action p-0 border-0 bg-transparent text-sm" 
+                                    on:click="/showContent?content=login"
+                                    data-ga-event="password_free_login_user_clicks"
+                                    data-ga-action="click"
+                                    data-ga-params-module="Signup_Modal_V2"
+                                    data-ga-params-button_name="log_in_here" data-jky-config="login_here_txt">
+                                    {{ section.settings.login_here_txt | default: 'Log in here.' }}
+                                </button>
+                            </p>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>

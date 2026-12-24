@@ -1,0 +1,2063 @@
+{%- assign nav_block = section.blocks | where: 'type', 'page_navigation' | first -%}
+{%- assign recommend_block = section.blocks | where: 'type', 'cart_recommend' | first -%}
+{%- assign recently_viewed_block = section.blocks | where: 'type', 'recently_viewed' | first -%}
+{%- assign why_block = section.blocks | where: 'type', 'why_choose' | first -%}
+{%- assign financing_block = section.blocks | where: 'type', 'financing_info' | first -%}
+{%- assign special_group_block = section.blocks | where: 'type', 'special_group' | first -%}
+{%- assign trust_badges_block = section.blocks | where: 'type', 'trust_badges' | first -%}
+{%- assign payment_icons_block = section.blocks | where: 'type', 'payment_icons' | first -%}
+{%- assign cart_baojiadan_block = section.blocks | where: 'type', 'cart_baojiadan' | first -%}
+{%- liquid
+    assign has_discount = false
+    if cart.original_total_price > cart.total_price
+        assign has_discount = true
+    endif
+
+    assign applied_discount_codes = ''
+    for discount_application in cart.discount_applications
+        if discount_application.type == 'discount_code' and discount_application.title != blank
+            if applied_discount_codes == blank
+                assign applied_discount_codes = discount_application.title
+            else
+                assign applied_discount_codes = applied_discount_codes | append: ',' | append: discount_application.title
+            endif
+        endif
+    endfor
+-%}
+{%- capture installment_chevron -%}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 5V11M5 8H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+{%- endcapture -%}
+
+<script src="{{ 'drawer-dialog.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-cart.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-quantity-selector.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-add-to-cart.js' | asset_url }}" type="module" fetchpriority="low"></script>
+{%- if recently_viewed_block != blank -%}
+<script src="{{ 'jky-recently-viewed.js' | asset_url }}" type="module" fetchpriority="low"></script>
+{%- endif -%}
+
+<style>
+    .jky-cart-page .cart__footer .jky-point-discount-cart-tips {
+        text-align: left;
+        margin-top: 0px;
+        margin-bottom: 0px; 
+    }
+
+    .jky-cart-page .cart__footer {
+        border-top: none;
+        padding-top: 0px;
+    }
+    .jky-cart-page .cart-text-main {
+        color: var(--cart-text-main);
+    }
+
+    .jky-cart-page .cart-text-secondary {
+        color: var(--cart-text-secondary);
+    }
+
+    .jky-cart-page .cart-text-error {
+        color: var(--cart-text-error);
+    }
+
+    .cart-count-bubble {
+        display: none!important;
+    }
+
+    .jky-cart-page .jky-cart-items__error svg,
+    .jky-cart-page .jky-cart-items__error small {
+        color: #F52418;
+    }
+
+    .jky-cart-page .cart-border {
+        border-color: var(--cart-border-color);
+    }
+
+    .jky-cart-page .jky-quantity-button {
+        background-color: var(--cart-quantity-button-bg);
+    }
+
+    .jky-cart-page .cart-items__nested-line jky-quantity-selector {
+        pointer-events: none;
+        opacity: 0.6;
+    }
+
+    .jky-cart-page .jky-quantity-input {
+        max-width: 2.625rem;
+        min-width: 2.625rem;
+    }
+
+    .jky-cart-page .jky-quantity-button svg {
+        opacity: 1;
+        transition: opacity 0.2s ease-in-out;
+    }
+
+    .jky-cart-page .jky-quantity-button:hover:not(:disabled) svg {
+        opacity: 1;
+    }
+
+    .jky-cart-page .jky-quantity-button:disabled,
+    .jky-cart-page .jky-quantity-button[data-disabled] {
+        cursor: not-allowed;
+        opacity: 0.3;
+    }
+
+    .jky-cart-page .jky-cart-items__table-row {
+        border-top: none;
+        border-left: none;
+        border-right: none;
+    }
+
+    .jky-cart-page tbody .jky-cart-items__table-row:first-child {
+        padding-top: 0;
+    }
+    [data-jackery-auto-gift-tiers] {
+        margin-bottom: 1.5rem;
+    }
+
+    .jky-cart-page .jky-cart-items__table-row.removing {
+        overflow: hidden;
+        animation: jkyCartPageRemoveRow 0.25s ease-in-out forwards;
+        animation-delay: 0.125s;
+    }
+
+    @keyframes jkyCartPageRemoveRow {
+        0% {
+            height: var(--row-height);
+        }
+
+        100% {
+            opacity: 0;
+            height: 0;
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-color: transparent;
+        }
+    }
+
+    .jky-cart-page-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+    }
+
+    .jky-cart-page-divider {
+        border-color: #E8E8E5;
+    }
+
+    .jky-cart-page-items-other--empty:not(:has(recently-viewed-products)) {
+        border-top: none;
+    }
+
+    .jky-cart-page-discount-badge {
+        background: #FFF0E9;
+        color: #FD5000;
+    }
+
+    .jky-cart-page-item-media {
+        width: 5rem;
+        flex-shrink: 0;
+    }
+
+    .jky-cart-page-item-info {
+        min-width: 0;
+    }
+
+    .jky-cart-page-recommend-card {
+        width: 17.5rem;
+    }
+
+    .jky-cart-page-recommend-card--empty {
+        width: 27rem;
+    }
+
+    .jky-cart-page-discount-form {
+        height: 42px;
+        padding-right: 7px;
+        overflow: hidden;
+        border-color: #C6C7C8;
+        transition: border-color 0.2s ease-in-out;
+    }
+
+    .jky-cart-page-discount-form:focus-within,
+    .jky-cart-page-discount-form--filled {
+        border-color: #FD5000;
+    }
+
+    .jky-cart-page-discount-input {
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #242F20;
+    }
+
+    .jky-cart-page-discount-input::placeholder {
+        color: #B2B2B2;
+    }
+
+    .jky-cart-page-discount-button {
+        min-width: 60px;
+        height: 28px;
+        padding: 0 4px;
+        border-color: #242F20;
+        border-radius: 0;
+        background: #FFFFFF;
+        cursor: default;
+        pointer-events: none;
+        transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, color 0.2s ease-in-out;
+    }
+
+    .jky-cart-page-discount-form--filled .jky-cart-page-discount-button {
+        border-color: #242F20;
+        background: #242F20;
+        color: #FFFFFF;
+        cursor: pointer;
+        pointer-events: auto;
+    }
+
+    .jky-cart-page-trust-card {
+        padding: 12px;
+        border-radius: 4px;
+    }
+
+    .jky-cart-page-why-panel {
+        background: #FFF7EC;
+        border-color: #FFEBD3;
+        padding: 17px;
+        column-gap: 8px;
+        row-gap: 8px;
+    }
+
+    .jky-cart-page-why-desc {
+        color: #3A4436;
+    }
+
+    .jky-cart-page .skeleton:after {
+        z-index: 2;
+    }
+
+    @media screen and (min-width: 1024px) {
+        .cart-trust-badges {
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid rgba(218, 218, 218, 1);
+        }
+        .jky-cart-page-main jky-cart-recommends-products h3 {
+            margin-top: 0px;
+        }
+        .jky-cart-page-main jky-cart-recommends-products {
+            padding-bottom: 1.5rem;
+        }
+        .jky-cart-page-main jky-cart-recommends-products::after {
+            width: 100%;
+            height: 1px;
+            background-color: rgba(232, 232, 229, 1);
+            content: '';
+            display: block;
+            margin-top: 1.5rem;
+        }
+        .jky-cart-page-layout {
+            grid-template-columns: minmax(0, 1fr) 26.5rem;
+        }
+
+        .jky-cart-page-layout--empty {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .jky-cart-page-summary-aside--sticky {
+            position: sticky;
+            top: calc(var(--header-pos-bottom, 100px) + 24px);
+        }
+
+        .jky-cart-page-item-info {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 12.1875rem;
+            grid-template-rows: auto auto;
+            column-gap: 1.5rem;
+            align-items: start;
+        }
+
+        .jky-cart-page-item-details {
+            grid-column: 1;
+            grid-row: 1 / span 2;
+        }
+
+        .jky-cart-page-item-info .jky-cart-items__unit-price-wrapper {
+            grid-column: 2;
+            grid-row: 1;
+            padding-top: 0;
+        }
+
+        .jky-cart-page-item-info .jky-cart-items__quantity {
+            grid-column: 2;
+            grid-row: 2;
+            width: auto;
+            justify-content: flex-end;
+            padding-top: 1.5rem;
+        }
+
+        .jky-cart-page-item-info .jky-cart-items__error {
+            grid-column: 1;
+            grid-row: 3;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends,
+        .jky-cart-page recently-viewed-products {
+            --jky-recently-viewed-card-bg: #FFFFFF;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide,
+        .jky-cart-page recently-viewed-products .swiper-slide {
+            min-height: 120px;
+            padding: 13px;
+            column-gap: 12px;
+            border: 1px solid #C6C7C8;
+            background: #FFFFFF;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div:last-child,
+        .jky-cart-page recently-viewed-products .swiper-slide > div:last-child {
+            min-width: 0;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > a img,
+        .jky-cart-page recently-viewed-products .swiper-slide > a img {
+            width: 60px !important;
+            height: 60px !important;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide .cart-text-main,
+        .jky-cart-page recently-viewed-products .swiper-slide .cart-text-main {
+            font-size: 14px;
+            line-height: 20px;
+            -webkit-line-clamp: 2;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide .cart-text-main + .cart-text-secondary,
+        .jky-cart-page recently-viewed-products .swiper-slide .cart-text-main + .cart-text-secondary {
+            padding-top: 0;
+            font-size: 14px;
+            line-height: 20px;
+            color: rgba(0, 0, 0, 0.65);
+            -webkit-line-clamp: 1;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div > div:last-child > div:first-child,
+        .jky-cart-page recently-viewed-products .swiper-slide > div > div:last-child > div:first-child {
+            flex-direction: row;
+            flex-wrap: wrap;
+            column-gap: 8px;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div > div:last-child > div:first-child::after,
+        .jky-cart-page recently-viewed-products .swiper-slide > div > div:last-child > div:first-child::after {
+            content: '';
+            flex: 0 0 100%;
+            height: 0;
+            order: 0;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div > div:last-child > div:first-child > span:first-child,
+        .jky-cart-page recently-viewed-products .swiper-slide > div > div:last-child > div:first-child > span:first-child {
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 16px;
+            color: #000000;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div > div:last-child > div:first-child > span:nth-child(2),
+        .jky-cart-page recently-viewed-products .swiper-slide > div > div:last-child > div:first-child > span:nth-child(2) {
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 16px;
+            color: #777777;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide > div > div:last-child > div:first-child > span:nth-child(3),
+        .jky-cart-page recently-viewed-products .swiper-slide > div > div:last-child > div:first-child > span:nth-child(3) {
+            order: 1;
+            display: inline-flex;
+            width: fit-content;
+            height: 20px;
+            align-items: center;
+            padding: 0 4px;
+            background: #FFF0E9;
+            color: #FD5000;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 20px;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide jky-add-to-cart,
+        .jky-cart-page recently-viewed-products .swiper-slide jky-add-to-cart {
+            display: block;
+            width: 100%;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide jky-add-to-cart > button,
+        .jky-cart-page recently-viewed-products .swiper-slide jky-add-to-cart > button {
+            width: 100%;
+            height: 36px;
+            padding: 0;
+            border: 1px solid #FD5000;
+            background: transparent;
+            color: #FD5000;
+            font-size: 16px;
+            line-height: 36px;
+        }
+    }
+
+    @media screen and (min-width: 1025px) {
+        .jky-cart-page .jky-cart-page-recommends .swiper,
+        .jky-cart-page recently-viewed-products .swiper {
+            overflow: visible !important;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-wrapper,
+        .jky-cart-page recently-viewed-products .swiper-wrapper {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            width: 100% !important;
+            height: auto !important;
+            transform: none !important;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide,
+        .jky-cart-page recently-viewed-products .swiper-slide {
+            width: auto !important;
+            height: auto !important;
+            margin: 0 !important;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide-duplicate,
+        .jky-cart-page recently-viewed-products .swiper-slide-duplicate {
+            display: none !important;
+        }
+    }
+
+    .jky-cart-page-layout [aria-labelledby="jky-cart-page-why-title"]:not(.jky-cart-why--noempty) {
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(232, 232, 229, 1);
+    }
+
+    .jky-cart-page-layout .jky-cart-page-payment-icons {
+        margin-top: 0.75rem;
+    }
+    .jky-cart-page-layout .jky-cart-page-payment-icons .icons-list {
+        gap: 0.25rem;
+        margin-top: 0.75rem;
+    }
+    .jky-cart-page-layout .jky-cart-page-payment-icons img {
+        width: 2.125rem;
+        height: 1.5rem;
+    }
+    @media screen and (max-width: 1023px) {
+        .jky-cart-page-layout [aria-labelledby="jky-cart-page-why-title"] {
+            order: 6;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid rgba(232, 232, 229, 1);
+        }
+        .jky-cart-page-divider {
+            border-color: rgba(198, 199, 200, 1);
+        }
+        .cart-trust-badges {
+            border-top: solid 1px rgba(218, 218, 218, 1);
+        }
+        .jky-cart-page-why-title {
+            margin-bottom: 12px;
+            font-size: 1rem;
+        }
+
+        .jky-cart-page-why-panel {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 13px;
+            column-gap: 0;
+            row-gap: 12px;
+        }
+
+        .jky-cart-page-trust-card {
+            display: grid;
+            grid-template-columns: 1.75rem minmax(0, 1fr);
+            grid-template-rows: auto auto;
+            align-content: start;
+            column-gap: 14px;
+            row-gap: 0;
+            min-height: 50px;
+            padding: 8px;
+            border-radius: 0;
+            text-align: left;
+        }
+
+        .jky-cart-page-trust-card > svg,
+        .jky-cart-page-trust-card > img {
+            grid-column: 1;
+            grid-row: 1 / span 2;
+            width: 28px;
+            height: 28px;
+            margin-top: 0;
+        }
+
+        .jky-cart-page-trust-card > span:first-of-type {
+            grid-column: 2;
+            grid-row: 1;
+            margin-top: 0;
+        }
+
+        .jky-cart-page-trust-card > span:last-of-type {
+            grid-column: 2;
+            grid-row: 2;
+            margin-top: 2px;
+            font-size: 0.875rem;
+        }
+
+        .jky-cart-page-trust-card:has(> span:only-of-type) {
+            align-content: center;
+        }
+
+        .jky-cart-page-trust-card > span:only-of-type {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            align-self: center;
+            margin-top: 0;
+        }
+
+        .jky-cart-page-trust-card:has(> span:only-of-type) > svg,
+        .jky-cart-page-trust-card:has(> span:only-of-type) > img {
+            align-self: center;
+        }
+
+        .jky-cart-page-why-desc {
+            color: #595959;
+        }
+
+        .jky-cart-page-sticky-summary,
+        .jky-cart-page-sticky-overlay {
+            display: none;
+        }
+    }
+
+    @media screen and (max-width: 767px) {
+        .jky-cart-page-layout {
+            row-gap: 0;
+        }
+
+        .jky-cart-page-layout > .min-w-0,
+        .jky-cart-page-layout scroll-hint,
+        .jky-cart-page-layout .jky-cart-__items-top,
+        .jky-cart-page-layout .jky-cart-__items-other,
+        .jky-cart-page-layout .jky-cart-__items-bottom {
+            display: contents;
+        }
+
+        .jky-cart-page-layout .jky-cart-__items-main {
+            order: 2;
+            margin-bottom: 1rem;
+        }
+
+        .jky-cart-page-layout jky-cart-recommends-products {
+            order: 3;
+        }
+
+        .jky-cart-page-layout recently-viewed-products {
+            order: 4;
+        }
+
+        .jky-cart-page-layout > .jky-cart-page-summary-aside {
+            order: 5;
+            margin-top: 1rem;
+        }
+
+        .jky-cart-page .jky-cart-page-item-media {
+            width: 3.75rem;
+        }
+
+        .jky-cart-page .jky-cart-page-item-media-link {
+            width: 3.75rem;
+            height: 3.75rem;
+        }
+
+        .jky-cart-page .jky-cart-page-item-info {
+            display: flex;
+            row-gap: 0.625rem;
+        }
+
+        .jky-cart-page .jky-cart-page-item-details {
+            display: flex;
+        }
+
+        .jky-cart-page .jky-cart-page-item-free-tag {
+            grid-column: 1;
+            grid-row: 1;
+            display: inline-flex;
+            height: 19px;
+            align-items: center;
+            padding: 0 6px;
+            font-size: 12px;
+            line-height: 19px;
+        }
+
+        .jky-cart-page .jky-cart-page-item-title {
+            grid-column: 1;
+            grid-row: 2;
+            display: -webkit-box;
+            overflow: hidden;
+            font-size: 16px;
+            line-height: 20px;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+        }
+
+        .jky-cart-page .jky-cart-page-item-variant {
+            grid-column: 1;
+            grid-row: 3;
+            display: -webkit-box;
+            overflow: hidden;
+            font-size: 14px;
+            line-height: 20px;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+        }
+
+        .jky-cart-page .jky-cart-items__unit-price {
+            column-gap: 8px;
+            font-size: 14px;
+            line-height: 19px;
+        }
+
+        .jky-cart-page .jky-cart-items__unit-price s {
+            color: #777777;
+        }
+
+        .jky-cart-page .jky-cart-page-discount-badge {
+            display: inline-flex;
+            height: 19px;
+            align-items: center;
+            padding: 0 6px;
+            font-size: 12px;
+            line-height: 19px;
+        }
+
+        .jky-cart-page .jky-cart-page-remove-text {
+            display: none;
+        }
+
+        .jky-cart-page .jky-cart-items__quantity {
+            justify-content: space-between;
+        }
+
+        .jky-cart-page .jky-quantity-button {
+            width: 34px;
+            height: 32px;
+        }
+
+        .jky-cart-page .jky-quantity-input {
+            width: 41px;
+            min-width: 41px;
+            max-width: 41px;
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .jky-cart-page .jky-quantity-selector.pointer-events-none {
+            cursor: not-allowed;
+        }
+
+        .jky-cart-page .jky-quantity-selector.pointer-events-none .jky-quantity-button {
+            opacity: 0.3;
+        }
+
+        .jky-cart-page .jky-quantity-selector.pointer-events-none .jky-quantity-input {
+            color: var(--cart-text-main);
+            -webkit-text-fill-color: var(--cart-text-main);
+        }
+
+        .jky-cart-page .jky-cart-page-remove-icon {
+            color: var(--cart-text-main);
+        }
+
+        .jky-cart-page .jky-cart-items__error {
+            grid-column: 1;
+            grid-row: 7;
+            padding-top: 10px;
+        }
+
+        .jky-cart-page .jky-cart-items__error small {
+            font-size: 12px;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends {
+            --jky-cart-recommend-card-width: 262px;
+            --jky-recently-viewed-card-bg: #FFFFFF;
+            border-bottom: 1px solid #e8e8e5;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends h3 {
+            font-size: 1rem;
+            line-height: 1.2;
+            margin-bottom: 1rem;
+            margin-top: 0;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide,
+        .jky-cart-page recently-viewed-products .swiper-slide {
+            min-height: 180px;
+            padding: 0.75rem;
+            column-gap: 0.75rem;
+            border: 1px solid #C6C7C8;
+            background: #FFFFFF;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-media {
+            width: 3.125rem !important;
+            height: 3.125rem !important;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide .cart-text-main {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+            -webkit-line-clamp: 2;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .swiper-slide .cart-text-secondary {
+            padding-top: 0;
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-price {
+            column-gap: 0.5rem;
+            row-gap: 0.375rem;
+            font-size: 0.875rem;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-price > span {
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-price .cart-text-secondary {
+            color: #777777;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-badge {
+            display: inline-flex;
+            height: 19px;
+            align-items: center;
+            padding: 0 6px;
+            font-size: 12px;
+            line-height: 19px;
+        }
+
+        .jky-cart-page .jky-cart-page-recommends .jky-cart-recommend-button {
+            height: 36px;
+            padding: 0;
+            font-size: 14px;
+            line-height: 36px;
+        }
+
+        .jky-cart-page-count-row {
+            align-items: center;
+        }
+
+        .jky-cart-page .jky-cart-page-count {
+            color: var(--text-tertiary, #595959);
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 17px;
+        }
+
+        .jky-cart-page .jky-cart-page-continue-link {
+            color: var(--button-brand-fg, #FD5000);
+            column-gap: 4px;
+            font-size: 12px;
+            line-height: 14px;
+        }
+
+        .jky-cart-page .jky-cart-page-continue-icon {
+            width: 12px;
+            height: 12px;
+        }
+
+        .jky-cart-page-recommend-card,
+        .jky-cart-page-recommend-card--empty {
+            width: 100%;
+        }
+
+        .jky-cart-page-sticky-summary {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 10000;
+            display: flex;
+            max-height: calc(100vh - 24px);
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 12px 16px;
+            background: #FFFFFF;
+            box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .jky-cart-page-sticky-summary--hidden {
+            display: none;
+        }
+
+        .jky-cart-page-sticky-summary__panel {
+            display: contents;
+        }
+
+        .jky-cart-page-sticky-summary__details {
+            order: 1;
+            margin-bottom: 6px;
+        }
+
+        .jky-cart-page-sticky-summary__header {
+            height: 20px;
+            margin-bottom: 6px;
+        }
+
+        .jky-cart-page-sticky-summary__details .jky-cart-summary {
+            gap: 10px;
+        }
+
+        .jky-cart-page-sticky-summary__details .jky-cart-page-divider {
+            margin: 0;
+            padding-top: 10px;
+            background: transparent;
+        }
+
+        .jky-cart-page-sticky-summary__bar {
+            order: 2;
+            height: 20px;
+        }
+
+        .jky-cart-page-sticky-summary--expanded .jky-cart-page-sticky-summary__bar {
+            display: none;
+        }
+
+        .jky-cart-page-sticky-summary__financing {
+            order: 3;
+            height: 28px;
+            margin-top: 6px;
+            color: #777777;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .jky-cart-page-sticky-summary .jky-cart-page-discount-form {
+            order: 4;
+            height: 42px;
+            margin-top: 6px;
+        }
+
+        .jky-cart-page-sticky-summary [data-cart-page-discount-error] {
+            order: 5;
+        }
+
+        .jky-cart-page-sticky-summary .jky-cart__checkout-button {
+            order: 6;
+            height: 40px;
+            margin-top: 6px;
+            padding: 0;
+            font-size: 16px;
+            line-height: 40px;
+        }
+
+        .jky-cart-page-sticky-summary__note {
+            order: 7;
+            margin-top: 6px;
+        }
+
+        .jky-cart-page-sticky-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: block;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .jky-cart-page-sticky-overlay.hidden {
+            display: none;
+        }
+    }
+
+    @media screen and (min-width: 1024px) {
+        .jky-cart-page-sticky-summary,
+        .jky-cart-page-sticky-overlay {
+            display: none !important;
+        }
+
+        .jky-cart-page-baojiadan .baojiadan-block {
+            left: -1.5rem;
+            right: -1.5rem;
+        }
+    }
+
+    
+    .jky-cart-page-baojiadan #baojiadanForm1012 {
+        padding-top: 2.5rem;
+        margin-top: 1rem;
+        padding-right: 0;
+        padding-left: 0;
+        padding-bottom: 0;
+        align-items: flex-start;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_bigTitle {
+        width: 100%;
+        font-size: 1.25rem;
+        line-height: 1.2;
+        color: rgba(36, 47, 32, 1);
+        padding-bottom: 0.25rem;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd {
+        margin-top: 0.75rem;
+        width: 100%;
+    }
+
+    .jky-cart-page-baojiadan .baojiadanForm input, .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_select {
+        border: none;
+        font-size: 0.875rem;
+        line-height: 1.2;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd::after {
+        margin-top: 0.25rem;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_input,
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_select {
+        height: 38px;
+        padding-top: 0;
+        padding-bottom: 0;
+        border: solid 1px rgba(232, 232, 229, 1);
+        background-color: #fff;
+        box-sizing: border-box;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_select {
+        border-left: solid 1px rgba(232, 232, 229, 1);
+        width: 80px;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd[style*="--tips"] .baojiadanForm_input,
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd[style*="--tips"] .baojiadanForm_select {
+        border-color: #f00;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_must {
+        left: 1rem;
+        top: 19px;
+        transform: translateY(-50%);
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd._checkbox .baojiadanForm_must {
+        left: -0.75rem;
+        top: 50%;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_input {
+        padding-left: 1.6rem;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd:has(.baojiadanForm_select) .baojiadanForm_input {
+        border-right: none;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_formTd._checkbox {
+        border: none;
+        background: transparent;
+    }
+    .jky-cart-page-baojiadan #baojiadanForm1012 .baojiadanForm_submitButton {
+        font-weight: 600;
+        color: rgba(36, 47, 32, 1);
+        border-color: rgba(36, 47, 32, 1);
+        border-radius: 0px;
+    }
+</style>
+
+<div class="jky-cart-page-main lg:py-8 py-4">
+    {%- if nav_block -%}
+    <nav {{ nav_block.shopify_attributes }} class="jky-cart-page-nav" aria-label="Breadcrumb">
+        <ol class="section-container-lg mx-auto flex h-5 items-center lg:text-sm text-xs">
+            <li>
+                <a
+                    href="{{ routes.root_url }}"
+                    class="font-semibold text-black no-underline hover:underline"
+                >{{ nav_block.settings.home_text | default: 'Home' | escape }}</a>
+            </li>
+            <li aria-hidden="true" class="mx-2 font-medium text-black">/</li>
+            <li aria-current="page" class="font-semibold text-primary">{{ nav_block.settings.cart_text | default: 'Cart' | escape }}</li>
+        </ol>
+    </nav>
+    {%- endif -%}
+
+    <jky-cart
+        data-target="cart-page"
+        class="jky-cart jky-cart-page{% if cart == empty %} jky-cart--empty{% endif %}"
+        style="
+            --cart-text-error: rgba(245, 35, 23, 1);
+            --cart-text-main: #242F20;
+            --cart-text-secondary: rgba(0, 0, 0, 0.65);
+            --cart-border-color: #E8E8E5;
+            --cart-quantity-button-bg: #F5F5F5;
+            --button-brand-fg: #FD5000;
+            --icon-stroke-width: 1px;
+        "
+        data-active_parent_line="{{ section.settings.active_parent_line }}"
+        data-routes-change="{{ routes.cart_change_url }}"
+        data-routes-cart="{{ routes.cart_url }}"
+        data-routes-update="{{ routes.cart_update_url }}"
+        data-quantity-max-tips="{{ section.settings.quantity_max_tips }}"
+    >
+        <div ref="main" class="jky-cart-main" data-section-id="{{ section.id }}">
+            <div class="section-container-lg mx-auto mb-6 lg:mb-6 lg:mt-8 mt-4">
+                <h1 class="text-2xl lg:text-3xl font-semibold text-ink">{{ 'cart.title' | t }}</h1>
+                <div class="jky-cart-page-count-row flex flex-row gap-y-2 lg:pt-3 pt-2 lg:text-sm text-xs lg:items-center justify-between">
+                    <span
+                        class="title_cartItemCount jky-cart-page-count cart-text-secondary"
+                        data-cart-item-count="{{ cart.item_count }}"
+                    >{{ section.settings.items_count_text | default: '$count items in your cart' | replace: '$count', cart.item_count | escape }}</span>
+                    <a
+                        href="{{ section.settings.continue_shopping_link | default: routes.all_products_collection_url }}"
+                        class="jky-cart-page-continue-link inline-flex w-fit items-center gap-x-1 font-semibold text-primary no-underline"
+                    >
+                        {{ section.settings.continue_shopping_text | default: 'Continue Shopping' | escape }}
+                        <svg class="jky-cart-page-continue-icon w-4 h-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M2 8H13M9 12L13 8L9 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+
+            <div class="section-container-lg mx-auto jky-cart-page-layout{% if cart.empty? %} jky-cart-page-layout--empty{% endif %}">
+                <div class="min-w-0">
+                    <div class="jky-cart-__items-top"></div>
+
+                    <scroll-hint class="flex flex-col">
+                        <div class="jky-cart-__items-main">
+                            {%- if cart.empty? -%}
+                            <div class="jky-cart__empty flex flex-col items-center py-16 text-center lg:py-24">
+                                <h2 class="text-2xl font-semibold text-ink">{{ 'cart.empty' | t }}</h2>
+                                {%- if section.settings.cart_empty_subtitle != blank -%}
+                                <p class="mt-3 text-base font-normal cart-text-secondary">{{ section.settings.cart_empty_subtitle }}</p>
+                                {%- endif -%}
+                                {%- if section.settings.continue_shopping_link != blank -%}
+                                <a
+                                    class="jky-cart-page-empty-button mt-4 flex w-fit h-9 items-center justify-center bg-primary px-6 text-base font-semibold text-white no-underline"
+                                    href="{{ section.settings.continue_shopping_link }}"
+                                >{{ 'general.continue_shopping' | t }}</a>
+                                {%- endif -%}
+                            </div>
+                            {%- else -%}
+                            <form action="{{ routes.cart_url }}" id="jky-cart-form" method="post">
+                                <table class="w-full" role="table">
+                                    <caption class="sr-only" role="caption">
+                                        {{ 'cart.subtotal' | t }}
+                                        <span>{{ cart.total_price | money_with_currency }}</span>
+                                    </caption>
+                                    <thead class="sr-only" role="rowgroup">
+                                        <tr role="row">
+                                            <th scope="col" role="columnheader">{{ 'cart.subtotal' | t }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody role="rowgroup" class="flex w-full flex-col">
+                                        {%- for item in cart.items -%}
+                                            {%- liquid
+                                                assign can_update_quantity = item.instructions.can_update_quantity | default: true, allow_false: true
+                                                assign is_free_item = false
+                                                if item.final_price == 0
+                                                    assign can_update_quantity = false
+                                                    assign is_free_item = true
+                                                endif
+                                            -%}
+                                            <tr
+                                                id="CartItem-{{ item.key }}"
+                                                role="row"
+                                                class="jky-cart-items__table-row lg:py-6 py-4 cart-border flex w-full flex-row lg:gap-x-6 gap-x-3 border-b border-solid {% if item.parent_relationship.parent != null %} cart-items__nested-line{% endif %}"
+                                                ref="cartItemRows[]"
+                                                data-parent-key="{{ item.parent_relationship.parent.key }}"
+                                                data-key="{{ item.key }}"
+                                                data-num-unit="{{ item.properties._nums | default: 1 }}"
+                                                {% if item.properties._buyXGetY != blank %}data-buyXGetY="{{ item.properties._buyXGetY }}"{% endif %}
+                                            >
+                                                <td class="jky-cart-page-item-media" role="cell">
+                                                    {%- if item.image -%}
+                                                    <a href="{{ item.url }}" class="jky-cart-page-item-media-link block w-20 h-20">
+                                                        {{ item.image | image_url: width: 250 | image_tag: class: 'jky-cart-items__media-image w-full h-full object-contain' }}
+                                                    </a>
+                                                    {%- endif -%}
+                                                </td>
+                                                <td class="jky-cart-page-item-info flex flex-1 flex-col" role="cell">
+                                                    <div class="jky-cart-page-item-details flex flex-col gap-y-1.5">
+                                                        {%- if is_free_item and section.settings.show_line_free_tag == true -%}
+                                                        <span class="jky-cart-page-item-free-tag jky-cart-items__free-tag w-fit bg-ink px-1.5 py-0.5 text-xs font-semibold text-white">{{- section.settings.line_free_tag | default: 'Free' | escape -}}</span>
+                                                        {%- endif -%}
+                                                        <a
+                                                            href="{{ item.url }}"
+                                                            class="jky-cart-page-item-title cart-text-main text-base font-semibold no-underline hover:underline line-clamp-2"
+                                                        >{{ item.product.title | escape }}</a>
+                                                        {%- if item.product.has_only_default_variant == false -%}
+                                                        <span class="jky-cart-page-item-variant cart-text-secondary text-sm font-normal line-clamp-2">{{ item.variant.title | escape }}</span>
+                                                        {%- endif -%}
+                                                        {%- liquid
+                                                            assign has_visible_properties = false
+                                                            for property in item.properties
+                                                                assign property_first_char = property.first | slice: 0
+                                                                if property.last != blank and property_first_char != '_'
+                                                                    assign has_visible_properties = true
+                                                                    break
+                                                                endif
+                                                            endfor
+                                                        -%}
+                                                        {%- if has_visible_properties -%}
+                                                        <dl class="jky-cart-page-item-properties cart-text-secondary flex flex-col gap-y-0.5 font-normal text-sm">
+                                                            {%- for property in item.properties -%}
+                                                                {%- assign property_first_char = property.first | slice: 0 -%}
+                                                                {%- if property.last != blank and property_first_char != '_' -%}
+                                                                <div class="jky-cart-page-item-property flex flex-row flex-wrap gap-x-1">
+                                                                    <dt>{{ property.first }}:</dt>
+                                                                    <dd>
+                                                                        {%- if property.last contains '/uploads/' -%}
+                                                                            <a href="{{ property.last }}">{{ property.last | split: '/' | last }}</a>
+                                                                        {%- else -%}
+                                                                            {{ property.last }}
+                                                                        {%- endif -%}
+                                                                    </dd>
+                                                                </div>
+                                                                {%- endif -%}
+                                                            {%- endfor -%}
+                                                        </dl>
+                                                        {%- endif -%}
+                                                        {%- if item.line_level_discount_allocations.size > 0 -%}
+                                                        <ul class="jky-cart-page-item-discounts flex list-none flex-col gap-y-1 text-xs text-primary" role="list">
+                                                            {%- for discount in item.line_level_discount_allocations -%}
+                                                            <li class="flex flex-row items-center gap-x-1">
+                                                                <svg focusable="false" role="presentation" class="w-3 inline-block" viewBox="0 0 12 12">
+                                                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 0h3a2 2 0 012 2v3a1 1 0 01-.3.7l-6 6a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4l6-6A1 1 0 017 0zm2 2a1 1 0 102 0 1 1 0 00-2 0z" fill="var(--brand-color)"></path>
+                                                                </svg>
+                                                                <span class="flex-1 line-clamp-1">{{ discount.discount_application.title | escape }}</span>
+                                                            </li>
+                                                            {%- endfor -%}
+                                                        </ul>
+                                                        {%- endif -%}
+                                                        <button
+                                                            type="button"
+                                                            class="jky-cart-page-remove-text w-fit bg-transparent p-0 text-sm font-normal cart-text-secondary underline"
+                                                            data-line-index="{{ item.index | plus: 1 }}"
+                                                            aria-label="{{ 'cart.remove_title' | t: title: item.title }}"
+                                                            on:click="/onLineItemRemove/{{ item.index | plus: 1 }}"
+                                                        >{{ section.settings.remove_text | default: 'Remove' | escape }}</button>
+                                                    </div>
+
+                                                    <div class="jky-cart-items__unit-price-wrapper flex flex-col gap-y-2 lg:pt-4{% if is_free_item %} text-right{% endif %}" final-price="{{ item.final_price }}" original-price="{{ item.original_price }}">
+                                                        {%- if is_free_item -%}
+                                                        <s ref="cartItemPrice-{{ item.index | plus: 1 }}" class="cart-text-secondary font-normal line-through">{{ item.original_line_price | money }}</s>
+                                                        {%- else -%}
+                                                        <div ref="cartItemPrice-{{ item.index | plus: 1 }}" class="jky-cart-items__unit-price flex max-w-full flex-row flex-wrap items-center gap-2 text-base lg:justify-end justify-start">
+                                                            <span class="font-semibold text-black">{{ item.final_line_price | money }}</span>
+                                                            {%- if item.original_line_price != item.final_line_price -%}
+                                                            {%- assign discount_save = item.original_line_price | minus: item.final_line_price | money_without_trailing_zeros -%}
+                                                            <s class="cart-text-secondary font-normal">{{ item.original_line_price | money }}</s>
+                                                            {%- if discount_save != blank and section.settings.show_line_save == true -%}
+                                                            <span class="jky-cart-page-discount-badge px-1.5 py-px text-xs font-semibold">{{ settings.discount_amount_format | replace: '()', discount_save }}</span>
+                                                            {%- endif -%}
+                                                            {%- endif -%}
+                                                        </div>
+                                                        {%- endif -%}
+                                                    </div>
+
+                                                    <div class="jky-cart-items__quantity flex w-full flex-row items-center lg:pt-4 pt-0">
+                                                        {%- render 'jky-quantity-selector',
+                                                            product: item.product,
+                                                            variant: item.variant,
+                                                            in_cart_quantity: item.quantity,
+                                                            line_index: item.index,
+                                                            can_update_quantity: can_update_quantity
+                                                        -%}
+                                                        <button
+                                                            type="button"
+                                                            class="jky-cart-page-remove-icon flex shrink-0 items-center justify-center bg-transparent p-0 text-primary lg:hidden"
+                                                            data-line-index="{{ item.index | plus: 1 }}"
+                                                            aria-label="{{ 'cart.remove_title' | t: title: item.title }}"
+                                                            on:click="/onLineItemRemove/{{ item.index | plus: 1 }}"
+                                                        >
+                                                            <svg class="w-5 h-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                                                <path d="M15.8333 6.66663V16.3333C15.8333 16.8637 15.6226 17.3724 15.2475 17.7475C14.8725 18.1226 14.3638 18.3333 13.8333 18.3333H6.16667C5.63623 18.3333 5.12753 18.1226 4.75245 17.7475C4.37738 17.3724 4.16667 16.8637 4.16667 16.3333V6.66663M13.3333 4.16663V2.66663C13.3333 2.11663 12.8833 1.66663 12.3333 1.66663H7.66667C7.11667 1.66663 6.66667 2.11663 6.66667 2.66663V4.16663M13.3333 4.16663H6.66667M13.3333 4.16663H17.5M6.66667 4.16663H2.5M10 9.16663V14.1666M12.5 9.16663V14.1666M7.5 9.16663V14.1666" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"></path>
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+
+                                                    <div
+                                                        class="jky-cart-items__error hidden pt-2"
+                                                        ref="cartItemErrorContainer-{{ item.index | plus: 1 }}"
+                                                    >
+                                                        <div class="flex flex-row items-center gap-x-2" role="alert">
+                                                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                                                <path d="M8 1.33337C11.6813 1.33355 14.666 4.3183 14.666 8.00037C14.6658 11.6816 11.6812 14.6662 8 14.6664C4.31793 14.6664 1.33318 11.6817 1.33301 8.00037C1.33301 4.31822 4.31786 1.33337 8 1.33337ZM8 2.33337C4.87014 2.33337 2.33301 4.87051 2.33301 8.00037C2.33318 11.1294 4.87029 13.6664 8 13.6664C11.1289 13.6662 13.6658 11.1293 13.666 8.00037C13.666 4.87065 11.1291 2.33355 8 2.33337ZM8.50293 11.0306H7.49609V10.0306H8.50293V11.0306ZM8.49707 8.91541H7.49707V4.96912H8.49707V8.91541Z" fill="currentColor"/>
+                                                            </svg>
+                                                            <small ref="cartItemError-{{ item.index | plus: 1 }}" class="cart-text-error text-sm"></small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {%- endfor -%}
+                                    </tbody>
+                                </table>
+                            </form>
+                            {%- endif -%}
+                        </div>
+
+                        <div class="jky-cart-__items-other flex flex-col{% if cart.empty? %} jky-cart-page-items-other--empty mt-0 pt-2 border-t border-solid jky-cart-page-divider{% else %} pt-6{% endif %}">
+                            {%- if recommend_block != blank -%}
+                            {%- unless cart.empty? -%}
+                                {%- render 'jky-cart-recommends', block_settings: recommend_block.settings, block_attributes: recommend_block.shopify_attributes, slides_per_view_pc: 3.001, class: 'jky-cart-page-recommends' -%}
+                            {%- endunless -%}
+                            {%- endif -%}
+
+                            {%- if cart.empty? -%}
+                            {%- if recently_viewed_block != blank -%}
+                            <recently-viewed-products
+                                {{ recently_viewed_block.shopify_attributes }}
+                                data-limit="{{ recently_viewed_block.settings.recently_viewed_limit }}"
+                                data-slides-per-view-pc="3.001"
+                                data-search-url="{{ routes.search_url }}"
+                                style="min-height: 140px;"
+                                class="block w-full overflow-x-hidden skeleton relative pb-5"
+                            >
+                                {%- if recently_viewed_block.settings.recently_viewed_heading != blank -%}
+                                <h3 class="recently-viewed-title cart-text-main text-xl font-semibold my-4 line-clamp-2">{{- recently_viewed_block.settings.recently_viewed_heading | escape -}}</h3>
+                                {%- endif -%}
+                                <div class="swiper recently-viewed--swiper" role="group" aria-roledescription="carousel">
+                                    <div class="recently-viewed-container swiper-wrapper"></div>
+                                </div>
+                            </recently-viewed-products>
+                            {%- endif -%}
+                            {%- endif -%}
+
+                            {%- if why_block != blank -%}
+                                <section class="{% unless cart.empty? %}jky-cart-why--noempty{% endunless %}" {{ why_block.shopify_attributes }} aria-labelledby="jky-cart-page-why-title">
+                                    <h2 id="jky-cart-page-why-title" class="jky-cart-page-why-title mb-4 text-xl font-semibold text-ink">{{ why_block.settings.title | escape }}</h2>
+                                    <div class="jky-cart-page-why-panel grid grid-cols-2 rounded border border-solid lg:grid-cols-4">
+                                        {%- for i in (1..8) -%}
+                                        {%- assign why_image_key = 'why_image_' | append: i -%}
+                                        {%- assign why_title_key = 'why_title_' | append: i -%}
+                                        {%- assign why_desc_key = 'why_desc_' | append: i -%}
+                                        {%- assign why_image = why_block.settings[why_image_key] -%}
+                                        {%- assign why_title = why_block.settings[why_title_key] -%}
+                                        {%- assign why_desc = why_block.settings[why_desc_key] -%}
+                                        {%- if why_image != blank -%}
+                                        <div class="jky-cart-page-trust-card flex flex-col items-center rounded bg-white pt-3 text-center">
+                                            {{ why_image | image_url: width: 64 | image_tag: class: 'w-8 h-8 shrink-0', alt: why_title | default: '' | escape }}
+                                            {%- if why_title != blank -%}
+                                            <span class="mt-1 text-sm font-semibold text-ink">{{ why_title | escape }}</span>
+                                            {%- endif -%}
+                                            {%- if why_desc != blank -%}
+                                            <span class="jky-cart-page-why-desc mt-1.5 text-xs">{{ why_desc | escape }}</span>
+                                            {%- endif -%}
+                                        </div>
+                                        {%- endif -%}
+                                        {%- endfor -%}
+                                    </div>
+                                </section>
+                            {%- endif -%}
+                        </div>
+                    </scroll-hint>
+                    <div class="jky-cart-__items-bottom"></div>
+                </div>
+
+                <aside style="background:#F5F5F3;" class="jky-cart-page-summary-aside{% if section.settings.sticky_summary_aside != false %} jky-cart-page-summary-aside--sticky{% endif %} py-6 lg:px-6 px-4 lg:self-start{% if cart.empty? %} hidden{% endif %}" aria-label="{{ 'cart.subtotal' | t }}">
+                    <div class="jky-cart-page-summary-panel">
+                        <div class="jky-cart-summary flex flex-col gap-y-4">
+                            {%- if cart.cart_level_discount_applications.size > 0 -%}
+                            <ul class="flex flex-col gap-y-1 text-xs" role="list" aria-label="{{ 'customer.order.discount' | t }}">
+                                {%- for discount in cart.cart_level_discount_applications -%}
+                                <li class="flex flex-row items-center justify-between gap-x-2">
+                                    <span class="flex min-w-0 items-center gap-x-1 text-primary">
+                                        <svg class="w-3 h-3 shrink-0" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                                            <path d="M7 0H10C11.1046 0 12 0.895431 12 2V5C12 5.26522 11.8946 5.51957 11.7071 5.70711L5.70711 11.7071C5.31658 12.0976 4.68342 12.0976 4.29289 11.7071L0.292893 7.70711C-0.0976311 7.31658 -0.0976311 6.68342 0.292893 6.29289L6.29289 0.292893C6.48043 0.105357 6.73478 0 7 0Z" fill="currentColor"/>
+                                        </svg>
+                                        <span class="line-clamp-1">{{ discount.title | escape }}</span>
+                                    </span>
+                                    <span ref="discountTotal" class="w-fit text-right font-semibold text-ink">-{{ discount.total_allocated_amount | money }}</span>
+                                </li>
+                                {%- endfor -%}
+                            </ul>
+                            {%- endif -%}
+
+                            <div class="flex flex-col lg:gap-y-3 gap-y-2.5">
+                                <div class="flex flex-row items-center justify-between gap-x-4 text-sm">
+                                    <span class="cart-text-secondary">{{ 'cart.subtotal' | t }}</span>
+                                    <span ref="cartTotal" class="text-right font-semibold text-ink">{{ cart.original_total_price | money }}</span>
+                                </div>
+                                {%- if has_discount and section.settings.show_cart_save == true -%}
+                                <div class="flex flex-row items-center justify-between gap-x-4 text-sm">
+                                    <span class="cart-text-secondary">{{ section.settings.discount_text | default: 'Discount' | escape }}</span>
+                                    <span ref="cartSavings" class="text-right font-semibold text-primary">{{ cart.original_total_price | minus: cart.total_price | money }}</span>
+                                </div>
+                                {%- endif -%}
+                                <div class="border-t border-solid jky-cart-page-divider lg:pt-3 pt-2.5">
+                                    <div class="flex flex-row items-center justify-between gap-x-4">
+                                        <span class="text-base lg:text-xl font-semibold text-ink">{{ section.settings.order_total_text | default: 'Order Total' | escape }}</span>
+                                        <span ref="orderTotal" class="text-right text-base lg:text-xl font-semibold text-ink">{{ cart.total_price | money }}</span>
+                                    </div>
+                                </div>
+                                <p class="jky-cart-totals__tax-note cart-text-secondary text-xs font-normal">
+                                    {%- if cart.taxes_included and shop.shipping_policy.body != blank -%}
+                                    {{ 'cart.taxes_included_and_shipping_policy_html' | t: link: shop.shipping_policy.url }}
+                                    {%- elsif cart.taxes_included -%}
+                                    {{ 'cart.taxes_included_but_shipping_at_checkout' | t }}
+                                    {%- elsif shop.shipping_policy.body != blank -%}
+                                    {{ 'cart.taxes_and_shipping_policy_at_checkout_html' | t: link: shop.shipping_policy.url }}
+                                    {%- else -%}
+                                    {{ 'cart.taxes_and_shipping_at_checkout' | t }}
+                                    {%- endif -%}
+                                </p>
+                            </div>
+                        </div>
+
+                        {%- if section.settings.show_discount_form -%}
+                        <form
+                            action="{{ routes.cart_url }}"
+                            method="post"
+                            data-cart-page-discount-form
+                            data-cart-update-url="{{ routes.cart_update_url }}"
+                            data-applied-discount-codes="{{ applied_discount_codes | escape }}"
+                            data-empty-tips="{{ section.settings.discount_empty_tips | default: 'Please enter a discount code.' | escape }}"
+                            data-invalid-tips="{{ section.settings.discount_invalid_tips | default: 'The discount code is not applicable.' | escape }}"
+                            class="jky-cart-page-discount-form flex flex-row items-center rounded border border-solid bg-white"
+                        >
+                            <label class="sr-only" for="CartPageDiscount">{{ section.settings.discount_placeholder | default: 'Placeholder' | escape }}</label>
+                            <input
+                                id="CartPageDiscount"
+                                class="jky-cart-page-discount-input pl-4 h-full min-w-0 flex-1 text-xs"
+                                type="text"
+                                name="discount"
+                                maxlength="20"
+                                placeholder="{{ section.settings.discount_placeholder | default: 'Placeholder' | escape }}"
+                            >
+                            <button
+                                type="submit"
+                                class="jky-cart-page-discount-button shrink-0 border border-solid text-xs font-semibold text-ink"
+                            >{{ section.settings.apply_text | default: 'Apply' | escape }}</button>
+                        </form>
+                        <p class="mt-2 hidden text-xs cart-text-error" data-cart-page-discount-error role="alert"></p>
+                        {%- endif -%}
+
+                        {%- if financing_block != blank -%}
+                            <button
+                                type="button"
+                                class="jky-cart-page-financing mt-3 flex w-full items-center justify-between gap-x-2 bg-transparent text-left text-xs text-ink p-2 bg-white rounded"
+                                data-installment-open
+                                data-amount="{{ cart.total_price }}"
+                                aria-haspopup="dialog"
+                            >
+                                {%- if financing_block.settings.financing_logo != blank -%}
+                                {{ financing_block.settings.financing_logo | image_url: width: 96 | image_tag: class: 'h-6 w-auto shrink-0 object-contain', alt: financing_block.settings.financing_logo.alt | default: '' | escape }}
+                                {%- endif -%}
+                                <span class="min-w-0 flex-1 truncate">{{ financing_block.settings.financing_text | escape }}</span>
+                                {{ installment_chevron }}
+                            </button>
+                        {%- endif -%}
+
+                        <div class="jky-cart__ctas cart__footer lg:mt-4 mt-3 flex flex-col gap-y-2" data-total_price="{{ cart.total_price }}">
+                            <button
+                                type="submit"
+                                id="checkout"
+                                class="jky-cart__checkout-button w-full bg-primary lg:py-2.5 py-1.5 text-xl font-semibold text-white"
+                                name="checkout"
+                                {% if cart == empty %}disabled{% endif %}
+                                form="jky-cart-form"
+                            >{{ 'cart.checkout' | t }}</button>
+                            {%- if additional_checkout_buttons and section.settings.show_additional_checkout == true -%}
+                            <div class="additional-checkout-buttons" style="--shopify-accelerated-checkout-button-border-radius: 0px;--shopify-accelerated-checkout-button-block-size: 3rem;">
+                                {{ content_for_additional_checkout_buttons }}
+                            </div>
+                            {%- endif -%}
+                        </div>
+
+                        {%- if special_group_block -%}
+                        <div style="border-color: rgba(198, 199, 200, 1);" {{ special_group_block.shopify_attributes }} class="mt-4 flex items-center lg:gap-x-3 gap-x-4 rounded border border-solid jky-cart-page-divider p-3">
+                            {%- if special_group_block.settings.image != blank -%}
+                            {{ special_group_block.settings.image | image_url: width: 64 | image_tag: class: 'w-8 h-8 shrink-0 object-contain', alt: special_group_block.settings.image.alt | default: '' | escape }}
+                            {%- endif -%}
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-ink">{{ special_group_block.settings.title | escape }}</p>
+                                {%- if special_group_block.settings.custom_liquid != blank -%}
+                                <div class="lg:mt-2 mt-1 text-xs font-semibold text-primary">{{ special_group_block.settings.custom_liquid }}</div>
+                                {%- endif -%}
+                            </div>
+                        </div>
+                        {%- endif -%}
+
+                        {%- if trust_badges_block -%}
+                        {%- assign trust_badges_count = 0 -%}
+                        {%- for i in (1..4) -%}
+                            {%- assign badge_image_key = 'badge_image_' | append: i -%}
+                            {%- if trust_badges_block.settings[badge_image_key] != blank -%}
+                                {%- assign trust_badges_count = trust_badges_count | plus: 1 -%}
+                            {%- endif -%}
+                        {%- endfor -%}
+                        <div {{ trust_badges_block.shopify_attributes }} class="cart-trust-badges lg:mt-6 mt-3 pt-3 lg:pt-0">
+                            <h2 class="text-sm font-semibold text-ink">{{ trust_badges_block.settings.secure_text | escape }}</h2>
+                            <div class="mt-3 grid gap-2 rounded bg-white p-2{% case trust_badges_count %}{% when 1 %} grid-cols-1{% when 2 %} grid-cols-2{% when 3 %} grid-cols-3{% else %} grid-cols-4{% endcase %}">
+                                {%- for i in (1..4) -%}
+                                    {%- assign badge_image_key = 'badge_image_' | append: i -%}
+                                    {%- assign badge_text_key = 'badge_text_' | append: i -%}
+                                    {%- assign badge_image = trust_badges_block.settings[badge_image_key] -%}
+                                    {%- assign badge_text = trust_badges_block.settings[badge_text_key] -%}
+                                    {%- if badge_image != blank -%}
+                                    <div class="flex flex-col items-center gap-y-2 text-center">
+                                        {{ badge_image | image_url: width: 56 | image_tag: class: 'lg:w-7 lg:h-7 w-6 h-6 object-contain shrink-0', alt: badge_text | default: '' | escape }}
+                                        <span class="text-xs cart-text-secondary">{{ badge_text | escape }}</span>
+                                    </div>
+                                    {%- endif -%}
+                                {%- endfor -%}
+                            </div>
+                        </div>
+                        {%- endif -%}
+
+                        {%- if payment_icons_block -%}
+                        <div {{ payment_icons_block.shopify_attributes }} class="jky-cart-page-payment-icons">{%- render 'payment-icons-v5' -%}</div>
+                        {%- endif -%}
+                    </div>
+
+                    {% comment %} cart_baojiadan_block {% endcomment %}
+                     {%- if cart_baojiadan_block -%}
+                    <div {{ cart_baojiadan_block.shopify_attributes }} class="jky-cart-page-baojiadan relative">
+                        <div class="baojiadan-block bg-white h-4 absolute top-0 -left-6 -right-6"></div>
+                        {%- render 'baojiadan' -%}
+                    </div>
+                    {%- endif -%}
+                </aside>
+            </div>
+        </div>
+
+        <drawer-dialog
+            data-close-all
+            class="drawer-dialog hidden"
+            id="jky-cart-page-drawer"
+            placement="right"
+            tabindex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-label="{{ 'cart.title' | t }}"
+            ref="drawer"
+        >
+            <div class="drawer__overlay"></div>
+            <div class="drawer__content"></div>
+        </drawer-dialog>
+        <drawer-opener class="hidden" data-drawer="#jky-cart-page-drawer">
+            <div class="drawer-opener--trigger" ref="trigger">
+                <span class="sr-only">{{ 'cart.title' | t }}</span>
+            </div>
+        </drawer-opener>
+
+        <div class="jky-cart-page-sticky-overlay hidden" data-cart-page-sticky-overlay></div>
+        <div class="jky-cart-page-sticky-summary" data-cart-page-sticky-summary>
+            <button
+                type="button"
+                class="jky-cart-page-sticky-summary__bar flex w-full items-center justify-between bg-transparent"
+                data-cart-page-sticky-toggle
+                aria-expanded="false"
+                aria-controls="CartPageStickySummaryDetails"
+            >
+                <span class="text-base font-semibold text-ink">{{ section.settings.order_total_text | default: 'Order Total' | escape }}</span>
+                <span class="flex items-center gap-x-2">
+                    <span class="text-base font-semibold text-ink" data-cart-page-sticky-total>{{ cart.total_price | money }}</span>
+                    <svg class="jky-cart-page-sticky-summary__chevron w-5 h-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M10.1416 6.05798L16.8584 12.7758L17 12.9164L15.9746 13.9418L15.834 14.0834L10 8.24939L4.30859 13.9418L4.16699 14.0834L3 12.9164L3.1416 12.7758L9.85938 6.05798L10 5.91638L10.1416 6.05798Z" fill="currentColor"/>
+                    </svg>
+                </span>
+            </button>
+
+            <div class="jky-cart-page-sticky-summary__panel">
+                <div
+                    class="jky-cart-page-sticky-summary__details"
+                    id="CartPageStickySummaryDetails"
+                    hidden
+                >
+                    <button
+                        type="button"
+                        class="jky-cart-page-sticky-summary__header flex w-full items-center justify-between bg-transparent p-0 text-left text-ink"
+                        data-cart-page-sticky-close
+                        aria-label="Collapse order details"
+                    >
+                        <span class="text-base font-semibold text-ink" role="heading" aria-level="2">Order details</span>
+                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M15.9746 6.05798L17 7.08337L10 14.0834L9.85938 13.9418L3.1416 7.22498L3 7.08337L4.16699 5.91638L4.30859 6.05798L10 11.7504L15.834 5.91638L15.9746 6.05798Z" fill="currentColor"/>
+                        </svg>
+                    </button>
+                    <div data-cart-page-sticky-rows></div>
+                </div>
+
+                {%- if financing_block != blank -%}
+                <button
+                    type="button"
+                    class="jky-cart-page-sticky-summary__financing flex w-full items-center justify-between gap-x-2 bg-transparent p-0 text-left"
+                    data-installment-open
+                    data-amount="{{ cart.total_price }}"
+                    aria-haspopup="dialog"
+                >
+                    {%- if financing_block.settings.financing_logo != blank -%}
+                    {{ financing_block.settings.financing_logo | image_url: width: 96 | image_tag: class: 'h-4 w-auto shrink-0 object-contain', alt: financing_block.settings.financing_logo.alt | default: '' | escape }}
+                    {%- endif -%}
+                    <span class="min-w-0 flex-1 truncate">{{ financing_block.settings.financing_text | escape }}</span>
+                    {{ installment_chevron }}
+                </button>
+                {%- else -%}
+                <div class="jky-cart-page-sticky-summary__financing flex items-center justify-between gap-x-2">
+                    <span class="min-w-0 flex-1 truncate">Starting at $269/mo or 0% APR. See your tech budget</span>
+                    {{ installment_chevron }}
+                </div>
+                {%- endif -%}
+
+                {%- if section.settings.show_discount_form -%}
+                <form
+                    action="{{ routes.cart_url }}"
+                    method="post"
+                    data-cart-page-discount-form
+                    data-cart-update-url="{{ routes.cart_update_url }}"
+                    data-applied-discount-codes="{{ applied_discount_codes | escape }}"
+                    data-empty-tips="{{ section.settings.discount_empty_tips | default: 'Please enter a discount code.' | escape }}"
+                    data-invalid-tips="{{ section.settings.discount_invalid_tips | default: 'The discount code is not applicable.' | escape }}"
+                    class="jky-cart-page-discount-form mt-3 flex flex-row items-center rounded border border-solid bg-white"
+                >
+                    <label class="sr-only" for="CartPageStickyDiscount">{{ section.settings.discount_placeholder | default: 'Placeholder' | escape }}</label>
+                    <input
+                        id="CartPageStickyDiscount"
+                        class="jky-cart-page-discount-input pl-4 h-full min-w-0 flex-1 text-xs"
+                        type="text"
+                        name="discount"
+                        maxlength="20"
+                        placeholder="{{ section.settings.discount_placeholder | default: 'Placeholder' | escape }}"
+                    >
+                    <button
+                        type="submit"
+                        class="jky-cart-page-discount-button shrink-0 border border-solid text-xs font-semibold text-ink"
+                    >{{ section.settings.apply_text | default: 'Apply' | escape }}</button>
+                </form>
+                <p class="mt-2 hidden text-xs cart-text-error" data-cart-page-discount-error role="alert"></p>
+                {%- endif -%}
+
+                <button
+                    type="submit"
+                    class="jky-cart__checkout-button mt-3 w-full bg-primary py-2.5 text-xl font-semibold text-white"
+                    name="checkout"
+                    {% if cart.empty? %}disabled{% endif %}
+                    form="jky-cart-form"
+                    data-cart-page-sticky-checkout
+                >{{ 'cart.checkout' | t }}</button>
+
+                <p class="jky-cart-page-sticky-summary__note mt-3 flex items-center justify-center gap-x-2 text-xs cart-text-secondary">
+                    <span>
+                        {%- if cart.taxes_included and shop.shipping_policy.body != blank -%}
+                        {{ 'cart.taxes_included_and_shipping_policy_html' | t: link: shop.shipping_policy.url }}
+                        {%- elsif cart.taxes_included -%}
+                        {{ 'cart.taxes_included_but_shipping_at_checkout' | t }}
+                        {%- elsif shop.shipping_policy.body != blank -%}
+                        {{ 'cart.taxes_and_shipping_policy_at_checkout_html' | t: link: shop.shipping_policy.url }}
+                        {%- else -%}
+                        {{ 'cart.taxes_and_shipping_at_checkout' | t }}
+                        {%- endif -%}
+                    </span>
+                </p>
+            </div>
+        </div>
+    </jky-cart>
+</div>
+
+<script type="module">
+    import { fetchConfig } from '@jky/utilities';
+
+    (function () {
+        function setError(errorElement, message) {
+            if (!errorElement) return;
+            errorElement.textContent = message || '';
+            errorElement.classList.toggle('hidden', !message);
+        }
+
+        function toggleDiscountFilled(form) {
+            var input = form.querySelector('input[name="discount"]');
+            form.classList.toggle('jky-cart-page-discount-form--filled', !!(input && input.value.trim()));
+        }
+
+        function getAppliedDiscountCodes(form) {
+            var mainForm = document.querySelector('.jky-cart-summary [data-cart-page-discount-form]');
+            var raw = (mainForm && mainForm.dataset.appliedDiscountCodes) || (form && form.dataset.appliedDiscountCodes) || '';
+            return raw.split(',').map(function (item) { return item.trim(); }).filter(Boolean);
+        }
+
+        function mergeDiscountCodes(existing, code) {
+            var merged = [];
+            var seen = Object.create(null);
+            existing.concat([code]).forEach(function (item) {
+                var normalized = (item || '').trim();
+                if (!normalized) return;
+                var key = normalized.toLowerCase();
+                if (seen[key]) return;
+                seen[key] = true;
+                merged.push(normalized);
+            });
+            return merged;
+        }
+
+        function findInvalidDiscount(data, code) {
+            if (!data) return null;
+            var groups = [data.discount_codes, data.discounts, data.discount_applications, data];
+            for (var i = 0; i < groups.length; i++) {
+                var group = groups[i];
+                if (!Array.isArray(group)) continue;
+                var matched = null;
+                group.forEach(function (item) {
+                    if (!item || item.applicable !== false) return;
+                    if (!matched) matched = item;
+                    if (code && item.code && code.toLowerCase() === item.code.toLowerCase()) matched = item;
+                });
+                if (matched) return matched;
+            }
+            return null;
+        }
+
+        function getCartElement() {
+            return document.querySelector('jky-cart');
+        }
+
+        function getSectionId(cartElement) {
+            if (!cartElement) return null;
+            try {
+                if (cartElement.sectionId) return cartElement.sectionId;
+            } catch (error) {}
+            var main = cartElement.querySelector('[ref="main"]');
+            return main ? main.dataset.sectionId : null;
+        }
+
+        function applySectionHtml(cartElement, html) {
+            if (!html || !cartElement || typeof cartElement.onCartUpdate !== 'function') return false;
+            cartElement.onCartUpdate(new DOMParser().parseFromString(html, 'text/html'));
+            return true;
+        }
+
+        function fallbackUpdateCart() {
+            var cartElement = getCartElement();
+            if (!cartElement || typeof cartElement.fetchCartData !== 'function') return;
+            cartElement.fetchCartData().then(function (data) {
+                var sectionId = getSectionId(cartElement);
+                var html = data && data.sections && sectionId ? data.sections[sectionId] : null;
+                applySectionHtml(cartElement, html);
+            }).catch(function () {});
+        }
+
+        function init() {
+            var forms = document.querySelectorAll('[data-cart-page-discount-form]');
+            Array.prototype.forEach.call(forms, function (form) {
+                var discountInput = form.querySelector('input[name="discount"]');
+                toggleDiscountFilled(form);
+                if (discountInput) {
+                    discountInput.addEventListener('input', function () {
+                        toggleDiscountFilled(form);
+                    });
+                }
+
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+
+                    var input = form.querySelector('input[name="discount"]');
+                    var button = form.querySelector('button[type="submit"]');
+                    var errorElement = form.parentElement.querySelector('[data-cart-page-discount-error]');
+                    var code = input ? input.value.trim() : '';
+
+                    if (!code) {
+                        setError(errorElement, form.dataset.emptyTips || 'Please enter a discount code.');
+                        return;
+                    }
+
+                    setError(errorElement, '');
+                    if (button) button.disabled = true;
+
+                    var cartElement = getCartElement();
+                    var sectionId = getSectionId(cartElement);
+                    var mergedCodes = mergeDiscountCodes(getAppliedDiscountCodes(form), code);
+                    var body = { updates: {}, discount: mergedCodes.join(',') };
+                    if (sectionId) {
+                        body.sections = sectionId;
+                        body.sections_url = form.getAttribute('action');
+                    }
+
+                    fetch(form.dataset.cartUpdateUrl || '/cart/update.js', fetchConfig('json', {
+                        body: JSON.stringify(body)
+                    })).then(function (response) {
+                        return response.text().then(function (text) {
+                            var parsed = {};
+                            try { parsed = JSON.parse(text); } catch (error) {}
+                            if (!response.ok) {
+                                throw { message: parsed.errors || parsed.message || response.statusText };
+                            }
+                            return parsed;
+                        });
+                    }).then(function (data) {
+                        if (findInvalidDiscount(data, code)) {
+                            setError(errorElement, form.dataset.invalidTips || '');
+                            return;
+                        }
+                        Array.prototype.forEach.call(document.querySelectorAll('[data-cart-page-discount-form]'), function (item) {
+                            item.dataset.appliedDiscountCodes = mergedCodes.join(',');
+                        });
+                        if (input) input.value = '';
+                        toggleDiscountFilled(form);
+                        var html = data.sections && sectionId ? data.sections[sectionId] : null;
+                        if (!applySectionHtml(cartElement, html)) {
+                            fallbackUpdateCart();
+                        }
+                    }).catch(function (error) {
+                        setError(errorElement, (error && error.message) || 'Invalid discount code.');
+                    }).finally(function () {
+                        if (button) button.disabled = false;
+                    });
+                });
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+
+    (function () {
+        var cartElement = Array.prototype.find.call(document.querySelectorAll('jky-cart'), function (element) {
+            return !!element.querySelector('[data-cart-page-sticky-summary]');
+        });
+        if (!cartElement) return;
+
+        var sticky = cartElement.querySelector('[data-cart-page-sticky-summary]');
+        var overlay = cartElement.querySelector('[data-cart-page-sticky-overlay]');
+        var toggle = cartElement.querySelector('[data-cart-page-sticky-toggle]');
+        var close = cartElement.querySelector('[data-cart-page-sticky-close]');
+        var panel = cartElement.querySelector('#CartPageStickySummaryDetails');
+        var details = cartElement.querySelector('[data-cart-page-sticky-rows]');
+        var total = cartElement.querySelector('[data-cart-page-sticky-total]');
+        var checkout = cartElement.querySelector('[data-cart-page-sticky-checkout]');
+        if (!sticky || !toggle || !panel || !details) return;
+
+        var summaryInView = false;
+        var observer = null;
+
+        function getCartTotalPrice() {
+            var ctas = cartElement.querySelector('.jky-cart__ctas');
+            return ctas ? ctas.dataset.total_price || '0' : '0';
+        }
+
+        function syncInstallmentAmounts() {
+            var amount = getCartTotalPrice();
+            Array.prototype.forEach.call(cartElement.querySelectorAll('[data-installment-open]'), function (trigger) {
+                trigger.dataset.amount = amount;
+            });
+        }
+
+        document.addEventListener('click', function (event) {
+            var target = event.target;
+            var trigger = target && target.closest ? target.closest('[data-installment-open]') : null;
+            if (!trigger || !cartElement.contains(trigger)) return;
+            trigger.dataset.amount = getCartTotalPrice();
+        }, true);
+
+        function sourceSummary() {
+            return cartElement.querySelector('.jky-cart-summary');
+        }
+
+        function setExpanded(expanded) {
+            panel.hidden = !expanded;
+            sticky.classList.toggle('jky-cart-page-sticky-summary--expanded', expanded);
+            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            if (overlay) overlay.classList.toggle('hidden', !expanded);
+        }
+
+        function updateVisibility() {
+            var hidden = summaryInView || cartElement.classList.contains('jky-cart--empty');
+            sticky.classList.toggle('jky-cart-page-sticky-summary--hidden', hidden);
+            if (hidden) setExpanded(false);
+        }
+
+        function sync() {
+            var source = sourceSummary();
+            if (!source) return;
+
+            var clone = source.cloneNode(true);
+            Array.prototype.forEach.call(clone.querySelectorAll('[ref]'), function (node) {
+                node.removeAttribute('ref');
+            });
+            Array.prototype.forEach.call(clone.querySelectorAll('.jky-cart-totals__tax-note'), function (node) {
+                node.remove();
+            });
+            details.innerHTML = clone.innerHTML;
+
+            var sourceTotal = source.querySelector('[ref="orderTotal"]') || source.querySelector('[ref="cartTotal"]');
+            if (sourceTotal && total) total.textContent = sourceTotal.textContent.trim();
+            if (checkout) checkout.disabled = cartElement.classList.contains('jky-cart--empty');
+            updateVisibility();
+        }
+
+        function observeSummary() {
+            if (observer) observer.disconnect();
+            var source = sourceSummary();
+            if (!source || typeof IntersectionObserver === 'undefined') {
+                summaryInView = false;
+                updateVisibility();
+                return;
+            }
+
+            observer = new IntersectionObserver(function (entries) {
+                summaryInView = !!entries[0].isIntersecting;
+                updateVisibility();
+            });
+            observer.observe(source);
+        }
+
+        toggle.addEventListener('click', function () {
+            setExpanded(panel.hidden);
+        });
+        if (close) close.addEventListener('click', function () { setExpanded(false); });
+        if (overlay) overlay.addEventListener('click', function () { setExpanded(false); });
+
+        cartElement.addEventListener('jky-cart:updated', function () {
+            syncInstallmentAmounts();
+            sync();
+            observeSummary();
+            try {
+                setTimeout(() => {
+                    !document.querySelector(".jky-cart-page-layout .jky-point-discount-cart-tips") && jkyPointDiscountCartTipsRefresh();
+                }, 200);
+            } catch (error) {}
+        });
+
+        syncInstallmentAmounts();
+        sync();
+        observeSummary();
+    })();
+
+    (function () {
+        const gridQuery = window.matchMedia('(min-width: 1025px)');
+        const components = ['jky-cart-recommends-products', 'recently-viewed-products'];
+
+        const isCartPageGrid = (element) => gridQuery.matches && element.closest('.jky-cart-page');
+
+        const destroySwiper = (element) => {
+            if (element.swiper && typeof element.swiper.destroy === 'function') {
+                element.swiper.destroy(true, true);
+                element.swiper = null;
+            }
+        };
+
+        components.forEach((name) => {
+            const ctor = customElements.get(name);
+            if (!ctor || ctor.prototype.__jkyCartPageGridPatched) return;
+            const originalInitSwiper = ctor.prototype.initSwiper;
+            if (typeof originalInitSwiper !== 'function') return;
+
+            ctor.prototype.__jkyCartPageGridPatched = true;
+            ctor.prototype.initSwiper = function () {
+                if (isCartPageGrid(this)) {
+                    destroySwiper(this);
+                    return;
+                }
+                return originalInitSwiper.apply(this, arguments);
+            };
+        });
+
+        const syncGridSwipers = () => {
+            components.forEach((name) => {
+                document.querySelectorAll(name).forEach((element) => {
+                    if (!element.closest('.jky-cart-page')) return;
+                    if (gridQuery.matches) {
+                        destroySwiper(element);
+                    } else if (!element.swiper && typeof element.initSwiper === 'function') {
+                        element.initSwiper();
+                    }
+                });
+            });
+        };
+
+        syncGridSwipers();
+        if (typeof gridQuery.addEventListener === 'function') {
+            gridQuery.addEventListener('change', syncGridSwipers);
+        }
+    })();
+</script>
+
+{% schema %}
+{
+    "name": "V5购物车Page",
+    "enabled_on": {
+        "templates": ["cart"]
+    },
+    "settings": [
+        { "type": "header", "content": "购物车功能" },
+        { "type": "checkbox", "id": "show_additional_checkout", "label": "显示额外的支付按钮", "default": false },
+        { "type": "checkbox", "id": "show_line_free_tag", "label": "购物车行产品免费时是否显示免费标签", "default": true },
+        { "type": "text", "id": "line_free_tag", "label": "免费标签文本", "default": "Free" },
+        { "type": "checkbox", "id": "show_line_save", "label": "是否显示购物车行节省总价标签", "default": true },
+        { "type": "checkbox", "id": "show_cart_save", "label": "是否显示购物车总节省总价", "default": true },
+        { "type": "checkbox", "id": "active_parent_line", "label": "是否启用父商品行功能", "default": true },
+        { "type": "checkbox", "id": "show_discount_form", "label": "是否显示折扣码输入", "default": true },
+        { "type": "checkbox", "id": "sticky_summary_aside", "label": "购物车小结吸附顶部", "default": true },
+
+        { "type": "header", "content": "部分文案设置" },
+        { "type": "text", "id": "items_count_text", "label": "商品数量文案", "default": "$count items in your cart", "info": "其中$count为购物车商品数量" },
+        { "type": "text", "id": "remove_text", "label": "移除按钮文案", "default": "Remove" },
+        { "type": "text", "id": "cart_empty_subtitle", "label": "空购物车副标题", "default": "Add a Jackery to get powered up." },
+        { "type": "text", "id": "continue_shopping_text", "label": "继续购物文案", "default": "Continue Shopping" },
+        { "type": "url", "id": "continue_shopping_link", "label": "继续购物链接" },
+        { "type": "text", "id": "summary_savings", "label": "Summary节约文案", "default": "Savings" },
+        { "type": "text", "id": "discount_text", "label": "Discount文案", "default": "Discount" },
+        { "type": "text", "id": "quantity_max_tips", "label": "购物车数量选择器加购已达上限文案", "default": "The quantity of the product in the $index row of the shopping cart has reached the maximum limit." },
+        { "type": "text", "id": "shipping_text", "label": "运费文案", "default": "FREE" },
+        { "type": "text", "id": "order_total_text", "label": "订单合计文案", "default": "Order Total" },
+        { "type": "text", "id": "discount_placeholder", "label": "折扣码占位文案", "default": "Placeholder" },
+        { "type": "text", "id": "discount_empty_tips", "label": "折扣码为空提示", "default": "Please enter a discount code." },
+        { "type": "text", "id": "discount_invalid_tips", "label": "无效折扣提示", "default": "The discount code is not applicable." },
+        { "type": "text", "id": "apply_text", "label": "应用折扣按钮文案", "default": "Apply" }
+    ],
+    "blocks": [
+        {
+            "type": "page_navigation",
+            "name": "页面导航",
+            "limit": 1,
+            "settings": [
+                { "type": "text", "id": "home_text", "label": "Home文案", "default": "Home" },
+                { "type": "text", "id": "cart_text", "label": "Cart文案", "default": "Cart" }
+            ]
+        },
+        {
+            "type": "cart_recommend",
+            "name": "产品推荐",
+            "limit": 1,
+            "settings": [
+                { "type": "range", "id": "limit", "min": 3, "max": 10, "step": 1, "unit": "个", "label": "推荐商品数量上限", "default": 3 },
+                { "type": "text", "id": "title", "label": "标题", "default": "Buy More, Save More" }
+            ]
+        },
+        {
+            "type": "recently_viewed",
+            "name": "最近浏览-空购物车",
+            "limit": 1,
+            "settings": [
+                { 
+                    "type": "range", 
+                    "id": "recently_viewed_limit", 
+                    "min": 2, 
+                    "max": 10, 
+                    "step": 1, 
+                    "unit": "个", 
+                    "label": "最近浏览商品数量上限", 
+                    "default": 5
+                },
+                { "type": "text", "id": "recently_viewed_heading", "label": "最近浏览商品标题", "default": "Browsing History" }
+            ]
+        },
+        {
+            "type": "why_choose",
+            "name": "服务优势",
+            "limit": 1,
+            "settings": [
+                { "type": "header", "content": "基础设置" },
+                { "type": "text", "id": "title", "label": "标题", "default": "Why Choose Jackery" },
+                { "type": "header", "content": "卡片1" },
+                { "type": "image_picker", "id": "why_image_1", "label": "图片" },
+                { "type": "text", "id": "why_title_1", "label": "标题", "default": "14年間の販売実績" },
+                { "type": "text", "id": "why_desc_1", "label": "描述", "default": "世界累計販売台数が700万台以上突破" },
+                { "type": "header", "content": "卡片2" },
+                { "type": "image_picker", "id": "why_image_2", "label": "图片" },
+                { "type": "text", "id": "why_title_2", "label": "标题", "default": "充実したサポート" },
+                { "type": "text", "id": "why_desc_2", "label": "描述", "default": "無償で修理・回収サービスを提供" },
+                { "type": "header", "content": "卡片3" },
+                { "type": "image_picker", "id": "why_image_3", "label": "图片" },
+                { "type": "text", "id": "why_title_3", "label": "标题", "default": "多くの受賞実績" },
+                { "type": "text", "id": "why_desc_3", "label": "描述", "default": "世界各国の権威ある賞を受賞" },
+                { "type": "header", "content": "卡片4" },
+                { "type": "image_picker", "id": "why_image_4", "label": "图片" },
+                { "type": "text", "id": "why_title_4", "label": "标题", "default": "高いお客様満足度" },
+                { "type": "text", "id": "why_desc_4", "label": "描述", "default": "98.9%のお客様がJackeryを友人に薦めた" },
+                { "type": "header", "content": "卡片5" },
+                { "type": "image_picker", "id": "why_image_5", "label": "图片" },
+                { "type": "text", "id": "why_title_5", "label": "标题", "default": "友達招待特典" },
+                { "type": "text", "id": "why_desc_5", "label": "描述", "default": "3,000円ギフトカードをゲット" },
+                { "type": "header", "content": "卡片6" },
+                { "type": "image_picker", "id": "why_image_6", "label": "图片" },
+                { "type": "text", "id": "why_title_6", "label": "标题", "default": "みんなの投稿" },
+                { "type": "text", "id": "why_desc_6", "label": "描述", "default": "我が家のJackeryを自慢してみよう" },
+                { "type": "header", "content": "卡片7" },
+                { "type": "image_picker", "id": "why_image_7", "label": "图片" },
+                { "type": "text", "id": "why_title_7", "label": "标题", "default": "Jackery会員" },
+                { "type": "text", "id": "why_desc_7", "label": "描述", "default": "ポイントを貯めて、会員特典に交換" },
+                { "type": "header", "content": "卡片8" },
+                { "type": "image_picker", "id": "why_image_8", "label": "图片" },
+                { "type": "text", "id": "why_title_8", "label": "标题", "default": "メルマガ登録特典" },
+                { "type": "text", "id": "why_desc_8", "label": "描述", "default": "メールマガジンに登録しクーポンをゲット" }
+            ]
+        },
+        {
+            "type": "financing_info",
+            "name": "分期信息",
+            "limit": 1,
+            "settings": [
+                { "type": "image_picker", "id": "financing_logo", "label": "Logo图片" },
+                { "type": "text", "id": "financing_text", "label": "分期文案", "default": "See All Flexible Financing Options, Starting with..." }
+            ]
+        },
+        {
+            "type": "special_group",
+            "name": "特殊人群",
+            "limit": 1,
+            "settings": [
+                { "type": "image_picker", "id": "image", "label": "图片" },
+                { "type": "text", "id": "title", "label": "标题", "default": "Student, military & group discounts" },
+                { "type": "liquid", "id": "custom_liquid", "label": "自定义Liquid" }
+            ]
+        },
+        {
+            "type": "trust_badges",
+            "name": "安全保障图标",
+            "limit": 1,
+            "settings": [
+                { "type": "header", "content": "基础文案" },
+                { "type": "text", "id": "secure_text", "label": "安全保障文案", "default": "Encrypted checkout • 30-day returns" },
+                { "type": "header", "content": "图标1" },
+                { "type": "image_picker", "id": "badge_image_1", "label": "图片" },
+                { "type": "text", "id": "badge_text_1", "label": "文案", "default": "Lebenslanger Support" },
+                { "type": "header", "content": "图标2" },
+                { "type": "image_picker", "id": "badge_image_2", "label": "图片" },
+                { "type": "text", "id": "badge_text_2", "label": "文案", "default": "Schnelle Lieferung" },
+                { "type": "header", "content": "图标3" },
+                { "type": "image_picker", "id": "badge_image_3", "label": "图片" },
+                { "type": "text", "id": "badge_text_3", "label": "文案", "default": "Bis zu 7 Jahre Garantie" },
+                { "type": "header", "content": "图标4" },
+                { "type": "image_picker", "id": "badge_image_4", "label": "图片" },
+                { "type": "text", "id": "badge_text_4", "label": "文案", "default": "30 Tage Preisgarantie" }
+            ]
+        },
+        {
+            "type": "payment_icons",
+            "name": "支付图标",
+            "limit": 1,
+            "settings": []
+        },
+        {
+            "type": "cart_baojiadan",
+            "name": "报价单",
+            "limit": 1,
+            "settings": []
+        }
+    ],
+    "presets": [
+        {
+            "name": "V5购物车Page",
+            "blocks": [
+                { "type": "page_navigation" },
+                { "type": "cart_recommend" },
+                { "type": "recently_viewed" },
+                { "type": "why_choose" },
+                { "type": "financing_info" },
+                { "type": "special_group" },
+                { "type": "trust_badges" },
+                { "type": "payment_icons" }
+            ]
+        }
+    ]
+}
+{% endschema %}

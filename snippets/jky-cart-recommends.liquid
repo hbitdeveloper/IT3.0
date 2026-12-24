@@ -1,0 +1,117 @@
+{%- unless cart.empty? -%}
+    {%-liquid
+        assign recommend_index = 0
+        assign recommend_ids = ''
+    -%}
+
+    {%- capture recommend_lists -%}
+        {%- for item in cart.items -%}
+            {%- if item.variant.metafields.custom.product_recommends != blank -%}
+                {%- for variant in item.variant.metafields.custom.product_recommends.value -%}
+                    {%- unless recommend_ids contains variant.product.id -%}
+                        {%- assign recommend_ids = recommend_ids | append: variant.product.id | append: ',' -%}
+                        {%- if recommend_index < block_settings.limit and variant.available == true -%}
+                            {%- liquid
+                                assign product = variant.product
+                                assign selected_variant = variant
+                                assign featured_media = selected_variant.featured_image
+                                if featured_media == blank
+                                    assign featured_media = product.featured_media.preview_image
+                                endif
+
+                                assign url = selected_variant.url
+                                unless url
+                                    assign url = product.first_available_variant.url
+                                endunless
+                                unless url
+                                    assign url = product.url
+                                endunless
+
+                                assign price = selected_variant.price
+                                assign compare_at_price = selected_variant.compare_at_price
+
+                                assign add_to_cart_text = 'products.product.add_to_cart' | t
+                            -%}
+                            
+                            {%- if selected_variant.available == true -%}
+                                {%- assign in_cart = false -%}
+                                {%- for item in cart.items -%}
+                                    {% if item.variant_id == selected_variant.id %}
+                                        {%- assign in_cart = true -%}
+                                        {%- break -%}
+                                    {%- endif -%}
+                                {% endfor %}
+
+                                {%- unless in_cart -%}
+                                    {%- assign recommend_index = recommend_index | plus: 1 -%}
+                                    <div 
+                                        data-id="{{ product.id }}"
+                                        style="background: var(--jky-recently-viewed-card-bg, #F5F5F3);width: var(--jky-cart-recommend-card-width, 336px);" 
+                                        class="swiper-slide p-4 flex flex-row gap-x-4 h-auto [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-[#0071e3]" role="group" aria-roledescription="slide"
+                                    >
+                                        {%- if featured_media != blank  -%}
+                                            <a href="{{ url }}" class="block">
+                                                {{ featured_media | image_url: width: 240 | image_tag: class: 'jky-cart-recommend-media !w-20 !h-20 object-contain' }}
+                                            </a>
+                                        {%- endif -%}
+
+                                        <div class="flex flex-col justify-between gap-y-4 flex-1">
+                                            <div>
+                                                <a href="{{ url }}" class="cart-text-main text-sm font-semibold line-clamp-3">{{ product.title }}</a>
+                                                {%- if product.has_only_default_variant == false -%}
+                                                <div class="cart-text-secondary text-xs font-normal line-clamp-2 pt-2">
+                                                    {{ selected_variant.title }}
+                                                </div>
+                                                {%- endif -%}
+                                            </div>
+
+                                            <div class="w-full flex flex-col justify-between gap-y-3">
+                                                <div class="jky-cart-recommend-price flex flex-row flex-wrap gap-x-2 gap-y-1">
+                                                    <span class="text-sm text-black font-semibold">{{ price | money }}</span>
+                                                    {%- if compare_at_price > price -%}
+                                                        <span class="cart-text-secondary text-sm font-normal line-through">{{ compare_at_price | money }}</span>
+                                                        {%- assign discount_save = compare_at_price | minus: price | money_without_trailing_zeros -%}
+
+                                                        {%- if discount_save != blank -%}
+                                                            <span style="background-color: #FFF0E9;" class="jky-cart-recommend-badge text-xs text-primary font-semibold py-0.5 px-1.5">{{ settings.discount_amount_format | replace: '()', discount_save}}</span>
+                                                        {%- endif -%}
+                                                    {%- endif -%}
+                                                </div>
+
+                                                {%- 
+                                                    render 'jky-add-to-cart',
+                                                    variant: selected_variant,
+                                                    add_to_cart_text: add_to_cart_text,
+                                                    class: 'jky-cart-recommend-button bg-transparent w-full text-primary text-base font-semibold flex items-center justify-center py-1 border border-primary border-solid px-1'
+                                                -%}
+                                            </div>
+                                        </div>   
+                                    </div>
+                                {%- endunless -%}
+                            {%- endif -%}
+                        {%- endif -%}
+                    {%- endunless -%}
+                {%- endfor -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endcapture -%}
+
+    {%- if recommend_index > 0 -%}
+    <jky-cart-recommends-products
+        {{ block_attributes }}
+        style="min-height: 140px;" 
+        class="block w-full overflow-x-hidden relative lg:pb-8 pb-4{% if class %} {{ class }}{% endif %}"
+        data-limit="{{ block_settings.limit }}"
+        data-slides-per-view-pc="{{ slides_per_view_pc | default: 1.2 }}"
+    >
+        {%- if block_settings.title != blank -%}
+        <h3 class="cart-text-main text-xl font-semibold my-4 line-clamp-2">{{ block_settings.title }}</h3>
+        {%- endif -%}
+        <div class="jky-cart-recommends__swiper swiper" role="group" aria-roledescription="carousel">
+            <div class="swiper-wrapper">
+                {{- recommend_lists -}}
+            </div>
+        </div>
+    </jky-cart-recommends-products>
+    {%- endif -%}
+{%- endunless -%}

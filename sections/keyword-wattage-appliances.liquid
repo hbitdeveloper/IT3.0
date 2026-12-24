@@ -242,8 +242,8 @@
   }
 </style>
 
-<div class="keyword-wattage-panel J-keyword-wattage" anchor="{{ section.settings.anchor | escape }}">
-  <div class="keyword-wattage-tabs">
+<div class="keyword-wattage-panel J-keyword-wattage" role="region" aria-label="Wattage calculator" anchor="{{ section.settings.anchor | escape }}">
+  <div class="keyword-wattage-tabs" role="group" aria-label="Select product">
     {% assign active_index = 0 %}
     {% for block in section.blocks %}
       {% assign capacity = block.settings.product.metafields.my_fields.wattage %}
@@ -290,6 +290,9 @@
           data-ac_consumption="{{ac_consumption}}"
           data-product_title="{{ block.settings.product_title }}"
           class="tab-item {% if active_index == 1 %} tab-active {%endif%}"
+          role="button"
+          tabindex="0"
+          aria-pressed="{% if active_index == 1 %}true{% else %}false{% endif %}"
         >
           {{ block.settings.product_title | escape }}
         </h3>
@@ -317,22 +320,26 @@
       type="number"
       class="time-input"
       min="0"
+      inputmode="numeric"
+      aria-label="{{ section.settings.wattage_desc | escape | default: 'Wattage' }}"
+      aria-describedby="keyword-wattage-error"
       onkeyup="value=value.replace(/[^\d]/g,'')"
       onblur="value=value.replace(/[^\d]/g,'')"
     >
     <span class="unit">{{ section.settings.wattage_desc | escape }}</span>
   </div>
-  <div class="keyword-wattage-error" data-origin_error_msg="{{ section.settings.error_msg | escape }}">
+  <div class="keyword-wattage-error" id="keyword-wattage-error" role="alert" data-origin_error_msg="{{ section.settings.error_msg | escape }}">
     {{ section.settings.error_msg | escape }}
   </div>
   <div class="time-result">
     <div class="result">
       <img
         src="https://cdn.shopify.com/s/files/1/0550/0524/9633/files/icon_Expected_uptime.svg?v=1678864200"
-        alt="time"
+        alt=""
+        aria-hidden="true"
         loading="lazy"
       >
-      <span>
+      <span aria-live="polite" aria-atomic="true">
         <b class="number">0</b>
         <i class="unit">{{ section.settings.hour_desc | escape }}</i>
       </span>
@@ -344,15 +351,17 @@
   </div>
 </div>
 
-<script defer>
+<script type="module">
   function keywordWattageInit() {
     const tabItems = document.querySelectorAll('.keyword-wattage-tabs .tab-item');
     tabItems.forEach(function (tab) {
       tab.addEventListener('click', function (e) {
         tabItems.forEach(function (item) {
           item.classList.remove('tab-active');
+          item.setAttribute('aria-pressed', 'false');
         });
         e.target.classList.add('tab-active');
+        e.target.setAttribute('aria-pressed', 'true');
 
         formatProductWattage();
       });

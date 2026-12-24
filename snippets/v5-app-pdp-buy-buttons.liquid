@@ -5,8 +5,13 @@
 <style>
   @media screen and (max-width: 1023.98px) {
     html[lang="de"] v5-product-form .jky-v5-button,
+    html[lang="de"] v5-product-form .jky-v5-button-ghost,
     html[lang="fr"] v5-product-form .jky-v5-button,
-    html[lang="nl"] v5-product-form .jky-v5-button {
+    html[lang="fr"] v5-product-form .jky-v5-button-ghost,
+    html[lang="nl"] v5-product-form .jky-v5-button,
+    html[lang="nl"] v5-product-form .jky-v5-button-ghost,
+    html[lang="es"] v5-product-form .jky-v5-button,
+    html[lang="es"] v5-product-form .jky-v5-button-ghost {
       font-size: 0.875rem;
       line-height: 1.2;
     }
@@ -145,7 +150,7 @@
         {%- else -%}
           {% comment %} 2C 用户 {% endcomment %}
           <button
-            class="jky-v5-button-ghost buy-now--box buy-it-now-custom-btn disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center bg-transparent text-primary font-semibold border border-solid border-primary text-base min-w-[6.375rem] h-10 lg:text-xl lg:min-w-[10rem] lg:h-12 {% if is_diy == true or block.settings.hide_add_to_cart_price == true %}flex-1{% endif %}"
+            class="jky-v5-button-ghost buy-now--box buy-it-now-custom-btn disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center bg-transparent text-primary font-semibold border border-solid border-primary text-base min-w-[6.375rem] h-10 lg:text-xl lg:min-w-[10rem] lg:h-12 px-1 {% if is_diy == true or block.settings.hide_add_to_cart_price == true %}flex-1{% endif %} {% if settings.hide_buynow == true or section.settings.hide_buy_now == true %}!hidden{% endif %}"
             type="button"
             name="buy-it-now"
             {% if product.selected_or_first_available_variant.available == false or quantity_rule_sold_out %}
@@ -191,18 +196,19 @@
           this.form.querySelector('[name=id]').disabled = false;
           this.form.addEventListener('submit', (e) => {
             e?.preventDefault();
+            const opener = e?.submitter || this.submitButton
             {% comment %} 变体需要免税弹窗确认 {% endcomment %}
-            if (this.currentVariant?.open_tax_free_popup_before_buy) {
+            if (this.shouldShowTaxFreePopup()) {
               try {
-                this.showTaxFreePopup(() => this.handleAddToCart())
+                this.showTaxFreePopup(() => this.handleAddToCart(opener))
               } catch (err) {
-                this.handleAddToCart()
+                this.handleAddToCart(opener)
               }
             } else {
-              this.handleAddToCart()
+              this.handleAddToCart(opener)
             }
           });
-          this.cart = document.querySelector('cart-notification') || document.querySelector('cart-drawer');
+          this.cart = document.querySelector('cart-drawer,jky-cart');
           this.submitButton = this.querySelector('[type="submit"]');
 
           this.currentVariant = document.querySelector("variant-fields")?.currentVariant
@@ -217,7 +223,7 @@
             this.buyItNowButton.addEventListener('click', (e) => {
               e?.preventDefault()
               {% comment %} 变体需要免税弹窗确认 {% endcomment %}
-              if (this.currentVariant?.open_tax_free_popup_before_buy) {
+              if (this.shouldShowTaxFreePopup()) {
                 try {
                   this.showTaxFreePopup(() => this.handleBuy())
                 } catch (err) {
@@ -247,6 +253,52 @@
 
           this.handleQuantityLimit()
           this.syncQuantityHiddenInput()
+        }
+        connectedCallback() {
+          {% comment %} variant-fields 可能在本元素之后才升级，这里再补一次当前变体 {% endcomment %}
+          this.syncCurrentVariant()
+        }
+        {% comment %} 从 #selected-variant 中按变体 ID 取变体 {% endcomment %}
+        getVariantFromJson(variantId) {
+          const scriptNode = document.querySelector('#selected-variant[type="application/json"]')
+          if (!scriptNode || !variantId) return null
+
+          try {
+            const data = JSON.parse(scriptNode.textContent || 'null')
+            const list = Array.isArray(data) ? data : [data]
+            return list.find((item) => String(item?.id) === String(variantId)) || null
+          } catch (err) {
+            return null
+          }
+        }
+        {% comment %} 同步当前变体：优先 variant-fields，其次按变体 ID 从 JSON 兜底 {% endcomment %}
+        syncCurrentVariant() {
+          const variantFields = document.querySelector("variant-fields")
+          if (variantFields?.currentVariant) {
+            this.currentVariant = variantFields.currentVariant
+            return this.currentVariant
+          }
+
+          const variantId = this.form?.querySelector('[name=id]')?.value
+          const matchedVariant = this.getVariantFromJson(variantId)
+          if (matchedVariant) {
+            this.currentVariant = matchedVariant
+            return this.currentVariant
+          }
+
+          if (!this.currentVariant || !Object.keys(this.currentVariant).length) {
+            this.currentVariant = this.getSelectedVariant()
+          }
+          return this.currentVariant
+        }
+        {% comment %} 当前变体是否需要先弹免税弹窗 {% endcomment %}
+        shouldShowTaxFreePopup() {
+          const variant = this.syncCurrentVariant()
+          if (variant?.open_tax_free_popup_before_buy != null) {
+            return variant.open_tax_free_popup_before_buy === true
+          }
+          {% comment %} 兜底：服务端渲染在变体 input 上的开关 {% endcomment %}
+          return this.form?.querySelector('[name=id]')?.getAttribute('data-tax-free-popup') === 'true'
         }
         {% comment %} 同步隐藏的 quantity input 到 payment_button 可用的 form 内 {% endcomment %}
         syncQuantityHiddenInput(nextQuantity) {
@@ -306,7 +358,7 @@
           errWrapper.toggleAttribute('hidden', !msg);
           errWrapper.textContent = msg
         }
-        getBundleActionProperties() {
+        getBundleActionProperties(tag = '') {
           if (this.bundledTag) {
             return { Action: this.bundledTag.replace('_', ' ') }
           }
@@ -315,7 +367,7 @@
             return { Action: this.recommendedTag }
           }
 
-          return {}
+          return tag ? { Action: tag } : {}
         }
         getSelectedBundlesFromDom() {
           const roots = [...document.querySelectorAll('jky-v5-app-bundled-sale-plus, jky-v5-app-bundled-sale')]
@@ -336,13 +388,12 @@
           return selectedBundles
         }
         buildBundledItems(variantId, quantity = 1) {
-          const actionProperties = this.getBundleActionProperties()
           const items = [{
             id: Number(variantId),
             quantity: Number(quantity || 1),
             properties: {
               ...this.getProductWarrantyProperties(),
-              ...actionProperties
+              ...this.getBundleActionProperties()
             }
           }]
 
@@ -354,7 +405,7 @@
             items.push({
               id: Number(bundle.skuId),
               quantity: Number(bundle.quantity || 1),
-              properties: actionProperties
+              properties: this.getBundleActionProperties('bundled sale')
             })
           })
 
@@ -399,7 +450,7 @@
         getProductWarrantyProperties() {
           return this.parseProductWarrantyInfo(this.getCurrentProductWarrantyInfo()).properties
         }
-        handleAddToCart() {
+        handleAddToCart(opener = this.submitButton) {
           this.sellingPlan = this.querySelector('input[name="selling_plan"]') || '';
           if (this.submitButton.getAttribute('aria-disabled') === 'true') return;
           this.handleErrorMsg()
@@ -415,42 +466,47 @@
             : this.buildBundledItems(id, quantity);
 
           {% comment %} selling_plan {% endcomment %}
-          fetch('/cart/add.js', {
+          return fetch('/cart/add.js', {
             credentials: 'same-origin',
             headers: {
               'X-Requested-With': 'XMLHttpRequest',
               'Content-Type': 'application/json;',
             },
             method: 'POST',
-            body: JSON.stringify({ items: addItems }),
-          }).then((r) => {
-            let { status, statusText } = r;
-            if (status === 422) {
-              r.json().then(errorData => {
-                const message = errorData.message || statusText;
+            body: JSON.stringify({ items: addItems, ...(typeof fixRefreshCartDom === 'function' ? fixRefreshCartDom() : {}) }),
+          }).then(async (r) => {
+            if (!r.ok) {
+              const errorData = await r.json().catch(() => null);
+              const message = errorData?.description || errorData?.message || r.statusText;
+              if (r.status === 422 && message) {
                 pushErrorMessage(message);
-              })
-            } else {
-              {% comment %}  只要状态码是以2或者3开始的，才是真正的获取成功 {% endcomment %}
-              // 物自体：加购成功后逐件上报 nm_add_cart（拿不到 product_id / quantity 的那件就不报）
-              r.clone().json().then((d) => { (d?.items ?? []).forEach((l) => { if (l?.product_id && Number.isInteger(l.quantity) && l.quantity >= 1) window.__nm?.getCartAttributes({ path: 'ajax', item_id: String(l.product_id), ...(l.variant_id ? { variant_id: String(l.variant_id) } : {}), qty: l.quantity }); }); }).catch(() => {});
-
-              if(this.cart) {
-                this.cart.renderContents(r)
-              } else {
-                window.location.href = '/cart'
+                return;
               }
-  
-              gaPushDataLayer('5.0_products_details_page_user_clicks', {
-                product_spu_name: this.getAttribute('product-title'),
-                module: "Product Selection",
-                position: this.currentVariant?.title, 
-                button_name: this.form.querySelector('[name="add"]')?.textContent?.trim(),
-                quantity: quantity
-              })
+              this.handleErrorMsg(message || {{ 'cart.cart_error' | t | json }});
+              return;
             }
-          }).catch(err => {
-            this.handleErrorMsg(err.statusText)
+            // 物自体：加购成功后逐件上报 nm_add_cart（拿不到 product_id / quantity 的那件就不报）；整条受 window.__nmEnabled() 总开关管（判据定义在 global-core.js 顶部）
+            if (window.__nmEnabled?.()) r.clone().json().then((d) => { (d?.items ?? []).forEach((l) => { if (l?.product_id && Number.isInteger(l.quantity) && l.quantity >= 1) window.__nm?.getCartAttributes?.({ path: 'ajax', item_id: String(l.product_id), ...(l.variant_id ? { variant_id: String(l.variant_id) } : {}), qty: l.quantity }); }); }).catch(() => {});
+
+            const cart = document.querySelector('cart-drawer,jky-cart')
+            if (cart?.matches('jky-cart')) {
+              await cart.renderContents(r, opener)
+            } else if (cart) {
+              cart.setActiveElement(opener)
+              await cart.renderContents(await r.json())
+            } else {
+              window.location.href = '/cart'
+            }
+
+            gaPushDataLayer('5.0_products_details_page_user_clicks', {
+              product_spu_name: this.getAttribute('product-title'),
+              module: "Product Selection",
+              position: this.currentVariant?.title,
+              button_name: this.form.querySelector('[name="add"]')?.textContent?.trim(),
+              quantity: quantity
+            })
+          }).catch(() => {
+            this.handleErrorMsg({{ 'cart.cart_error' | t | json }})
           }).finally(() => {
             this.submitButton.classList.remove('loading');
             this.submitButton.removeAttribute('aria-disabled');

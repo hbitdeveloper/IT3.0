@@ -1,0 +1,32 @@
+{% doc %}
+  Inserts configured related product variants into article content.
+  @param {string} content - Article HTML.
+  @param {array} related_products - Related product entries.
+{% enddoc %}
+{%- for item in related_products -%}
+  {%- if item.variant.value and item.class and item.class != blank -%}
+    {%- assign product_index = forloop.index | prepend: 'related-' -%}
+    {%- assign target_class = item.class | prepend: ' ' | append: ' ' -%}
+    {%- assign fragments = content | split: '<div' -%}
+    {%- for fragment in fragments offset: 1 -%}
+      {%- assign opening_tag = fragment | split: '>' | first -%}
+      {%- assign class_names = '' -%}
+      {%- if opening_tag contains ' class="' -%}
+        {%- assign class_names = opening_tag | split: ' class="' | last | split: '"' | first -%}
+      {%- elsif opening_tag contains " class='" -%}
+        {%- assign class_names = opening_tag | split: " class='" | last | split: "'" | first -%}
+      {%- endif -%}
+      {%- assign class_names = class_names | prepend: ' ' | append: ' ' -%}
+      {%- if class_names contains target_class -%}
+        {%- assign opening_tag = opening_tag | prepend: '<div' | append: '>' -%}
+        {%- capture replacement -%}
+          {{- opening_tag -}}
+          {%- render 'article-related-product', item: item, index: product_index -%}
+        {%- endcapture -%}
+        {%- assign content = content | replace_first: opening_tag, replacement -%}
+        {%- break -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- content -}}

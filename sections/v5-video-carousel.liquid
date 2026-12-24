@@ -26,6 +26,8 @@
 
 <div
   id="{{ section.id }}"
+  role="region"
+  aria-labelledby="v5-video-carousel-title-{{ section.id }}"
   class="v5-video-carousel {% if total > 1 %} more-video {% else %} single-video [&_.swiper-wrapper]:justify-center{% endif %} relative w-full lg:py-[6rem]"
   {{ section.shopify_attributes }}
   {% if section.settings.anchor != blank %}
@@ -36,13 +38,13 @@
   data-delay="{{ section.settings.swiper_delay }}"
   style="background: {{section.settings.bg_color | default: '#F5F5F3' }};"
 >
-  <i class="line hidden lg:block absolute top-0 left-[50%] translate-x-[-50%] w-[0.125rem] h-[6rem] bg-[#C3C3BE]"></i>
+  <i class="line hidden lg:block absolute top-0 left-1/2 translate-x-[-50%] w-[0.125rem] h-[6rem] bg-[#C3C3BE]" aria-hidden="true" focusable="false"></i>
   <div class="container lg:w-[78rem] lg:mx-auto py-[4rem] lg:py-[6rem] bg-white lg:shadow-[0_0_10px_rgba(0,0,0,0.25)]">
-    <h2 class="mb-[2.5rem] lg:mb-[4rem] text-[1.5rem] lg:text-[3rem] color-[#242F20] font-semibold leading-[1.1] text-center">
+    <h2 id="v5-video-carousel-title-{{ section.id }}" class="mb-10 lg:mb-16 text-[1.5rem] lg:text-[3rem] color-[#242F20] font-semibold leading-[1.1] text-center">
       {{ section.settings.title }}
     </h2>
     <div class="swiper swiper-unload h-full">
-      <div class="swiper-wrapper flex items-start h-auto relative {% if total > 1 %}mb-[1.5rem] lg:mb-[2.5rem]{% endif %}">
+      <div class="swiper-wrapper flex items-start h-auto relative {% if total > 1 %}mb-[1.5rem] lg:mb-10{% endif %}">
         {% for block in section.blocks %}
           <div
             class="
@@ -125,18 +127,33 @@
     </div>
   </div>
   <i
-    class="line hidden lg:block absolute bottom-0 left-[1rem] lg:left-[50%] lg:translate-x-[-50%] w-[0.125rem] h-[6rem] bg-[#C3C3BE]"
+    class="line hidden lg:block absolute bottom-0 left-[1rem] lg:left-1/2 lg:translate-x-[-50%] w-[0.125rem] h-[6rem] bg-[#C3C3BE]"
+    aria-hidden="true"
+    focusable="false"
   ></i>
 </div>
 
 <script type="module">
   document.addEventListener('DOMContentLoaded', function () {
     const currV5VideoCarousel = document.querySelector('#{{ section.id }}');
+    const arrows = '.pc-swiper-button-prev, .pc-swiper-button-next, .mb-swiper-button-prev, .mb-swiper-button-next';
+    currV5VideoCarousel.querySelectorAll(arrows).forEach(arrow => {
+      arrow.setAttribute('role', 'button');
+      arrow.setAttribute('tabindex', '0');
+      arrow.removeAttribute('aria-hidden');
+      arrow.setAttribute('aria-label', arrow.matches('.pc-swiper-button-prev, .mb-swiper-button-prev') ? 'Previous video' : 'Next video');
+    });
+    currV5VideoCarousel.addEventListener('keydown', event => {
+      if (event.defaultPrevented || !event.target.matches(arrows) || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      if (!event.repeat) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
 
     let v5VideoSwiper = null;
     const total = Number(currV5VideoCarousel.getAttribute('data-total')) || 0;
 
     let lastViewportState = null;
+
 
     const singleVideoPlay = (item, isIn) => {
       const video = item.querySelector('viewport-video') || item.querySelector('viewport-youtube');
@@ -174,7 +191,13 @@
         loop: true,
         speed: 600,
         followFinger: true,
-        keyboard: true,
+        keyboard: false,
+        a11y: {
+          enabled: true,
+          prevSlideMessage: 'Previous slide',
+          nextSlideMessage: 'Next slide',
+          paginationBulletMessage: 'Go to video {% raw %}{{index}}{% endraw %}',
+        },
         autoplay: autoplay
           ? {
               delay: delay * 1000,
@@ -194,12 +217,12 @@
           clickableClass: 'slideshow-pagination-clickable',
           modifierClass: 'slideshow-pagination-',
           renderBullet(index) {
-            let paginationItem = '<span class="slideshow-pagination-item">';
+            let paginationItem = `<button type="button" class="slideshow-pagination-item" aria-label="Go to video ${index + 1}">`;
             paginationItem =
               index <= 8
                 ? `${paginationItem}<span class="pagination-separator"><span class="pagination-separator-loader"></span></span>`
                 : paginationItem;
-            paginationItem += '</span>';
+            paginationItem += '</button>';
             return paginationItem;
           },
         },
@@ -243,6 +266,7 @@
           },
         },
       });
+
     }
 
     // 监听视口状态变化，实现视频播放暂停

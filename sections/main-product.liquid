@@ -289,7 +289,7 @@
     .countUp span {zoom: 0.5;}
   }
 
-  .variant-input-wrap {width: 100%;border: 0; padding: 0; position: relative;display: flex;flex-direction: column;align-items: center;justify-content: center;row-gap: 10px;}
+  .variant-input-wrap {width: 100%;border: 0; padding: 0; margin: 0; list-style: none; position: relative;display: flex;flex-direction: column;align-items: center;justify-content: center;row-gap: 10px;}
   .variant-input-wrap.btn--loading,
   .variant-input-wrap.btn--loading:hover,
   .variant-input-wrap.btn--loading:active {
@@ -303,8 +303,17 @@
     border-color: var(--jds-color-primary);
     border-top-color: transparent;
   }
-  .variant-input-wrap dd {width: 100%;}
-  .variant-input-wrap input {width: 1px; height: 1px; clip: rect(0 0 0 0); clip: rect(0,0,0,0); overflow: hidden; position: absolute;}
+  .variant-input-wrap dd, .variant-input-wrap li {width: 100%;}
+  /* 隐藏原生 radio 但保留可聚焦性，焦点样式转移到 label 上（2.4.7 焦点可见） */
+  .variant-input-wrap input {position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;}
+  .variant-input-wrap input:focus-visible + label {outline: 2px solid #000; outline-offset: 2px;}
+  @supports not selector(:focus-visible) {
+    .variant-input-wrap input:focus + label {outline: 2px solid #000; outline-offset: 2px;}
+  }
+  .product-single__form .action :is(button, [role="button"]):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
 
   .variant-input-wrap label {
     border-radius: 6px; width: 100%; min-height: var(--variant-item-height); padding: 0 var(--gap); position: relative; cursor: pointer;
@@ -314,8 +323,8 @@
 
   .variant-input-wrap label .goods-title {flex: 1; padding: 0 10px; font-size: 15px; }
 
-  .variant-input-wrap label:active, .variant-input-wrap label:focus {border-color: black;}
-  .variant-input-wrap label.disabled {opacity: 0.6; filter: grayscale(1); /*pointer-events: none;*/}
+  .variant-input-wrap label:active {border-color: black;}
+  .variant-input-wrap label.disabled {opacity: 0.6; filter: grayscale(1); cursor: not-allowed;}
   .variant-input-wrap label:after {
     content: ''; border: var(--border-grey); border-radius: 6px;
     position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 1;
@@ -323,7 +332,7 @@
 
   @media only screen and (max-width: 1024px) {
     .meta {margin-top: 25px;}
-    .variant-input-wrap label i {width: 100%; text-align: left; display: block;}
+    .variant-input-wrap label i, .variant-input-wrap label .goods-price {width: 100%; text-align: left; display: block;}
   }
   .variant-input-wrap input[type='radio']:checked + label {color: var(--text-black); font-weight: 600; background: #FFF9F9;}
   .variant-input-wrap input[type='radio']:checked + label:after {border: var(--border-primary);}
@@ -331,6 +340,8 @@
   .product-quantity {margin-top: 26px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;}
 
   .product-description {font-size: var(--font-normal); line-height: 24px;}
+  /* a11y [link-in-text-block]: 产品描述区链接需有下划线以区分正文文本 */
+  .product-description a {text-decoration: underline;}
   .product-description ul li {list-style-type: disc; list-style-position: inside;}
   .product-description ol li {list-style-type: decimal; list-style-position: inside;}
   /** meta info and prodcut form style, end */
@@ -372,12 +383,12 @@
     content: "{{ 'accessibility.loading' | t }}"; width: 100%; height: var(--action-button); line-height: var(--action-button); text-align: center;
     color: var(--primary-color); font-size: var(--jky-text-base); background: rgba(255,255,255,0.8); position: absolute; left: 0; top: 0; z-index: 1;
   }
-  .action button, .buy-it-now-action, .shortage button,.action a.shopify-payment-button__more-options {
+  .action button, .buy-it-now-action, .shortage button, .shortage span,.action a.shopify-payment-button__more-options {
     height: var(--action-button); border-radius: calc(var(--action-button) / 2); cursor: pointer; font-size: var(--jky-text-base); font-weight: 600;
     display: flex; align-items: center; justify-content: center;
   }
   {% comment %} 5.0主题按钮 {% endcomment %}
-  .jky-v5 .action button, .jky-v5 .buy-it-now-action, .jky-v5 .shortage button,.jky-v5 .action a.shopify-payment-button__more-options{
+  .jky-v5 .action button, .jky-v5 .buy-it-now-action, .jky-v5 .shortage button, .jky-v5 .shortage span, .jky-v5 .action a.shopify-payment-button__more-options{
     border-radius: 0;
   }
   .action a.shopify-payment-button__more-options {
@@ -413,7 +424,7 @@
     cursor: not-allowed;
   }
 
-  .shortage button,
+  .shortage button, .shortage span,
   .action .shopify-payment-button__button, .shopify-payment-button__button--unbranded:hover:not([disabled]){
     color: var(--normal-color); background-color: var(--primary-color); text-decoration: none;
   }
@@ -493,8 +504,8 @@
   /** shopify branded style special treatment, end */
 
   .shortage {margin-top: 16px;}
-  .shortage button {width: 100%;}
-  .shortage_popup .modal__content, .more-appliance .modal__content {background: rgba(0, 0, 0, 0.5); position: fixed;}
+  .shortage button, .shortage span {width: 100%;}
+  .shortage_popup .modal__content, .more-appliance .modal__content {background: rgba(0, 0, 0, 0.5); position: fixed; z-index: 20000;}
   .shortage_frame {
     width: 100%; max-width: 600px; padding: 50px; text-align: center; background-color: var(--normal-color);
     position: relative;
@@ -1039,9 +1050,11 @@
             {%- if image.media_type == "image" -%}
               {% assign image_variant = image.preview_image.variants | first %}
               {% assign image_url = image.src | image_url: width: 3840 %}
+              {% assign gallery_image_alt = image.alt | default: product.title | default: 'Product image' %}
               <div class="swiper-slide relative" data-id="{{ image.id }}" data-index="{{ forloop.index0 }}" data-media="{{image.position}}">
                 <a href="{{ image_url }}" data-pswp-width="{{ image.preview_image.width | default: 1800 }}" data-pswp-height="{{ image.preview_image.height | default: 1800 }}">
-                  {% render 'responsive-image', image: image, width: 580, mwidth: 345 %}
+                  <span class="sr-only">Enlarge image {{ forloop.index }}. </span>
+                  {% render 'responsive-image', image: image, width: 580, mwidth: 345, alt: gallery_image_alt %}
 
                   {% assign matched_variant = nil %}
 
@@ -1058,17 +1071,17 @@
                   {% comment %} 优化变体标签渲染逻辑 {% endcomment %}
                   {% if product.variants[0].title == 'Default Title' %}
                     {% if forloop.index0 == 0  %}
-                      {% render 'product-tag', product: product, variant: current_variant %}
+                      {% render 'product-tag', product: product, variant: current_variant, include_accessible_text: true %}
                     {% endif %}
                   {% else %}
                     {% if forloop.index0 == 0 %}
                       {% if matched_variant %}
-                        {% render 'product-tag', product: product, variant: matched_variant %}
+                        {% render 'product-tag', product: product, variant: matched_variant, include_accessible_text: true %}
                       {% else %}
-                        {% render 'product-tag', product: product, variant: current_variant %}
+                        {% render 'product-tag', product: product, variant: current_variant, include_accessible_text: true %}
                       {% endif %}
                     {% elsif matched_variant %}
-                      {% render 'product-tag', product: product, variant: matched_variant %}
+                      {% render 'product-tag', product: product, variant: matched_variant, include_accessible_text: true %}
                     {% endif %}
                   {% endif %}
                 </a>
@@ -1098,7 +1111,7 @@
         {%- assign thumbs_media_count = thumbs_media_count | plus: 1 -%}
       {%- endif -%}
       <div class="thumbs">
-        <div class="swiper-button-next"></div>
+        <div class="swiper-button-next" role="button" tabindex="0" aria-label="Next slide"></div>
         <div class="swiper">
           <div class="swiper-wrapper {% if thumbs_media_count > 4 %}lg:justify-start{% else %}lg:justify-center{% endif %}">
             {%- for image in product.media -%}
@@ -1128,7 +1141,7 @@
             {%- endif -%}
           </div>
         </div>
-        <div class="swiper-button-prev"></div>
+        <div class="swiper-button-prev" role="button" tabindex="0" aria-label="Previous slide"></div>
       </div>
 
       {% comment %} pc左边 {% endcomment %}
@@ -1195,7 +1208,7 @@
     <br>
     {% comment %} End Areviews Collection Rating Code {% endcomment %}
 
-    <div class="main-product__price_box"{% unless settings.enable_product_schema and product.metafields.schema.config.value.use_new_schema.value == true %} itemprop="offers" itemscope itemtype="http://schema.org/Offer"{% endunless %}>
+    <div class="main-product__price_box"{% unless settings.enable_product_schema %} itemprop="offers" itemscope itemtype="http://schema.org/Offer"{% endunless %}>
       <div>
         <b class="price jky-text-xl barnd-color main-producr__price">
           {{ current_variant.price | money }} {% if shop.id == 10015375438 or shop.id == 56124375224 %}<span class="jky-text-sm">(税込)</span>{% endif %}
@@ -1222,6 +1235,12 @@
         {%- if section.settings.tax != blank -%}<b class="product_tax_info jky-text-xs"><span>({{ section.settings.tax }})</span></b>{%- endif -%}
       </div>
     </div>
+
+    {%- for block in section.blocks -%}
+      {%- if block.type == 'product_feature_text' -%}
+        {%- render 'v5-app-pdp-product-feature-text', product: product, block: block -%}
+      {%- endif -%}
+    {%- endfor -%}
 
     {% comment %} 判断是否创建product_points_text的block，若否 则渲染默认的商详积分文案版块 {% endcomment %}
       {%- assign show_point = section.settings.is_show_point | default: true, allow_false: true -%}
@@ -1268,6 +1287,8 @@
 
       {%- for block in section.blocks -%}
         {%- case block.type -%}
+        {%- when 'alma_installments' -%}
+          {% render 'pdp-alma-installments', product: product, block: block, pdp_version: '4' %}
         {%- when '@app' -%}
           {% render block %}
         {%- endcase -%}
@@ -1275,7 +1296,7 @@
 
       {% comment %} paypal 分期显示 {% endcomment %}
       {%- if settings.paypal_clientId -%}
-        <script src="https://www.paypal.com/sdk/js?client-id={{ settings.paypal_clientId }}&components=messages" defer></script>
+        <script src="https://www.paypal.com/sdk/js?client-id={{ settings.paypal_clientId }}&components=messages" data-cookieconsent="ignore" defer></script>
         <div
           style="margin-top:10px;"
           data-pp-message
@@ -1304,7 +1325,7 @@
       <hr>
     {% endunless %}
 
-    {% unless settings.enable_product_schema and product.metafields.schema.config.value.use_new_schema.value == true %}
+    {% unless settings.enable_product_schema %}
       <meta itemprop="priceCurrency" content="{{ shop.currency }}">
       <link itemprop="availability" href="http://schema.org/{% if product.available %}InStock{% else %}OutOfStock{% endif %}">
     {% endunless %}
@@ -1351,8 +1372,17 @@
           变体选择部分
           {% unless variant.available %} disabled="disabled"{% endunless %}
         {% endcomment %}
-        <dl class="variant-input-wrap {% if product.options.size == 1 and product.variants[0].title == 'Default Title' %} product-single__variants {% endif %}">
+        {% comment %}
+          无障碍：将dl dd改成 ul li。 ul/li 只有列表语义，单选组仍然没有名字，因此需要：
+          1) ul 加 role="radiogroup" + aria-label 提供分组名
+          2) li 加 role="presentation"，避免读屏播报"列表、第 x 项"
+          3) 删除 input 上的 aria-label，改由 <label for> 提供可访问名（变体名 + 价格/售罄）
+          4) 售罄变体加 aria-disabled="true"，保留可聚焦性
+        {% endcomment %}
+        <ul class="variant-input-wrap {% if product.options.size == 1 and product.variants[0].title == 'Default Title' %} product-single__variants {% endif %}" role="radiogroup" aria-label="{{ product.options.first | escape }}">
           {% for variant in product.variants %}
+              {%- assign info = '' -%}
+              {%- assign variant_input_id = 'Variant-' | append: section.id | append: '-' | append: variant.id -%}
               {% assign promotion = variant.metafields.custom.promotion %}
               {%- if promotion != blank and promotion contains '__label_text:' -%}
                 {%- assign info = promotion | replace_first: '__label_text:' -%}
@@ -1364,23 +1394,25 @@
                   {%- endif -%}
                 {% endfor %}
               {% endif %}
-            <dd>
-              <input type="radio" {% if variant.id == product.selected_or_first_available_variant.id %} checked="checked"{% endif %} value="{{ variant.id }}" data-index="option{{ forloop.index0 }}" name="id" id="{{ variant.title | handleize }}" data-full-gift-obj={{ variant.metafields.custom.full_gift_list.value | json }} money="{{variant.price | money}}">
-              <label for="{{ variant.title | handleize }}"{% unless variant.available %} class="disabled"{% endunless %} data-product-label="{{ variant.id }}" data-price="{{ variant.price }}" data-product-media="{{variant.featured_media.position}}" ppp="{{info}}">
+            <li class="variant-item" role="presentation">
+              <input type="radio" id="{{ variant_input_id }}" name="id" value="{{ variant.id }}" {% if variant.id == product.selected_or_first_available_variant.id %} checked="checked"{% endif %}{% unless variant.available %} aria-disabled="true"{% endunless %} data-index="option{{ forloop.index0 }}" data-full-gift-obj={{ variant.metafields.custom.full_gift_list.value | json }} money="{{variant.price | money}}">
+              <label for="{{ variant_input_id }}"{% unless variant.available %} class="disabled"{% endunless %} data-product-label="{{ variant.id }}" data-price="{{ variant.price }}" data-product-media="{{variant.featured_media.position}}" data-ppp="{{info}}">
                 <span class='goods-title'>{{ variant.title | escape }}</span>
-                <i class='goods-price'>{% if variant.available %}{{ variant.price | money }}{% else %}{{ 'products.product.sold_out' | t }}{% endif %}</i>
+                <span class='goods-price'>{% if variant.available %}{{ variant.price | money }}{% else %}{{ 'products.product.sold_out' | t }}{% endif %}</span>
               </label>
-            </dd>
+            </li>
           {% endfor %}
-        </dl>
+        </ul>
 
         {%- unless settings.hide_cart_icon or template == 'product.nosale' -%}
           <div class="product-quantity {% if product.options.size == 1 and product.variants[0].title == 'Default Title' %} product-single__quantity {% endif %}">
             <label for="Quantity-{{section.id}}" class="font-bold">{{ 'products.product.quantity.label' | t }}</label>
             <span class="operate">
-              {% render 'icon-minus', class: 'icon-operate icon-minus disabled', method: 'minus' %}
-              <input id="Quantity-{{section.id}}" type="number" name="quantity" value="1" min="1" max="1000000">
-              {% render 'icon-plus', class: 'icon-operate icon-plus', method: 'plus' %}
+              {% assign decrease_text = 'products.product.quantity.decrease' | t | escape | default: 'Decrease quantity' %}
+              {% render 'icon-minus', class: 'icon-operate icon-minus disabled', method: 'minus', role: 'button', tabindex: '0', aria_label: decrease_text %}
+              <input id="Quantity-{{section.id}}" aria-label="{{ 'products.product.quantity.label' | t | escape }}" type="number" name="quantity" value="1" min="1" max="1000000">
+              {% assign increase_text = 'products.product.quantity.increase' | t | escape | default: 'Increase quantity' %}
+              {% render 'icon-plus', class: 'icon-operate icon-plus', method: 'plus', role: 'button', tabindex: '0', aria_label: increase_text %}
             </span>
           </div>
           <div class="add_cart_error_wrapper hidden"></div>
@@ -1457,22 +1489,22 @@
 
           <details-modal class="shortage_popup">
             <details>
-              <summary class="header__icon header__icon--search header__icon--summary link focus-inset modal__toggle" aria-haspopup="dialog" aria-label="Search" role="button">
-                <button>{{ section.settings.shortage_title }}</button>
+              <summary class="header__icon header__icon--search header__icon--summary link focus-inset modal__toggle" aria-haspopup="dialog" aria-label="{{ section.settings.shortage_title | escape }}" role="button">
+                <span>{{ section.settings.shortage_title }}</span>
               </summary>
-              <div class="search-modal modal__content" role="dialog" aria-modal="true" aria-label="Search">
+              <div class="search-modal modal__content" role="dialog" aria-modal="true" aria-label="{{ section.settings.shortage_title | escape }}">
                 <div class="modal-overlay"></div>
                 <div class="relative" tabindex="-1">
                   <div class="shortage_frame">
-                    <jds-icon name="close" class="iconfont jackery-icon-guanbi icon-close text-xl"></jds-icon>
+                    <jds-icon name="close" class="iconfont jackery-icon-guanbi icon-close text-xl" role="button" tabindex="0" aria-label="Close"></jds-icon>
                     <h3 class="jky-text-lg">{{ section.settings.shortage_title }}</h3>
                     <p class="content jky-text-xs">{{ section.settings.shortage_content }}</p>
                     <label class="info">
-                      <input type="text" placeholder="{{ section.settings.shortage_input_tips }}" />
+                      <input type="text" placeholder="{{ section.settings.shortage_input_tips }}" aria-label="{{ section.settings.shortage_input_tips | escape }}" />
                       <button disabled type="button">{{ section.settings.shortage_submit }}</button>
                     </label>
-                    <label class="agree">
-                      <input type="checkbox" />
+                    <label class="agree" for="shortage-agree-{{ section.id }}">
+                      <input type="checkbox" id="shortage-agree-{{ section.id }}" aria-label="{{ section.settings.shortage_policy | escape }}" />
                       {{ section.settings.shortage_policy }}
                     </label>
                   </div>
@@ -1490,6 +1522,12 @@
 
     {% comment %} jp poidy分期 {% endcomment %}
     {% if settings.open_poidy == true %}
+      <style>
+        ._paidy-promotional-messaging > div > div {padding: 0!important}
+        @media screen and (max-width:1023.98px) {
+          ._paidy-promotional-messaging > div > div {padding: 1rem!important}
+        }
+      </style>
       <div>
         <span class="_paidy-promotional-messaging" data-amount="{{ current_variant.price | money }}" data-alignment="start" data-font-size="13px" data-6-pay-enabled data-12-pay-enabled></span>
       </div>
@@ -1503,6 +1541,11 @@
       .product-description li p {display: inline;}
     </style>
     <div class="product-description">{{ product.description }}</div>
+
+    {% comment %} just for jp zipchat 2026-09-07 {% endcomment %}
+    {% if shop.id == 10015375438 or shop.id == 56124375224 %}
+      <zipchat-pdp-questions> </zipchat-pdp-questions>
+    {% endif %}
 
     {% comment %} just for us/ca firework videos 2024-07-02 {% endcomment %}
     {% if shop.id == 9709262 or shop.id == 60738666677 %}
@@ -1550,9 +1593,10 @@
 {%- endif -%}
 
 {% render "product-appld-json" %}
-<script src="{{ 'old-product.min.js' | asset_url }}" defer></script>
 
-{% comment %} {{- 'photoswipe.css' | asset_url | stylesheet_tag -}} {% endcomment %}
+<script src="{{ 'old-product.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+
+{{- 'photoswipe.css' | asset_url | stylesheet_tag -}}
 {%- assign photoswipe = 'photoswipe.js' | asset_url -%}
 {%- assign PhotoSwipeLightbox = 'photoswipelightbox.js' | asset_url -%}
 
@@ -1638,6 +1682,9 @@
               className: "pswp__bullets-indicator",
               appendTo: "wrapper",
               onInit: (el, pswp) => {
+                el.setAttribute('tabindex', '0');
+                el.setAttribute('role', 'region');
+                el.setAttribute('aria-label', 'Image thumbnails');
                 const bullets = [];
                 let prevIndex = -1;
 
@@ -1730,7 +1777,7 @@
   }
 </script>
 
-<script defer>
+<script type="module">
   const initMainProductEvents = function() {
     const mainProduct = new MainProduct({
       propertiesWarranty: "properties[{{ properties_warranty_key }}]",
@@ -1776,10 +1823,87 @@
       }
     })
 
+    function syncProductGalleryLinkAccessibility(root) {
+      root.querySelectorAll('a[data-pswp-width]').forEach(function(link) {
+        const actionText = link.querySelector('.sr-only')?.textContent || 'Enlarge image';
+        const imageAlt = link.querySelector('img[alt]')?.getAttribute('alt') || '';
+        const tagText = Array.from(link.querySelectorAll('.product-tag-text .product-label-tag-text'))
+          .map(function(tag) { return tag.textContent?.replace(/\s+/g, ' ').trim(); })
+          .filter(Boolean)
+          .join(' ');
+        const accessibleName = [actionText, imageAlt, tagText]
+          .map(function(text) { return text.replace(/\s+/g, ' ').trim(); })
+          .filter(Boolean)
+          .join(' ');
+
+        if (link.getAttribute('role') !== 'link') link.setAttribute('role', 'link');
+        if (accessibleName && link.getAttribute('aria-label') !== accessibleName) {
+          link.setAttribute('aria-label', accessibleName);
+        }
+      });
+    }
+
+    const productGallery = document.querySelector('.pswp-gallery .swiper.photo');
+    if (productGallery) {
+      syncProductGalleryLinkAccessibility(productGallery);
+      new MutationObserver(function() {
+        syncProductGalleryLinkAccessibility(productGallery);
+      }).observe(productGallery, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        characterData: true,
+        attributeFilter: ['role', 'aria-label', 'alt', 'class']
+      });
+    }
+
     // 注册 jdgm 插件事件
+    function syncJdgmBadgeAccessibility(badge) {
+      const isHidden = badge.getClientRects().length === 0;
+      if (badge.style.minHeight !== '24px') badge.style.minHeight = '24px';
+      if (badge.style.boxSizing !== 'border-box') badge.style.boxSizing = 'border-box';
+      badge.querySelectorAll('.jdgm-prev-badge__stars').forEach(function(stars) {
+        if (stars.style.display !== 'inline-flex') stars.style.display = 'inline-flex';
+        if (stars.style.alignItems !== 'center') stars.style.alignItems = 'center';
+        if (stars.style.minHeight !== '24px') stars.style.minHeight = '24px';
+      });
+      const badgeTextSource = badge.cloneNode(true);
+      badgeTextSource
+        .querySelectorAll('.jdgm-prev-badge__stars, script, style')
+        .forEach(function(child) { child.remove(); });
+      const badgeText = (badgeTextSource.textContent || '').replace(/\s+/g, ' ').trim();
+
+      if (badgeText && badge.hasAttribute('aria-label')) {
+        badge.removeAttribute('aria-label');
+      }
+
+      badge.querySelectorAll('a[href], button, input, select, textarea, summary, [contenteditable="true"], [role="button"], [tabindex]').forEach(function(child) {
+        if (child.getAttribute('role') === 'button') child.removeAttribute('role');
+        if (child.getAttribute('tabindex') !== '-1') child.setAttribute('tabindex', '-1');
+        if (child.getAttribute('contenteditable') === 'true') child.setAttribute('contenteditable', 'false');
+        if (child.getAttribute('aria-hidden') !== 'true') child.setAttribute('aria-hidden', 'true');
+      });
+
+      if (isHidden) {
+        if (badge.getAttribute('aria-hidden') !== 'true') badge.setAttribute('aria-hidden', 'true');
+        if (badge.hasAttribute('role')) badge.removeAttribute('role');
+        if (badge.hasAttribute('tabindex')) badge.removeAttribute('tabindex');
+        return;
+      }
+
+      if (badge.hasAttribute('aria-hidden')) badge.removeAttribute('aria-hidden');
+      if (badge.getAttribute('role') !== 'button') badge.setAttribute('role', 'button');
+      if (badge.getAttribute('tabindex') !== '0') badge.setAttribute('tabindex', '0');
+      if (!badgeText && badge.getAttribute('aria-label') !== 'Go to product reviews') {
+        badge.setAttribute('aria-label', 'Go to product reviews');
+      }
+    }
+
     function registerJdgmPluginEvent() {
       const badge = document.querySelector('.jdgm-prev-badge');
       if (!badge) return;
+
+      syncJdgmBadgeAccessibility(badge);
 
       if (badge.__jdgmClickHandler) {
         badge.removeEventListener('click', badge.__jdgmClickHandler);
@@ -1800,18 +1924,33 @@
 
       badge.__jdgmClickHandler = handler;
       badge.addEventListener('click', handler);
+
+      if (!badge.__jdgmKeydownHandler) {
+        badge.__jdgmKeydownHandler = function(event) {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          badge.click();
+        };
+        badge.addEventListener('keydown', badge.__jdgmKeydownHandler);
+      }
     }
     // Initial check
     registerJdgmPluginEvent()
 
-    if (document.querySelector('.jdgm-widget').length > 0) {
+    if (document.querySelector('.jdgm-widget')) {
       new MutationObserver(function(mutations) {
         mutations.forEach(function(mutation) {
-          if (mutation.type === 'childList') {
+          if (mutation.type === 'childList' || mutation.type === 'attributes' || mutation.type === 'characterData') {
             registerJdgmPluginEvent();
           }
         })
-      }).observe(document.querySelector('.jdgm-widget'), { childList: true, subtree: true, attributes: true })
+      }).observe(document.querySelector('.jdgm-widget'), {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        characterData: true,
+        attributeFilter: ['class', 'style', 'role', 'tabindex', 'aria-label', 'aria-hidden', 'inert', 'href', 'contenteditable']
+      })
     }
 
     // 购买意向表单 拉起按钮
@@ -1844,11 +1983,11 @@
   }
 </script>
 
-  {%- if product.has_only_default_variant == true -%}
-    {%- render "product-variants-json", variant: product.selected_or_first_available_variant, id: "selected-variant", show_discount_price: settings.display_auto_discount_price_in_sku -%}
-  {%- else -%}
-    {%- render "product-variants-json", variants: product.variants, id: "selected-variant", show_discount_price: settings.display_auto_discount_price_in_sku -%}
-  {%- endif -%}
+{%- if product.has_only_default_variant == true -%}
+  {%- render "product-variants-json", variant: product.selected_or_first_available_variant, id: "selected-variant", show_discount_price: settings.display_auto_discount_price_in_sku -%}
+{%- else -%}
+  {%- render "product-variants-json", variants: product.variants, id: "selected-variant", show_discount_price: settings.display_auto_discount_price_in_sku -%}
+{%- endif -%}
 
 {% unless template == 'product.nosale' %}
   {% render
@@ -2006,6 +2145,25 @@
       "type": "@app"
     },
     {
+      "type": "alma_installments",
+      "name": "Alma",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "select",
+          "id": "installments",
+          "label": "分期月数",
+          "default": "12",
+          "options": [
+            { "value": "4", "label": "4" },
+            { "value": "6", "label": "6" },
+            { "value": "10", "label": "10" },
+            { "value": "12", "label": "12" }
+          ]
+        }
+      ]
+    },
+    {
         "type": "product_points_text",
         "name": "商品积分文案版块",
         "settings": [
@@ -2061,6 +2219,29 @@
           { "type": "color", "id": "link_color", "label": "积分文案超链接颜色", "default": "#fd5000" },
           { "type": "color", "id": "active_color", "label": "强调颜色", "default": "#fd5000", "info": "如果需要使用强调颜色标记，请在富文本中使用斜体标记" }
         ]
+    },
+    {
+      "type": "product_feature_text",
+      "name": "特性文案block",
+      "limit": 1,
+      "settings": [
+        { "type": "header", "content": "PC边距" },
+        { "type": "range", "id": "padding_top", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 24 },
+        { "type": "range", "id": "padding_bottom", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 24 },
+        { "type": "header", "content": "MB边距" },
+        {
+          "type": "select",
+          "id": "mb_padding_type",
+          "options": [
+            { "value": "default", "label": "默认" },
+            { "value": "custom", "label": "自定义" }
+          ],
+          "default": "default",
+          "label": "MB边距"
+        },
+        { "type": "range", "id": "padding_top_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 24, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" },
+        { "type": "range", "id": "padding_bottom_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 24, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" }
+      ]
     },
     {
       "type": "pif_btn",

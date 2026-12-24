@@ -1,0 +1,102 @@
+{% comment %}
+  该区块仅可由Section Rendering API 调用。
+  由jky-recently-viewed.js 调用
+{% endcomment %}
+
+{%- paginate search.results by 24 -%}
+    <recently-viewed-products 
+        data-search-url="{{ routes.search_url }}"
+        style="min-height: 140px;" 
+        class="block w-full overflow-x-hidden skeleton relative pb-5"
+    >
+        <h3 class="recently-viewed-title cart-text-main text-base lg:text-xl font-semibold py-2 lg:py-4 px-4">Browsing History</h3>
+        <div class="swiper recently-viewed--swiper" role="group" aria-roledescription="carousel">
+            <div class="recently-viewed-container swiper-wrapper">
+                {%- for item in search.results -%}
+                    {%- if item.object_type == 'product' -%}
+                        {%- liquid
+                            assign product = item
+                            assign selected_variant = product.selected_or_first_available_variant
+                            assign featured_media = selected_variant.featured_image
+                            if featured_media == blank
+                                assign featured_media = product.featured_media.preview_image
+                            endif
+
+                            assign url = selected_variant.url
+                            unless url
+                                assign url = product.first_available_variant.url
+                            endunless
+                            unless url
+                                assign url = product.url
+                            endunless
+
+                            assign price = selected_variant.price
+                            assign compare_at_price = selected_variant.compare_at_price
+
+                            assign add_to_cart_text = 'products.product.add_to_cart' | t
+                            assign product_form_id = 'RecentlyViewed-ProductForm-' | append: product.id | append: '-' | append: section.id
+                        -%}
+                        {%- if product != blank -%}
+                        <div data-id="{{ product.id }}" style="background: var(--jky-recently-viewed-card-bg, #F5F5F3);width: 336px;" class="swiper-slide p-4 flex flex-row gap-x-4 h-auto [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-[#0071e3]" role="group" aria-roledescription="slide">
+                            {%- if featured_media != blank  -%}
+                                <a href="{{ url }}" class="block">
+                                    {{ featured_media | image_url: width: 240 | image_tag: class: '!w-20 !h-20 object-contain' }}
+                                </a>
+                            {%- endif -%}
+
+                            <div class="flex flex-col justify-between gap-y-4 flex-1">
+                                <div>
+                                    <a href="{{ url }}" class="cart-text-main text-sm font-semibold line-clamp-3">{{ product.title }}</a>
+                                    {%- if product.has_only_default_variant == false -%}
+                                    <div class="cart-text-secondary text-xs font-normal line-clamp-2 pt-2">
+                                        {{ product.selected_or_first_available_variant.title }}
+                                    </div>
+                                    {%- endif -%}
+                                </div>
+
+                                <div class="w-full flex flex-col justify-between gap-y-3">
+                                    <div class="flex flex-row flex-wrap gap-x-2 gap-y-1">
+                                        <span class="text-sm text-black font-semibold">{{ price | money }}</span>
+                                        {%- if compare_at_price > price -%}
+                                            <span class="cart-text-secondary text-sm font-normal line-through">{{ compare_at_price | money }}</span>
+                                            {%- assign discount_save = compare_at_price | minus: price | money_without_trailing_zeros -%}
+
+                                            {%- if discount_save != blank -%}
+                                                <span style="background-color: #FFF0E9;" class="text-xs text-primary font-semibold py-0.5 px-1.5">{{ settings.discount_amount_format | replace: '()', discount_save}}</span>
+                                            {%- endif -%}
+                                        {%- endif -%}
+                                    </div>
+
+                                    {%- 
+                                        render 'jky-add-to-cart',
+                                        variant: selected_variant,
+                                        add_to_cart_text: add_to_cart_text,
+                                        tag: 'cart-recently-view',
+                                        class: 'bg-transparent w-full text-primary text-base font-semibold flex items-center justify-center py-1 border border-primary border-solid px-1'
+                                    -%}
+                                </div>
+                            </div>   
+                        </div>
+                        {%- endif -%}
+                    {%- endif -%}
+                {%- endfor -%}
+            </div>
+        </div>
+    </recently-viewed-products>
+{%- endpaginate -%}
+
+{% schema %}
+{
+  "name": "最近浏览商品",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "product",
+      "id": "product",
+      "label": "产品"
+    }
+  ]
+}
+{% endschema %}

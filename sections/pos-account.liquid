@@ -1,0 +1,150 @@
+{%- capture style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+{%-liquid
+    assign account_url = 'https://account.jackery.com/'
+    if settings.shop_env == 'demo'
+        assign account_url = 'https://demo-account.jackery.com/'
+    elsif settings.shop_env == 'uat'
+        assign account_url = 'https://account-uat.jackery.com/'
+    endif
+
+    assign redirect_url = account_url | append: 'account' | append: '?channel=pos' | url_encode
+    assign redirect_url_decoded = redirect_url | url_decode
+    assign iso_code = settings.shop_cr | default: localization.country.iso_code | default: 'US'
+-%}
+
+{%- if customer -%}
+    <script>
+      window.location.href = "{{ redirect_url_decoded}}";
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content="0;URL={{ redirect_url_decoded | strip }}">
+    </noscript>
+{%- endif -%}
+<div 
+    class="{{section.settings.page_width}} section-padding un-ja-text max-w-full"
+    style="{{ style }}"
+>
+    {%- if section.settings.heading != blank -%}
+        <h2 class="font-semibold jds-h3 mb-2">{{- section.settings.heading -}}</h2>
+    {%- endif -%}
+
+    {%- if section.settings.subheading != blank -%}
+        <p style="color: rgba(0,0,0,0.65);" class="font-normal text-sm lg:mb-6 mb-4">{{- section.settings.subheading -}}</p>
+    {%- endif -%}
+
+    {%- unless customer -%}
+        {%- if section.settings.btn_label != blank  -%}
+            <a 
+                style="background-color: #242F20;" 
+                href="{{ account_url }}register?cr={{ iso_code }}&redirect_url={{ redirect_url }}&register_act={{ section.settings.register_act_id }}&channel=pos" 
+                class="flex w-full text-center text-white text-base font-semibold lg:p-4 p-3 justify-center lg:mb-6 mb-4"
+                data-ga-action="click"
+                data-ga-event="store_register_page_user_clicks"
+                data-ga-params-module="register"
+                data-ga-params-button_name="{{section.settings.btn_label | escape}}"
+
+            >{{- section.settings.btn_label | escape -}}</a>
+        {%- endif -%}
+
+        {%- if section.settings.link_label != blank -%}
+            <a
+                href="{{ account_url }}login?cr={{ iso_code }}&register_act={{ section.settings.register_act_id }}&channel=pos&redirect_url={{ redirect_url }}" 
+                class="flex w-fit text-left text-base font-normal gap-x-0.5 un-ja-text"
+                data-ga-action="click"
+                data-ga-event="store_register_page_user_clicks"
+                data-ga-params-module="register"
+                data-ga-params-button_name="{{section.settings.link_label | escape}}"
+            >
+                <span class="flex-1">{{- section.settings.link_label | escape -}} ></span>
+            </a>
+        {%- endif -%}
+    {%- endunless -%}
+</div>
+
+{% schema %}
+{
+  "name": "POS - 会员登录注册",
+  "tag": "section",
+  "class": "section section-pos-account",
+  "enabled_on": {
+    "templates": ["page", "404"]
+  },
+  "settings": [
+    { "type": "text", "id": "register_act_id", "label": "用户注册渠道标签", "default": "flagship_jp_Tokyo01" },
+    {
+      "type": "select",
+      "id": "page_width",
+      "options": [
+        {
+          "value": "section-container-lg",
+          "label": "大版心/1320px"
+        },
+        {
+          "value": "section-container",
+          "label": "版心/1200px"
+        },
+        {
+          "value": "w-full",
+          "label": "铺满/100%"
+        }
+      ],
+      "default": "section-container",
+      "label": "组件宽度"
+    },
+    { "type": "text", "id": "heading", "label": "标题", "default": "注册会员，消费即得积分" },
+    { "type": "text", "id": "subheading", "label": "副标题", "default": "首次到店的顾客可领取新人优惠券" },
+    { "type": "text", "id": "btn_label", "label": "登录注册按钮文本", "default": "注册 / 登录领取新人券" },
+    { "type": "text", "id": "link_label", "label": "已注册会员链接文本", "default": "已是会员也从这里进入" },
+
+    { "type": "header", "content": "内边距" },
+    {
+        "type": "range",
+        "id": "padding_top",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit": "px",
+        "label": "上边距",
+        "default": 64
+    },
+    {
+        "type": "range",
+        "id": "padding_bottom",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit": "px",
+        "label": "下边距",
+        "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "POS - 会员登录注册"
+    }
+  ]
+}
+{% endschema %}

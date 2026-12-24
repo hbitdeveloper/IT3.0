@@ -1,1 +1,572 @@
-if(!customElements.get("jky-navigation")){class t extends HTMLElement{constructor(){super(),this.slideline=this.querySelector("navigation-slideline"),this.items=this.querySelectorAll(".navigation-item"),this.container=this.querySelector(".navigation--container"),this.mode=this.getAttribute("mode"),this.prevBtn=this.querySelector(".navigation--prev"),this.nextBtn=this.querySelector(".navigation--next"),this.activeIndex=0,this.scrolling=!1,this._headerAwayActive=!1,this._headerAwayDone=!1,this._headerAwayStartY=0,this._headerAwayHeight=0,this._headerAwayAccumulated=0,this._headerAwayPrevY=0,this._headerAwayPrevTransition=""}connectedCallback(){this.items.length&&(this.items[0].classList.add("active"),this.active=this.items[0],this.anchorEls=document.querySelectorAll("[anchor-target]"),this.initEvents(),this.updateUnderLine(),this.judgeOverflow())}disconnectedCallback(){this.unbindEvents(),this.pushHeaderAway(!1)}initEvents(){this.unbindEvents(),this.items.forEach((t=>t.addEventListener("click",this.handleTabClick.bind(this)))),this.prevBtn&&this.prevBtn.addEventListener("click",this.slidePrev.bind(this)),this.nextBtn&&this.nextBtn.addEventListener("click",this.slideNext.bind(this)),window.addEventListener("scroll",this.handleScrollShow.bind(this)),this._onResize=throttle(this.judgeOverflow.bind(this),100),window.addEventListener("resize",this._onResize),this.handleLoaded(),!this.isStatic()&&this.invertNavigation(),Shopify&&Shopify.designMode&&document.addEventListener("shopify:block:select",this.handleBlockSelect);const t=this.querySelector(".navigation-inner>.w-full");t&&t.addEventListener("scroll",throttle((()=>{this.isScrolledToLeft(t)?this.classList.add("is-first"):this.classList.remove("is-first"),this.isScrolledToRight(t)?this.classList.add("is-last"):this.classList.remove("is-last")}),20))}unbindEvents(){this.items.forEach((t=>t.removeEventListener("click",this.handleTabClick.bind(this)))),this.prevBtn&&this.prevBtn.removeEventListener("click",this.slidePrev.bind(this)),this.nextBtn&&this.nextBtn.removeEventListener("click",this.slideNext.bind(this)),window.removeEventListener("scroll",this.handleScrollShow.bind(this),{passive:!0}),this._onResize&&window.removeEventListener("resize",this._onResize),Shopify&&Shopify.designMode&&document.removeEventListener("shopify:block:select",this.handleBlockSelect)}updateUnderLine(){const t=this.querySelector(".navigation-slideline--inner");if(!t||!this.items.length||!this.active)return;const e=this.active.getBoundingClientRect(),i=this.container.getBoundingClientRect();if(t.style.width=`${e.width}px`,t.style.left=e.left-i.left+"px","nav--button"!==this.mode&&"nav--button_rectangle"!==this.mode){const s=window.getComputedStyle(this.active),n=parseFloat(s.paddingLeft)||0,r=parseFloat(s.paddingRight)||0;t.style.width=e.width-n-r+"px",t.style.left=`${e.left-i.left+n}px`}this.items.forEach(((t,e)=>{t===this.active&&(this.activeIndex=e),t.classList.remove("active")})),this.active.classList.add("active"),0===this.activeIndex?this.classList.add("is-first"):this.classList.remove("is-first"),this.activeIndex===this.items.length-1?this.classList.add("is-last"):this.classList.remove("is-last")}handleTabClick(t){if(t.target.classList.contains("active"))return;this.active=t.target;const e=this.activeIndex;this.items.forEach(((t,e)=>{t===this.active&&(this.activeIndex=e)})),this.updateUnderLine();const i=e<this.activeIndex;this.isElementFullyInsideContainer(this.active)||this.scrollToElementVisible(this.active,i);const s=this.active.getAttribute("data-anchor"),n=document.querySelector(`[anchor-target="${s}"]`);s&&n?this.scrolling||(this.scrolling=!0,this.scrollToAnchor(this.active)):this.scrolling=!1}judgeOverflow(){const t=this.querySelector(".navigation-inner>.w-full"),e=this.querySelector(".navigation-inner");if(!t||!e)return!1;const i=t.scrollWidth>t.clientWidth;return this.overflow=i,e.classList.toggle("navigation-inner--overflow",i),this.prevBtn&&this.prevBtn.classList.toggle("hidden",!i),this.nextBtn&&this.nextBtn.classList.toggle("hidden",!i),i}scrollToElementVisible(t,e){if(this.overflow){var i=this.querySelector(".navigation-inner .overflow-x-auto"),s=t.getBoundingClientRect(),n=i.getBoundingClientRect(),r=e?i.scrollLeft-n.right+s.right:i.scrollLeft+s.x-n.x;i.scrollTo({left:r,behavior:"smooth"})}}slideTo(t){let e=t;t<0&&(e=this.items.length-1),t>this.items.length-1&&(e=0),this.items[e].click()}slideNext(){this.slideTo(this.activeIndex+1)}slidePrev(){this.slideTo(this.activeIndex-1)}isScrolledToLeft(t){return Math.abs(t.scrollLeft)<.1}isScrolledToRight(t){return Math.abs(t.scrollWidth-t.clientWidth-t.scrollLeft)<1}isElementFullyInsideContainer(t){const e=this.querySelector(".navigation-inner .overflow-x-auto"),i=t.getBoundingClientRect(),s=e.getBoundingClientRect();return i.left>=s.left&&i.right<=s.right}scrollToAnchor(t){const e=t.getAttribute("data-anchor"),i=document.querySelector(`[anchor-target="${e}"]`);if(!e||!i)return void(this.scrolling=!1);const s=i.getBoundingClientRect(),n=this.isStatic()?0:this.offsetHeight;setTimeout((()=>{this.scrollToWithCallback(s.top+window.scrollY-this.getHeaderHeight()+n)}),20)}invertNavigation(){const t=this;document.querySelector("[anchor-target]");function e(){const e=document,i=Array.from(e.querySelectorAll("[anchor-target]")).find((e=>{const i=t.getHeaderHeight()+t.offsetHeight,{top:s,bottom:n}=e.getBoundingClientRect();return s<i&&n>i+50}));if(i&&!t.scrolling){const e=i.getAttribute("anchor-target");if(!e)return;const s=t.querySelector(`.navigation-item[target="${e}"]`);if(!s)return;if(t.active=s,t.updateUnderLine(),!t.isElementFullyInsideContainer(t.active)){const e=t.activeIndex;t.items.forEach(((e,i)=>{e===t.active&&(t.activeIndex=i),e.classList.remove("active")}));const i=e<t.activeIndex;t.scrollToElementVisible(t.active,i)}}}const i=debounce(e,80);return window.addEventListener("scroll",i,{passive:!0}),e(),function(){window.removeEventListener("scroll",i)}}scrollToWithCallback(t){const e=this;window.scrollTo({top:t-50,behavior:"smooth"}),"onscrollend"in window?window.addEventListener("scrollend",(()=>{e.scrolling=!1}),{once:!0}):setTimeout((()=>e.scrolling=!1),500)}getHeaderHeight(){return parseFloat(getComputedStyle(document.querySelector("body")).getPropertyValue("--jky-header-h"))||0}handleScrollShow(){if(this.isStatic())return;const t=this.closest(".blocks-nav-main"),e=t.querySelector(".blocks-navs"),i=t.getBoundingClientRect(),s=this.getHeaderHeight(),n=this.hideLastAnchor(),r=this.showFirstAnchor(),o=this.getAttribute("show-type");e.classList.contains("cal_scroll_target")||e.classList.remove("pos_show"),"pos_overflow"===o?e.classList.add("hidden"):e.classList.remove("hidden"),i.y<=s?!n&&r&&(e.classList.contains("cal_scroll_target")||e.classList.add("pos_show"),e.classList.remove("hidden"),this.pushHeaderAway(!0)):this.pushHeaderAway(!1),this.updateHeaderAway(),t.style.height=this.offsetHeight+"px",this.handleLoaded()}pushHeaderAway(t){const e=document.querySelector(".jky-header, header-v5");if(!e)return;if(t&&this.closest(".cal_scroll_target"))return;const i=this.getHeaderHeight()||Math.ceil(e.getBoundingClientRect().height)||0;if(!t)return this._headerAwayActive=!1,this._headerAwayDone=!1,this._headerAwayStartY=0,this._headerAwayHeight=0,this._headerAwayAccumulated=0,this._headerAwayPrevY=0,e.style.transition=this._headerAwayPrevTransition||e.style.transition||"top 200ms ease",e.style.top="0px",void(this._headerAwayPrevTransition="");this._headerAwayDone||this._headerAwayActive||(this._headerAwayPrevTransition=e.style.transition||"",this._headerAwayActive=!0,this._headerAwayStartY=window.scrollY||0,this._headerAwayHeight=i,this._headerAwayAccumulated=0,this._headerAwayPrevY=this._headerAwayStartY,e.style.transition="top 0ms linear",e.style.top=`-${i}px`)}updateHeaderAway(){if(!this._headerAwayActive)return;const t=document.querySelector(".jky-header, header-v5");if(!t)return;if(this.closest(".cal_scroll_target"))return;const e=this._headerAwayHeight||this.getHeaderHeight()||Math.ceil(t.getBoundingClientRect().height)||0;if(!e)return;const i=window.scrollY||0,s=this._headerAwayPrevY||i;this._headerAwayPrevY=i,this._headerAwayAccumulated=(this._headerAwayAccumulated||0)+Math.abs(i-s);const n=Math.max(0,Math.min(1,(this._headerAwayAccumulated||0)/e)),r=e*n-e;t.style.transition="top 0ms linear",t.style.top=`${r}px`,n>=1&&(this._headerAwayActive=!1,this._headerAwayDone=!0,t.style.transition=this._headerAwayPrevTransition||t.style.transition||"top 200ms ease",t.style.top="0px")}hideLastAnchor(){if(this.isStatic())return!1;if(!this.hasAttribute("last-hide"))return!1;if(!document.querySelectorAll("[anchor-target]").length)return;return document.querySelectorAll("[anchor-target]")[document.querySelectorAll("[anchor-target]").length-1].getBoundingClientRect().bottom-this.getHeaderHeight()+this.offsetHeight<0||void 0}showFirstAnchor(){if(this.isStatic())return!0;if("pos_overflow"!==this.getAttribute("show-type"))return!0;if(!document.querySelectorAll("[anchor-target]").length)return;const t=this.closest(".blocks-nav-main").querySelector(".blocks-navs");return document.querySelectorAll("[anchor-target]")[0].getBoundingClientRect().bottom-this.getHeaderHeight()-this.offsetHeight<0?(t.classList.remove("hidden"),this.judgeOverflow(),!0):void 0}handleLoaded(){this.closest(".blocks-nav-main").querySelector(".blocks-navs")&&setTimeout((()=>{const t=this.closest(".blocks-nav-main").querySelector(".blocks-navs");!t.hasAttribute("loaded")&&this.judgeOverflow(),!t.hasAttribute("loaded")&&t.setAttribute("loaded","true"),this.updateUnderLine()}),1e3)}isStatic(){return"nav--button_line"===this.mode&&window.innerWidth<1024}handleBlockSelect(t){const e=t.target,i=e.closest("jky-navigation"),s=e.querySelector(".navigation-item")?.getAttribute("data-anchor");if(!s||!i)return;document.querySelector(`[anchor-target="${s}"]`)?e.querySelector(".navigation-item").click():pushErrorMessage(`锚点【${s}】没有匹配合适的板块，请核对锚点配置的是否正确`)}}customElements.define("jky-navigation",t)}
+/**
+ * 二级导航 jky-navigation
+ *
+ * 职责边界（重写后）：
+ * 1. 本组件只负责「显隐时机」：pos_overflow 越过第一个锚点后才显示、越过最后一个锚点后隐藏、
+ *    以及固定后给占位容器补高度、跟随滚动高亮当前 tab。
+ * 2. 「吸附定位 + 把 header 顶出屏幕」由全局联动模块 sticky-header-nav-linkage.js 负责：
+ *    .blocks-navs 带有 .cal_scroll_target，联动会按
+ *      headerTop = clamp(docTop - scrollY - headerH, [-headerH, 0])
+ *      navTop    = clamp(docTop - scrollY, [0, headerH])
+ *    让 header 随二级导航抵达而逐步上滑出视口，二级导航同步顶到 top: 0。
+ *    本组件不再读写 .blocks-navs 的 position / top，避免两边互相覆盖。
+ * 3. 滚动帧内只做纯算术：几何量在 measure() 里换算成「文档坐标」缓存后每帧只做减法比较，
+ *    并且只在状态真正变化时才写 DOM，滚动过程中不做 getComputedStyle / querySelectorAll。
+ */
+if (!customElements.get("jky-navigation")) {
+    var HEADER_SELECTOR = 'header-v5, .shopify-section.jky-header, jky-header, .site-header';
+
+    function readHeaderVarSig() {
+        // 读行内 style 不触发样式重算，成本极低
+        const rs = document.documentElement.style;
+        return (rs.getPropertyValue("--jky-header-h") || "") + "|" + (rs.getPropertyValue("--header-height") || "");
+    }
+
+    function readHeaderHeight() {
+        // --jky-header-h / --header-height 由各版本 header 维护，只在 measure() 里读取
+        var readVar = function (el, name) {
+            return parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0
+        };
+        var root = document.documentElement;
+        return Math.max(
+            readVar(root, '--jky-header-h'),
+            readVar(document.body, '--jky-header-h'),
+            readVar(root, '--header-height')
+        );
+    }
+
+    class JkyNavigation extends HTMLElement {
+        constructor() {
+            super();
+            this.items = this.querySelectorAll(".navigation-item");
+            this.container = this.querySelector(".navigation--container");
+            this.mode = this.getAttribute("mode");
+            this.prevBtn = this.querySelector(".navigation--prev");
+            this.nextBtn = this.querySelector(".navigation--next");
+            this.activeIndex = 0;
+            this.scrolling = false;
+
+            // ---- 缓存区：几何量只在 measure() 中读取 ----
+            this._dirty = true;      // 需要重新测量
+            this._hasLayout = false; // 当前是否有布局盒（pos_overflow 未触发时是 display:none）
+            this._lineDirty = false; // 高亮线几何量已失效，可见后需要补算
+            this._raf = 0;
+            this._headerH = 0;
+            this._navH = 0;          // this.offsetHeight
+            this._navsH = 0;         // .blocks-navs.offsetHeight（占位高度用它，与联动模块取值保持一致）
+            this._mainTop = 0;
+            this._anchors = [];      // [{anchor, top, bottom}]，文档坐标
+            this._shown = null;
+            this._spacer = -1;
+            this._loadedTimer = 0;
+
+            // ---- 稳定引用：bind 每次都会生成新函数，导致 removeEventListener 失效 ----
+            this._onScroll = () => this.requestFrame();
+            this._onFrame = () => this.onFrame();
+            this._onResize = () => this.invalidate();
+            this._onLoad = () => this.invalidate();
+            this._onRelayout = () => this.invalidate();
+            this._onItemClick = (e) => this.handleTabClick(e);
+            this._onKeydown = (e) => this.handleKeydown(e);
+            this._onPrev = () => this.slidePrev();
+            this._onNext = () => this.slideNext();
+            this._onScrollerScroll = () => this.syncScrollEdge();
+            this._onBlockSelect = (e) => this.handleBlockSelect(e);
+        }
+
+        connectedCallback() {
+            if (!this.items.length) return
+            this._navs = this.closest(".blocks-navs");
+            this._main = this.closest(".blocks-nav-main");
+            this._scroller = this.querySelector(".navigation-inner>.w-full");
+            if (!this._navs || !this._main) return
+
+            // pos_overflow 初始带 hidden（display:none），此时元素没有布局盒，
+            // updateUnderLine() 必须跳过几何计算，否则会把高亮线宽度写成 0
+            this._hasLayout = !this._navs.classList.contains("hidden");
+
+            const anchorTargets = Array.from(document.querySelectorAll("[anchor-target]"));
+            // 区块导航改为普通页内链接：不再动态设置 aria-controls，改用 href 指向真实区块 id。
+            this.items.forEach((item) => {
+                const anchor = item.getAttribute("data-anchor");
+                const target = anchor && anchorTargets.find((element) => element.getAttribute("anchor-target") === anchor);
+                if (!target) return
+                if (!target.id) target.id = item.getAttribute("href").slice(1);
+                item.setAttribute("href", `#${encodeURIComponent(target.id)}`);
+            });
+
+            const participating = this.getParticipatingItems();
+            this.active = participating[0] || this.items[0] || null;
+            this.active && this.active.classList.add("active");
+            // 区块链接不再用 tabindex 限制 Tab 焦点；每个可见链接按 DOM 顺序参与键盘导航。
+            const firstParticipating = participating[0];
+            this.items.forEach((item) => this.setActiveState(item, item === firstParticipating));
+            // 初始化首末状态（updateUnderLine 内部会再跑一次，这里再显式写一遍防止 pos_overflow 首帧 display:none 导致 updateUnderLine 提前 return 时漏写）
+            this.updateEdgeClasses();
+
+            this.bindEvents();
+            this.measure();
+            this.judgeOverflow();
+            this.updateUnderLine();
+            this.requestFrame();
+            this.scheduleLoaded();
+        }
+
+        scheduleLoaded() {
+            // .blocks-navs:not([loaded]) { opacity: 0 }：等字体/布局稳定后再放行，
+            // 避免首帧位置不对时闪一下。
+            // 旧实现在每次滚动事件里都起一个 1000ms 定时器（一次滚动几百个），
+            // 这里改成整个生命周期只保留一个在飞的定时器
+            if (this._loadedTimer) return
+            if (this._navs.hasAttribute("loaded")) return
+            this._loadedTimer = setTimeout(() => {
+                this._loadedTimer = 0;
+                if (!this.isConnected) return
+                this.judgeOverflow();
+                this.updateUnderLine();
+                this._navs.setAttribute("loaded", "true");
+            }, 1000);
+        }
+
+        disconnectedCallback() {
+            // 只解绑事件：不要动 pos_show / 占位高度。
+            // 位置由 sticky-header-nav-linkage 持有（它按 top 写入值做「变化才写」，
+            // 这里擅自清掉会让它的缓存值和真实 DOM 不一致，重连后第一帧不写字导致错位）
+            this.unbindEvents();
+        }
+
+        // ---------------- 事件 ----------------
+
+        bindEvents() {
+            this.container && this.container.addEventListener("click", this._onItemClick);
+            this.container && this.container.addEventListener("keydown", this._onKeydown);
+            this.prevBtn && this.prevBtn.addEventListener("click", this._onPrev);
+            this.nextBtn && this.nextBtn.addEventListener("click", this._onNext);
+            this._scroller && this._scroller.addEventListener("scroll", this._onScrollerScroll, { passive: true });
+
+            window.addEventListener("scroll", this._onScroll, { passive: true });
+            window.addEventListener("resize", this._onResize);
+            window.addEventListener("load", this._onLoad);
+            document.addEventListener("calScrollTargetRelayoutDone", this._onRelayout);
+
+            // 自身 / 头部 / 页面尺寸变化（字体加载、断点切换、异步插入内容）后重新测量
+            this._headerEl = this._headerEl && this._headerEl.isConnected
+                ? this._headerEl
+                : document.querySelector(HEADER_SELECTOR);
+            this._ro = new ResizeObserver(this._onResize);
+            this._ro.observe(this);
+            document.body && this._ro.observe(document.body);
+            this._headerEl && this._ro.observe(this._headerEl);
+
+            // 头部高度变量写在 body/html 行内样式上：只在变量值真的变化时重新测量
+            // （不能直接监听 style：header 自身的 top 写入会让它变成每帧触发）
+            let lastSig = readHeaderVarSig();
+            this._onHeaderVar = () => {
+                const sig = readHeaderVarSig();
+                if (sig === lastSig) return
+                lastSig = sig;
+                this.invalidate();
+            };
+            this._varObserver = new MutationObserver(this._onHeaderVar);
+            this._varObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+            document.body && this._varObserver.observe(document.body, { attributes: true, attributeFilter: ["style"] });
+
+            if (window.Shopify && Shopify.designMode) {
+                document.addEventListener("shopify:block:select", this._onBlockSelect);
+            }
+        }
+
+        unbindEvents() {
+            this.container && this.container.removeEventListener("click", this._onItemClick);
+            this.container && this.container.removeEventListener("keydown", this._onKeydown);
+            this.prevBtn && this.prevBtn.removeEventListener("click", this._onPrev);
+            this.nextBtn && this.nextBtn.removeEventListener("click", this._onNext);
+            this._scroller && this._scroller.removeEventListener("scroll", this._onScrollerScroll);
+
+            window.removeEventListener("scroll", this._onScroll);
+            window.removeEventListener("resize", this._onResize);
+            window.removeEventListener("load", this._onLoad);
+            document.removeEventListener("calScrollTargetRelayoutDone", this._onRelayout);
+            this._ro && this._ro.disconnect();
+            this._varObserver && this._varObserver.disconnect();
+
+            if (window.Shopify && Shopify.designMode) {
+                document.removeEventListener("shopify:block:select", this._onBlockSelect);
+            }
+            if (this._raf) cancelAnimationFrame(this._raf);
+            this._raf = 0;
+        }
+
+        requestFrame() {
+            if (this._raf) return
+            this._raf = requestAnimationFrame(this._onFrame);
+        }
+
+        invalidate() {
+            this._dirty = true;
+            this.requestFrame();
+        }
+
+        // ---------------- 测量（低频：初始化 / resize / 尺寸变化） ----------------
+
+        measure() {
+            this._dirty = false;
+
+            // ---- 读阶段：集中读取，中间不写 DOM ----
+            const y = window.scrollY || 0;
+            const headerH = readHeaderHeight();
+            const navH = this.offsetHeight || 0;
+            const navsH = this._navs.offsetHeight || 0;
+
+            const anchors = [];
+            document.querySelectorAll("[anchor-target]").forEach((el) => {
+                const r = el.getBoundingClientRect();
+                anchors.push({ anchor: el.getAttribute("anchor-target"), top: r.top + y, bottom: r.bottom + y });
+            });
+            const mainTop = this._main.getBoundingClientRect().top + y;
+
+            // ---- 写阶段：只在值变化时写 ----
+            this._headerH = headerH || this._headerH;
+            this._navH = navH;
+            this._navsH = navsH;
+            this._anchors = anchors;
+            this._mainTop = mainTop;
+        }
+
+        // ---------------- 滚动帧（只做算术 + 变更写入） ----------------
+
+        onFrame() {
+            this._raf = 0;
+            if (!this.isConnected) return
+            if (this.isStatic()) {
+                // 移动端平铺态由 CSS 强制 static，不需要占位高度
+                if (this._spacer !== -1) {
+                    this._spacer = -1;
+                    this._main.style.height = "";
+                }
+                return
+            }
+            if (this._dirty) {
+                this.measure();
+                this.judgeOverflow();
+                // 布局重测过一次（resize / 字体加载 / 断点切换），高亮线也要跟着重算
+                if (this._hasLayout) this._lineDirty = true;
+                // 参与项数组可能因为断点切换（only-pc / only-mb 过滤变化）不同，
+                // active 虽未变但它已不再是"显示的第一个/最后一个"，需要重算箭头显隐
+                this.updateEdgeClasses();
+            }
+
+            const y = window.scrollY || 0;
+            const h = this._headerH;
+            const n = this._navH; // 隐藏时为 0，与显隐阈值自洽（同旧实现）
+            const list = this._anchors;
+            const first = list[0];
+            const last = list[list.length - 1];
+            const type = this.getAttribute("show-type");
+
+            // 占位容器顶到头部区域 => 进入吸附区（是否真正固定由联动模块决定）
+            const stuck = this._mainTop - y <= h;
+            // pos_overflow：超过第一屏后才显示；pos_sticky：始终可见
+            const firstOk = type !== "pos_overflow" || !first || first.bottom - y - h - n < 0;
+            // 超过最后一个锚点后取消吸附
+            const lastHide = this.hasAttribute("last-hide") && !!last && last.bottom - y - h + n < 0;
+
+            const show = type === "pos_overflow" ? (stuck && !lastHide && firstOk) : true;
+
+            if (show !== this._shown) {
+                this._shown = show;
+                this._navs.classList.toggle("hidden", !show);
+                this._hasLayout = show;  // display:none <-> block，几何量作废
+                this._dirty = true; // 显隐切换后布局变化，下一帧重测
+                // 刚变可见：高亮线此前是在 display:none 下算的（宽度 0），必须补算，
+                // 否则 pos_overflow 出现时第一个锚点没有高亮
+                if (show) this._lineDirty = true;
+            }
+            if (this._lineDirty && this._hasLayout) {
+                this._lineDirty = false;
+                this.updateUnderLine();
+            }
+            // 导航被联动模块 fixed 后脱离文档流，用占位容器保留高度，避免下方内容跳动。
+            // 取值用 .blocks-navs 的高度，与联动模块写入的值完全一致，避免两边互相覆盖抖动
+            const spacer = this._navsH;
+            if (spacer !== this._spacer) {
+                this._spacer = spacer;
+                this._main.style.height = `${spacer}px`;
+            }
+
+            if (!this.scrolling) this.syncActiveTab(y, h + n);
+        }
+
+        syncActiveTab(y, line) {
+            const list = this._anchors;
+            if (!list.length) return
+            let hit = null;
+            for (let i = 0; i < list.length; i++) {
+                const a = list[i];
+                if (a.top - y < line && a.bottom - y > line + 50) { hit = a; break }
+            }
+            if (!hit) return
+            let tab = this.querySelector(`.navigation-item[data-anchor="${hit.anchor}"]`);
+            // 命中的 nav item 如果在当前端是 only-pc / only-mb：在 anchors 中向前回溯最近一个"参与项"的锚点，高亮对应 tab
+            if (tab && !this.isItemParticipating(tab)) {
+                tab = null;
+                for (let j = list.indexOf(hit) - 1; j >= 0; j--) {
+                    const fallback = this.querySelector(`.navigation-item[data-anchor="${list[j].anchor}"]`);
+                    if (fallback && this.isItemParticipating(fallback)) { tab = fallback; break; }
+                }
+            }
+            if (!tab || tab === this.active) return
+            const from = this.activeIndex;
+            this.active = tab;
+            this.updateUnderLine();
+            if (!this.isElementFullyInsideContainer(tab)) {
+                this.scrollToElementVisible(tab, from < this.activeIndex);
+            }
+        }
+
+        // ---------------- 视图 ----------------
+
+        setActiveState(item, on) {
+            item.classList.toggle("active", on);
+            // 当前区块改用 aria-current 标记，不再设置 aria-selected 和 tabindex。
+            if (on) item.setAttribute("aria-current", "location");
+            else item.removeAttribute("aria-current");
+        }
+
+        updateUnderLine() {
+            const lineInner = this.querySelector(".navigation-slideline--inner");
+            if (!lineInner || !this.active || !this.container) return
+
+            // display:none 时元素没有布局盒，getBoundingClientRect() 全为 0：
+            // 此时写 width 会把高亮线压成 0 宽，而显隐只触发 measure()/judgeOverflow()，
+            // 不会再算一次线宽，显示后就一直停在 0 —— 所以跳过几何计算并打标记，
+            // 等真正可见（onFrame 里 show 变 true）时补算。
+            if (!this._hasLayout) {
+                this._lineDirty = true;
+            } else {
+                this._lineDirty = false;
+
+                const activeRect = this.active.getBoundingClientRect();
+                const containerRect = this.container.getBoundingClientRect();
+                let width = activeRect.width;
+                let left = activeRect.left - containerRect.left;
+                if (this.mode !== "nav--button" && this.mode !== "nav--button_rectangle") {
+                    const style = window.getComputedStyle(this.active);
+                    width -= (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+                    left += parseFloat(style.paddingLeft) || 0;
+                }
+                const widthPx = `${width}px`;
+                const leftPx = `${left}px`;
+                // 首次拿到真实宽度（此前为空 / 0）时关掉 transition，
+                // 否则导航刚出现时高亮线会从 0 宽度滑开
+                const fromEmpty = !lineInner.style.width || parseFloat(lineInner.style.width) === 0;
+                if (fromEmpty) lineInner.style.transition = "none";
+                if (lineInner.style.width !== widthPx) lineInner.style.width = widthPx;
+                if (lineInner.style.left !== leftPx) lineInner.style.left = leftPx;
+                if (fromEmpty) {
+                    void lineInner.offsetWidth; // 强制落地后再恢复过渡
+                    lineInner.style.transition = "";
+                }
+            }
+
+            const participating = this.getParticipatingItems();
+            this.activeIndex = Array.prototype.indexOf.call(this.items, this.active);
+            const prev = this.querySelector(".navigation-item.active");
+            if (prev === this.active) {
+                // 即使 active 没变化，也可能因为 resize 切换断点让"显示的首/末项"变了（例如第一项原来是 only-mb → 切 PC 后不算），所以也要更新首末 class
+                this.updateEdgeClasses();
+                return;
+            }
+            prev && this.setActiveState(prev, false);
+            this.setActiveState(this.active, true);
+            this.updateEdgeClasses();
+        }
+
+        updateEdgeClasses() {
+            const participating = this.getParticipatingItems();
+            const firstParticipating = participating[0];
+            const lastParticipating = participating[participating.length - 1];
+            // is-first / is-last —— 只按当前断点实际显示的参与项来判断，
+            // 用来控制左/右箭头的显隐（navigation.liquid L124: display:none !important）
+            this.classList.toggle("is-first", !!(firstParticipating && this.active === firstParticipating));
+            this.classList.toggle("is-last", !!(lastParticipating && this.active === lastParticipating));
+        }
+
+        syncScrollEdge() {
+            if (!this._scroller) return
+            // 滚动首末态 → 独立 class is-scroll-start / is-scroll-end，
+            // 和 active 首末态 is-first / is-last 解耦：滚动位置不再覆盖箭头的显示/隐藏
+            this.classList.toggle("is-scroll-start", this.isScrolledToLeft(this._scroller));
+            this.classList.toggle("is-scroll-end", this.isScrolledToRight(this._scroller));
+        }
+
+        judgeOverflow() {
+            if (!this._scroller) return false
+            const innerContainer = this.querySelector(".navigation-inner");
+            if (!innerContainer) return false
+
+            const isOverflow = this._scroller.scrollWidth > this._scroller.clientWidth;
+            this.overflow = isOverflow;
+            innerContainer.classList.toggle("navigation-inner--overflow", isOverflow);
+            // 所有 item 完全放得下时隐藏左右切换按钮
+            this.prevBtn && this.prevBtn.classList.toggle("hidden", !isOverflow);
+            this.nextBtn && this.nextBtn.classList.toggle("hidden", !isOverflow);
+            return isOverflow;
+        }
+
+        // ---------------- 交互 ----------------
+
+        handleTabClick(e) {
+            const item = e.target.closest && e.target.closest(".navigation-item");
+            // 理论上 only-mb 在 PC / only-pc 在 MB 是 display:none，不会被点到；这里加一层兜底避免跨断点/自定义样式时走乱逻辑
+            if (!item || !this.isItemParticipating(item) || !this.getAnchorTarget(item)) return
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (e.button !== undefined && e.button !== 0)) return
+            e.preventDefault();
+            const from = this.activeIndex;
+            this.active = item;
+            this.updateUnderLine();
+            if (!this.isElementFullyInsideContainer(item)) {
+                this.scrollToElementVisible(item, from < this.activeIndex);
+            }
+            if (this.scrolling) return
+            this.scrolling = true;
+            this.scrollToAnchor(item);
+        }
+
+        handleKeydown(e) {
+            const item = e.target.closest && e.target.closest(".navigation-item");
+            if (!item) return
+            if (e.defaultPrevented || e.target !== item) return
+            // 不再由 JS 处理 Enter/空格点击；链接原生支持 Enter，方向键只移动焦点，不触发跳转。
+            // 方向键 / Home / End：只在「参与项」数组内部循环跳，跨断点永远不会跳到 only-mb / only-pc
+            const participating = this.getParticipatingItems();
+            if (!participating.length) return
+            const idx = participating.indexOf(item);
+            // 如果焦点落在不参与项上（理论上不会发生），就回退到当前 active 参与项的位置
+            const safeIdx = idx >= 0 ? idx : Math.max(0, participating.indexOf(this.active));
+            const go = (i) => {
+                const target = participating[i];
+                if (target) {
+                    target.focus({ preventScroll: true });
+                    if (!this.isElementFullyInsideContainer(target)) this.scrollToElementVisible(target, i > safeIdx);
+                }
+            };
+            const total = participating.length;
+            if (e.key === "ArrowRight") { e.preventDefault(); go((safeIdx + 1) % total); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); go((safeIdx - 1 + total) % total); }
+            else if (e.key === "Home") { e.preventDefault(); go(0); }
+            else if (e.key === "End") { e.preventDefault(); go(total - 1); }
+        }
+
+        getAnchorTarget(item) {
+            const href = item.getAttribute("href");
+            return href && document.getElementById(decodeURIComponent(href.slice(1)));
+        }
+
+        scrollToAnchor(target) {
+            const anchorEl = this.getAnchorTarget(target);
+            if (!anchorEl) { this.scrolling = false; return }
+            const docTop = anchorEl.getBoundingClientRect().top + (window.scrollY || 0);
+            const navH = this.isStatic() ? 0 : this._navH;
+            const top = docTop - this._headerH + navH;
+            setTimeout(() => this.smoothScrollTo(top), 20);
+        }
+
+        smoothScrollTo(targetPosition) {
+            window.scrollTo({ top: targetPosition - 50, behavior: "smooth" });
+            const done = () => { this.scrolling = false };
+            if ("onscrollend" in window) {
+                window.addEventListener("scrollend", done, { once: true });
+            } else {
+                setTimeout(done, 500);
+            }
+        }
+
+        scrollToElementVisible(element, next) {
+            if (!this.overflow || !this._scroller) return
+            const elementRect = element.getBoundingClientRect();
+            const containerRect = this._scroller.getBoundingClientRect();
+            const scrollLeft = next
+                ? this._scroller.scrollLeft - containerRect.right + elementRect.right
+                : this._scroller.scrollLeft + elementRect.x - containerRect.x;
+            this._scroller.scrollTo({ left: scrollLeft, behavior: "smooth" });
+        }
+
+        slideTo(num) {
+            // 左/右切换按钮：边界与目标都只在「参与项」内部取，绕开 only-pc / only-mb
+            const participating = this.getParticipatingItems();
+            if (!participating.length) return
+            let targetIndex = num;
+            const total = participating.length;
+            // 越界循环：向前越界到最后一个，向后越界到第一个
+            if (num < 0) targetIndex = total - 1;
+            if (num > total - 1) targetIndex = 0;
+            const target = participating[targetIndex];
+            target && target.click();
+        }
+
+        slideNext() {
+            const participating = this.getParticipatingItems();
+            const current = participating.indexOf(this.active);
+            this.slideTo(current >= 0 ? current + 1 : 0);
+        }
+
+        slidePrev() {
+            const participating = this.getParticipatingItems();
+            const current = participating.indexOf(this.active);
+            this.slideTo(current >= 0 ? current - 1 : -1);
+        }
+
+        isScrolledToLeft(element) { return Math.abs(element.scrollLeft) < 0.1; }
+        isScrolledToRight(element) { return Math.abs(element.scrollWidth - element.clientWidth - element.scrollLeft) < 1; }
+
+        isElementFullyInsideContainer(element) {
+            if (!this._scroller) return true
+            const elementRect = element.getBoundingClientRect();
+            const containerRect = this._scroller.getBoundingClientRect();
+            return elementRect.left >= containerRect.left && elementRect.right <= containerRect.right;
+        }
+
+        handleBlockSelect(event) {
+            const blockElement = event.target;
+            const navsElement = blockElement.closest("jky-navigation");
+            const navItem = blockElement.querySelector(".navigation-item");
+            const anchor = navItem && navItem.getAttribute("data-anchor");
+            if (!anchor || !navsElement) return
+            if (!document.querySelector(`[anchor-target="${anchor}"]`)) {
+                pushErrorMessage(`锚点【${anchor}】没有匹配合适的板块，请核对锚点配置的是否正确`);
+                return;
+            }
+            // Shopify 后台点选 block：如果这个 nav-item 在当前断点属于 only-pc / only-mb，
+            // 就把点击重定向到第一个参与项（否则 active 会落到 display:none 的 tab 上，前台看起来高亮丢了）
+            if (!navsElement.isItemParticipating(navItem)) {
+                const fallback = navsElement.getParticipatingItems()[0];
+                fallback && fallback.click();
+                return;
+            }
+            navItem.click();
+        }
+
+        isDesktopBreakpoint() {
+            return window.innerWidth >= 1024;
+        }
+
+        isItemParticipating(item) {
+            if (!item) return false;
+            const desktop = this.isDesktopBreakpoint();
+            if (desktop && item.classList.contains("only-mb")) return false;
+            if (!desktop && item.classList.contains("only-pc")) return false;
+            return true;
+        }
+
+        getParticipatingItems() {
+            const all = Array.prototype.slice.call(this.items || []);
+            return all.filter((it) => this.isItemParticipating(it));
+        }
+
+        isStatic() {
+            return this.mode === "nav--button_line" && window.innerWidth < 1024;
+        }
+    }
+    customElements.define('jky-navigation', JkyNavigation);
+}

@@ -65,6 +65,16 @@
         }
       }
 
+      // defer 策略：对齐原生 <script defer> 语义——DOM 解析完成后立即执行，
+      // 不等待空闲回调、也不依赖元素可见性。已解析（interactive/complete）时同步执行。
+      function runWhenReady(callback) {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => callback(), { once: true });
+        } else {
+          callback();
+        }
+      }
+
       function loadGroup(config) {
         if (!config || config.loaded) return;
         config.loaded = true;
@@ -74,6 +84,11 @@
 
       window.__jkyLazyAssetLoader = function(config) {
         if (!config) return;
+
+        if (config.strategy === 'defer') {
+          runWhenReady(() => loadGroup(config));
+          return;
+        }
 
         if (config.strategy === 'idle') {
           runWhenIdle(() => loadGroup(config), config.delay);

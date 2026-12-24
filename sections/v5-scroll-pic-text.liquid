@@ -7,13 +7,44 @@
 {%- endcapture -%}
 
 {% style %}
-    v5-scroll-pic-text .scroll-pic-text {
-        will-change: transform, opacity;
-    }
-    v5-scroll-pic-text .scence-image,
-    v5-scroll-pic-text .text-block,
-    v5-scroll-pic-text .sub-title {
-        will-change: opacity, max-height;
+    /* 滚动动画仅在 PC(lg) 端运行：will-change 只作用于参与动画的元素，
+       避免在移动端（手风琴模式）也常驻合成层开销 */
+    @media (min-width: 1024px) {
+        v5-scroll-pic-text .scence-image {
+            will-change: opacity;
+        }
+        v5-scroll-pic-text .sub-title,
+        v5-scroll-pic-text .text-block {
+            will-change: opacity, transform;
+        }
+        /* 换帧时 .active 的 title 状态用 CSS 过渡衔接，避免瞬时跳变 */
+        v5-scroll-pic-text .text-block .title-content {
+            /* 所有桌面标题预留描述间距，换帧不再因 margin 改变额外触发布局。 */
+            margin-bottom: 1rem;
+            transition: opacity 0.3s ease, color 0.3s ease;
+        }
+        v5-scroll-pic-text .text-block {
+            --line-current-height: 0px;
+            --line-active-opacity: 0;
+        }
+        /* PC 端竖线高度改由 JS 驱动，跟随描述显隐渐进展开，而不是跟着容器高度瞬时跳变。 */
+        v5-scroll-pic-text .text-block::before {
+            background-color: rgba(255, 255, 255, 0.72);
+            height: var(--line-current-height);
+            transition: none;
+        }
+        v5-scroll-pic-text .text-block::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 0.25rem;
+            height: var(--line-current-height);
+            background-color: var(--jds-color-primary);
+            border-radius: 0.5rem;
+            opacity: var(--line-active-opacity);
+            transition: none;
+        }
     }
     v5-scroll-pic-text .text-block::before,
     v5-scroll-pic-text .text-info::before {
@@ -22,23 +53,33 @@
       left: 0;
       top: 0;
       width: 0.25rem;
-      height: 100%;
-      background-color: #ffffff;
       border-radius: 0.5rem;
-      transition: background-color 0.1s ease;
+    }
+    v5-scroll-pic-text .text-block::before {
+      height: var(--line-current-height, 100%);
+      background-color: #ffffff;
     }
     v5-scroll-pic-text .text-info::before{
+        height: 100%;
         background-color: transparent;
         transition: background-color 0.4s ease;
     }
-    v5-scroll-pic-text .text-block.active::before,
-    v5-scroll-pic-text .mb-card.active .text-info::before
-    {
+    v5-scroll-pic-text .mb-card.active .text-info::before {
       background-color: var(--jds-color-primary);
     }
-    v5-scroll-pic-text .text-block.active .title,
-    v5-scroll-pic-text .mb-card.active .mb-card-title {
+    v5-scroll-pic-text .text-block.active .title-content,
+    v5-scroll-pic-text .mb-card.active .title-content {
         opacity: 0.9;
+    }
+    v5-scroll-pic-text .feature-icon {
+        opacity: 0.6;
+        transition: opacity 0.3s ease;
+    }
+    v5-scroll-pic-text .text-block.active .feature-icon,
+    v5-scroll-pic-text .mb-card.active .feature-icon {
+        opacity: 1;
+    }
+    v5-scroll-pic-text .mb-card.active .mb-card-title {
         margin-bottom: 1rem;
     }
     v5-scroll-pic-text .mb-card.active .mb-card-sub-title{
@@ -68,10 +109,10 @@
     <v5-scroll-pic-text data-type="{{ page_type }}">
         <div id="scroll-pic-text" class="section-padding" style="background: {{section.settings.bg_color}};{{style}}">
             {%- if section.settings.pc_title != blank -%}
-                <div class="v5-font-oxm font-extrabold text-[#242F20] w-[21.9375rem] hidden lg:block lg:w-[75rem] mx-auto text-center lg:text-[4.5rem] mb-[1.5rem] lg:mb-[2.5rem]">{{ section.settings.pc_title | newline_to_br }}</div>
+                <h2 class="v5-font-oxm font-extrabold text-[#242F20] w-[21.9375rem] hidden lg:block lg:w-[75rem] mx-auto text-center lg:text-[4.5rem] mb-[1.5rem] lg:mb-10 leading-[1.1]">{{ section.settings.pc_title | newline_to_br }}</h2>
             {%- endif -%}
             {%- if section.settings.mb_title != blank -%}
-                <div class="v5-font-oxm font-extrabold text-[#242F20] w-[21.9375rem] block lg:hidden mx-auto text-center text-[3rem] mb-[1.5rem] lg:mb-[2.5rem]">{{ section.settings.mb_title | newline_to_br }}</div>
+                <h2 class="v5-font-oxm font-extrabold text-[#242F20] w-[21.9375rem] block lg:hidden mx-auto text-center text-[3rem] mb-[1.5rem] lg:mb-10 leading-[1.1]">{{ section.settings.mb_title | newline_to_br }}</h2>
             {%- endif -%}
             <div class="w-full lg:w-[82rem] mx-auto">
                 {% comment %} pc {% endcomment %}
@@ -79,18 +120,38 @@
                     <div class="flex-1 relative">
                         <div class="relative w-[40.25rem] h-[34.5rem] overflow-hidden rounded-lg aspect-[644/552]">
                             {% for item in section.blocks %}
+                                {%- comment -%} 必填校验：标题、PC 图片、MB 图片缺一不渲染，保证图片帧与文案帧数量一致 {%- endcomment -%}
+                                {%- if item.settings.title == blank or item.settings.pc_image == blank or item.settings.mb_image == blank -%}
+                                    {%- continue -%}
+                                {%- endif -%}
                                 {% render 'diff-end-img', pc_img: item.settings.pc_image, mb_img: item.settings.mb_image, pc_img_width: 644, mb_img_width: 343, class: 'absolute inset-0 w-full h-full object-cover opacity-0 scence-image' %}
                             {% endfor %}
                         </div>
                     </div>
-                    <div class="flex-1 relative">
+                    <div class="flex-1 relative scroll-text-panel">
                         {% for item in section.blocks %}
+                            {%- comment -%} 必填校验：与图片帧保持同一过滤条件 {%- endcomment -%}
+                            {%- if item.settings.title == blank or item.settings.pc_image == blank or item.settings.mb_image == blank -%}
+                                {%- continue -%}
+                            {%- endif -%}
+                            {% assign text_color = item.settings.text_color | default: '#000' %}
+                            {% assign highlight_color = item.settings.highlight_color | default: 'var(--jds-color-primary)' %}
+                            {% assign highlight_style = '<em style="color:' | append: highlight_color | append: '">' %}
                             <div class="relative my-16 pl-6 text-block">
-                                {% assign text_color = item.settings.text_color | default: '#000' %}
-                                {% assign highlight_color = item.settings.highlight_color | default: 'var(--jds-color-primary)' %}
-                                {% assign highlight_style = '<em style="color:' | append: highlight_color | append: '">' %}
-                                <div class="text-[1.75rem] font-semibold opacity-40 title" style="color: {{ text_color }};">{{ item.settings.title | replace: '<em>', highlight_style }}</div>
-                                <div class="overflow-hidden font-normal text-[1.125rem] max-h-0 opacity-0 leading-[1.5rem] -tracking-tighter sub-title" style="color: {{ text_color }};">{{ item.settings.desc  | replace: '<em>', highlight_style }}</div>
+                                <div class="flex items-start gap-3 text-[1.75rem] font-semibold title" style="color: {{ text_color }};">
+                                    {% if item.settings.icon != blank and section.settings.show_icon %}
+                                        <img
+                                            src="{{ item.settings.icon | image_url: width: 96 }}"
+                                            class="feature-icon size-12 shrink-0 object-contain"
+                                            width="48"
+                                            height="48"
+                                            alt="Icon"
+                                            loading="lazy"
+                                        >
+                                    {% endif %}
+                                    <div class="min-w-0 opacity-40 title-content">{{ item.settings.title | replace: '<em>', highlight_style }}</div>
+                                </div>
+                                <div class="overflow-hidden font-normal text-[1.125rem] max-h-0 opacity-0 leading-[1.5rem] -tracking-tighter sub-title" style="color: {{ text_color }};{% if item.settings.icon != blank and section.settings.show_icon %}margin-left: 3.75rem;{% endif %}">{{ item.settings.desc | replace: '<em>', highlight_style }}</div>
                             </div>
                         {% endfor %}
                     </div>
@@ -98,14 +159,34 @@
 
                 {% comment %} 移动端 {% endcomment %}
                 <div class="lg:hidden w-[21.4375rem] mx-auto">
+                    {%- assign valid_mb_index = 0 -%}
                     {% for item in section.blocks %}
+                        {%- comment -%} 必填校验：与图片帧保持同一过滤条件 {%- endcomment -%}
+                        {%- if item.settings.title == blank or item.settings.pc_image == blank or item.settings.mb_image == blank -%}
+                            {%- continue -%}
+                        {%- endif -%}
+                        {%- assign valid_mb_index = valid_mb_index | plus: 1 -%}
                         {% assign text_color = item.settings.text_color | default: '#000' %}
                         {% assign highlight_color = item.settings.highlight_color | default: 'var(--jds-color-primary)' %}
                         {% assign highlight_style = '<em style="color:' | append: highlight_color | append: '">' %}
-                        <div class="mb-6 mb-card {% if forloop.first %} active {% endif %}" data-index="{{ forloop.index }}">
-                            <div class="pl-6 relative text-info">
-                                <div class="text-[1.25rem] leading-6 font-semibold text-[rgba(0,0,0,1)] opacity-60 mb-card-title" style="color: {{ text_color }};" data-index="{{ forloop.index }}">{{ item.settings.title | replace: '<em>', highlight_style }}</div>
-                                <div class="overflow-hidden font-normal text-[1rem] leading-[1.5rem] h-0 opacity-0 text-[rgba(0,0,0,1)] transition-[height,opacity] duration-500 ease-out mb-card-sub-title" style="color: {{ text_color }};">{{ item.settings.desc  | replace: '<em>', highlight_style }}</div>
+                        <div class="mb-6 mb-card {% if valid_mb_index == 1 %} active {% endif %}" data-index="{{ forloop.index }}">
+                            <div class="relative text-info" style="padding-left: {% if item.settings.icon != blank %}0.875rem{% else %}1.5rem{% endif %};">
+                                <div class="w-full text-left text-[1.25rem] leading-6 font-semibold text-[rgba(0,0,0,1)] mb-card-title" style="color: {{ text_color }};" role="button" tabindex="0" aria-expanded="{% if valid_mb_index == 1 %}true{% else %}false{% endif %}">
+                                    <div class="flex items-start gap-3">
+                                        {% if item.settings.icon != blank and section.settings.show_icon %}
+                                            <img
+                                                src="{{ item.settings.icon | image_url: width: 64 }}"
+                                                class="feature-icon mt-0.5 size-8 shrink-0 object-contain"
+                                                width="32"
+                                                height="32"
+                                                alt="ICON"
+                                                loading="lazy"
+                                            >
+                                        {% endif %}
+                                        <div class="min-w-0 opacity-60 title-content">{{ item.settings.title | replace: '<em>', highlight_style }}</div>
+                                    </div>
+                                </div>
+                                <div class="overflow-hidden font-normal text-[0.875rem] leading-5 h-0 opacity-0 text-[rgba(0,0,0,1)] transition-[height,opacity] duration-500 ease-out mb-card-sub-title" style="color: {{ text_color }};{% if item.settings.icon != blank and section.settings.show_icon %}margin-left: 2.75rem;{% endif %}">{{ item.settings.desc | replace: '<em>', highlight_style }}</div>
                             </div>
                             <div class="w-full rounded-[0.25rem] overflow-hidden h-0 opacity-0 transition-[height,opacity] mb-card-image">
                                 {% render 'diff-end-img', mb_img: item.settings.mb_image, mb_img_width: 343,  class: "w-full h-full object-cover" %}
@@ -117,9 +198,9 @@
         </div>
     </v5-scroll-pic-text>
 </div>
-<script src="{{ 'gsap.js' | asset_url }}" defer></script>
-<script src="{{ 'scrollTrigger.js' | asset_url }}" defer></script>
-<script src="{{ 'section-v5-scroll-pic-text.min.js' | asset_url }}" defer></script>
+<script src="{{ 'gsap.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'scrollTrigger.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'section-v5-scroll-pic-text.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
     {
@@ -256,6 +337,12 @@
                 "label": "右边距",
                 "default": 0,
                 "visible_if": "{{ section.settings.style_type == 'custom' and section.settings.mb_padding_type == 'custom' }}"
+            },
+            {
+                "type": "checkbox",
+                "id": "show_icon",
+                "label": "显示图标",
+                "default": false
             }
         ],
         "blocks": [
@@ -264,10 +351,11 @@
                 "name": "图文滚动",
                 "limit": 4,
                 "settings": [
-                    { "type": "richtext", "id": "title", "label": "标题" },
+                    { "type": "richtext", "id": "title", "label": "标题（必填）" },
                     { "type": "richtext", "id": "desc", "label": "描述" },
-                    { "type": "image_picker", "id": "pc_image", "label": "PC图片(644*552)" },
-                    { "type": "image_picker", "id": "mb_image", "label": "MB图片(343*218)" },
+                    { "type": "image_picker", "id": "icon", "label": "图标（1:1）", "info": "请上传 1:1 比例图标" },
+                    { "type": "image_picker", "id": "pc_image", "label": "PC图片(644*552)（必填）" },
+                    { "type": "image_picker", "id": "mb_image", "label": "MB图片(343*218)（必填）" },
                     { "type": "color", "id": "text_color", "label": "文字颜色", "default": "#000" },
                     { "type": "color", "id": "highlight_color", "label": "高亮颜色", "default": "#fd5000" }
                 ]

@@ -1,0 +1,544 @@
+{%- if settings.use_new_cart == true and settings.cart_type == 'drawer' -%}
+<link rel="preload" href="{{ 'drawer-dialog.css' | asset_url }}" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript>{{- 'drawer-dialog.css' | asset_url | stylesheet_tag }}</noscript>
+
+<style>
+    .jky-cart .cart-text-error {
+        color: var(--cart-text-error);
+    }
+    
+    .jky-cart .cart-text-main {
+        color: var(--cart-text-main);
+    }
+
+    .jky-cart .cart-text-secondary {
+        color: var(--cart-text-secondary);
+    }
+
+    .jky-cart .cart-border {
+        border-color: var(--cart-border-color);
+    }
+
+    .jky-cart .jky-quantity-button {
+        background-color: var(--cart-quantity-button-bg);
+    }
+
+    .jky-cart-items__table-row {
+        border-top: none;
+        border-left: none;
+        border-right: none;
+    }
+
+    .jky-cart--empty .cart-empty-hide {
+        display: none;
+    }
+
+    .jky-cart scroll-hint {
+        mask-image: none!important;
+    }
+
+    .jky-cart__bottom {
+        box-shadow: 0px -4px 10px 0px rgba(0, 0, 0, 0.05);
+    }
+
+    .jky-cart__summary-footer:empty {
+        display: none;
+    }
+
+    .jky-cart [ref="addToCartButton"] span {
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+    }
+    /* 数量选择器按钮 */
+    .jky-quantity-button svg {
+        opacity: 0.3;
+        transition: opacity 0.2s ease-in-out;
+    }
+    .jky-quantity-button:hover:not(:disabled) svg {
+        opacity: 1;
+    }
+    .jky-quantity-input {
+        max-width: 2.625rem;
+        min-width: 2.625rem;
+    }
+    .jky-quantity-button[data-disabled] {
+        cursor: not-allowed;
+    }
+    .cart-items__nested-line jky-quantity-selector {
+        pointer-events: none;
+        opacity: 0.6;
+    }
+    /* 数量选择器按钮 */
+
+    /* 购物车 - checkout */
+    .jky-cart__checkout-button {
+        transition: opacity 0.2s ease-in-out;
+    }
+    .jky-cart__checkout-button:hover:not(:disabled) {
+        opacity: 0.88;
+    }
+    /* 购物车 - checkout */
+
+
+    /* 购物车 - rich text */
+    .jky-cart-rte a {
+        color: var(--brand-color);
+    }
+    /* 购物车 - rich text */
+
+
+    /* 购物车 - affirm */
+    /* 仅在抽屉启用 Affirm 时保留文案，关闭时也隐藏 App 自动注入的节点。 */
+    jky-cart[data-active-affirm]:not([data-active-affirm="true"]) .affirm-as-low-as {
+        display: none !important;
+    }
+    jky-cart .affirm-as-low-as {
+        font-size: 0.875rem!important;
+        font-weight: 500;
+        line-height: 1.2;
+        color: var(--cart-text-secondary);
+        margin-bottom: 0!important;
+    }
+    jky-cart .affirm-ala-price {
+        color: var(--cart-text-main);
+        font-weight: 600;
+    }
+    jky-cart .affirm-modal-trigger {
+        text-decoration: underline;
+    }
+
+    @media screen and (max-width: 1024px) {
+        jky-cart .affirm-as-low-as {
+            font-size: 0.75rem!important;
+        }
+    }
+    /* 购物车 - affirm */
+
+    /* 购物车行 - 删除行过渡 */
+    .jky-cart-items__table-row.removing {
+        overflow: hidden;
+        animation: removeRow 0.25s ease-in-out forwards;
+        animation-delay: 0.125s;
+    }
+
+    @keyframes removeRow {
+        0% {
+            height: var(--row-height);
+        }
+
+        100% {
+            opacity: 0;
+            height: 0;
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-color: transparent;
+        }
+    }
+    /* 购物车行 - 删除行过渡 */
+
+
+
+    /* fix style */
+    jky-cart {
+        .skeleton:after {
+            z-index: 2;
+        }
+    }
+    /* fix style */
+</style>
+
+{%- capture empty_cart_content -%}
+    <div class="jky-cart__empty flex flex-col text-center items-center gap-y-2 lg:gap-y-3">
+        <h2 class="cart-drawer__heading--empty cart-text-main text-base lg:text-2xl font-semibold">{{ 'cart.empty' | t }}</h2>
+        {%- if section.settings.cart_empty_subtitle != blank -%}
+        <div class="cart-text-main text-sm lg:text-base font-normal">{{ section.settings.cart_empty_subtitle }}</div>
+        {%- endif -%}
+
+        {%- if section.settings.empty_cart_link != blank -%}
+        <div class="h-9 flex justify-center items-center w-fit max-w-full bg-primary px-6 [&:has(>a:focus-visible)]:outline [&:has(>a:focus-visible)]:outline-2 [&:has(>a:focus-visible)]:outline-[#0071e3]">
+            <a class="text-white text-base font-semibold bg-primary line-clamp-1" href="{{ section.settings.empty_cart_link }}">{{ 'general.continue_shopping' | t }}</a>
+        </div>
+        {%- endif -%}
+    </div>
+{%- endcapture -%}
+
+{%-liquid
+    assign recommend_block = blank
+    assign service_block = blank
+    assign items_top_block = blank
+    assign custom_summary_bottom_block = blank
+    assign recently_viewed_block = blank
+    assign cart_top_image_block = blank
+    assign show_recently_viewed = false
+-%}
+{%- for block in section.blocks -%}
+    {%- case block.type -%}
+        {%- when 'cart_recommend' -%}
+            {%- capture recommend_block_1 -%}
+                {%- render 'jky-cart-recommends', block_settings: block.settings, block_attributes: block.attributes -%}
+            {%- endcapture -%}
+        {%- when 'cart_service' -%}
+            {%- capture service_block_1 -%}
+                {%- render 'jky-cart-service', block_settings: block.settings, block_attributes: block.attributes -%}
+            {%- endcapture -%}
+        {%- when 'items_top' -%}
+            {%- capture items_top_block_1 -%}
+                {%- render 'jky-cart-custome-text', block_settings: block.settings, block_attributes: block.attributes -%}
+            {%- endcapture -%}
+        {%- when 'custom_summary_bottom' -%}
+            {%- capture custom_summary_bottom_block_1 -%}
+                {%- render 'jky-cart-custome-text', block_settings: block.settings, block_attributes: block.attributes -%}
+            {%- endcapture -%}
+        {%- when 'cart_top_image' -%}
+            {%- capture cart_top_image_block_1 -%}
+                {%- if block.settings.image != blank -%}
+                    <div {{ block.shopify_attributes }} class="jky-cart__top-image w-full overflow-hidden">
+                        {{ block.settings.image | image_url: width: 1200 | image_tag: class: 'w-full h-auto block', loading: 'lazy', alt: block.settings.image.alt | escape }}
+                    </div>
+                {%- endif -%}
+            {%- endcapture -%}
+        {%- when 'recently_viewed' -%}
+            {%- assign show_recently_viewed = true -%}
+            {%- capture recently_viewed_block_1 -%}
+                <recently-viewed-products 
+                    data-limit="{{ block.settings.recently_viewed_limit }}" 
+                    data-search-url="{{ routes.search_url }}" 
+                    style="min-height: 140px;" 
+                    class="block w-full overflow-x-hidden skeleton relative pb-5"
+                >
+                    {%- if block.settings.recently_viewed_heading != blank -%}
+                    <h3 class="recently-viewed-title cart-text-main text-xl font-semibold my-4 line-clamp-2">{{- block.settings.recently_viewed_heading | escape -}}</h3>
+                    {%- endif -%}
+                    <div class="recently-viewed--swiper">
+                        <div class="recently-viewed-container swiper-wrapper"></div>
+                    </div>
+                </recently-viewed-products>
+            {%- endcapture -%}
+    {%- endcase -%}
+{%- endfor -%}
+{%-liquid
+    assign recommend_block = recommend_block_1
+    assign service_block = service_block_1
+    assign items_top_block = items_top_block_1
+    assign custom_summary_bottom_block = custom_summary_bottom_block_1
+    assign recently_viewed_block = recently_viewed_block_1
+    assign cart_top_image_block = cart_top_image_block_1
+-%}
+
+<script src="{{ 'drawer-dialog.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-cart.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-add-to-cart.js' | asset_url }}" type="module" fetchpriority="low"></script>
+<script src="{{ 'jky-quantity-selector.js' | asset_url }}" type="module" fetchpriority="low"></script>
+{%- if show_recently_viewed == true -%}
+<script src="{{ 'jky-recently-viewed.js' | asset_url }}" type="module" fetchpriority="low"></script>
+{%- endif -%}
+<script src="{{ 'jky-cart-icon.js' | asset_url }}" type="module" fetchpriority="low"></script>
+
+<jky-cart 
+    class="jky-cart{% if cart == empty %} jky-cart--empty{% endif %}{% if template == 'cart' %} hidden{% endif %}"
+    style="
+        --cart-text-error: rgba(245, 35, 23, 1);
+        --cart-text-main: #242F20;
+        --cart-text-secondary: rgba(0,0,0,0.65);
+        --cart-border-color: rgba(195, 195, 190, 0.4);
+        --cart-quantity-button-bg: #F5F5F5;
+        --icon-stroke-width: 1px;
+    "
+    data-active_parent_line="{{ section.settings.active_parent_line }}"
+    data-routes-change="{{ routes.cart_change_url }}"
+    data-routes-cart="{{ routes.cart_url }}"
+    data-routes-update="{{ routes.cart_update_url }}" 
+    data-quantity-max-tips="{{ section.settings.quantity_max_tips }}"
+    data-active-affirm="{% if section.settings.installment_type != 'alma' %}{{ section.settings.active_affirm }}{% else %}false{% endif %}"
+>
+    <drawer-dialog 
+        data-close-all 
+        class="drawer-dialog" 
+        id="jky-cart__drawer" 
+        placement="right"
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        aria-label="jky cart title"
+        style="--drawer-width-side: 30.25rem;"
+        ref="drawer"
+    >
+        <div class="drawer__overlay"></div>
+        <div class="drawer__content">
+            <div ref="main" class="jky-cart-main w-full h-full flex flex-col" data-section-id="{{ section.id }}">
+                <div class="jky-cart-__header cart-border w-full flex flex-row justify-between items-center py-3 lg:py-4 px-4 border-b border-solid gap-x-6">
+                    <h2 class="title_cartItemCount font-semibold text-xl lg:text-2xl flex-1 cart-text-main line-clamp-1"  data-cart-item-count="{{ cart.item_count }}" >
+                        {{ section.settings.cart_title }}({{ cart.item_count }})
+                    </h2>
+                    <button
+                        type="button"
+                        on:click="/close"
+                        ref="closeIcon"
+                        class="w-6 h-6 shrink-0 cursor-pointer appearance-none border-0 bg-transparent p-0"
+                        aria-label="{{ 'accessibility.close' | t }}"
+                    >
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+                            <path d="M6 6L18 18" stroke="var(--cart-text-main)" stroke-width="2"/>
+                            <path d="M18 6L6 18" stroke="var(--cart-text-main)" stroke-width="2"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="jky-cart-__body flex-1 overflow-y-auto flex flex-col pb-5">
+                   
+                    <div class="jky-cart-__items overflow-y-auto flex-1 flex flex-col px-4">
+                         {{- cart_top_image_block -}}
+                        <div class="jky-cart-__items-top{% if items_top_block != blank %} pt-4{% endif %}">
+                            {%- unless cart.empty? -%}
+                                {% comment %} position: items top {% endcomment %}
+                                {{- items_top_block -}}
+                            {%- endunless -%}
+                        </div>
+
+                        <scroll-hint class="flex-1 flex flex-col overflow-y-auto justify-between">
+                            <div class="jky-cart-__items-main mb-8 pt-5{% if cart.empty? %} flex-1 flex justify-center items-center{% endif %}">
+                                {%- if cart.empty? -%}
+                                    {{ empty_cart_content }}
+                                {%- else -%}
+                                    {%- render 'jky-cart-products' -%}
+                                {%- endif -%}
+                            </div>
+
+                            <div class="jky-cart-__items-other">
+                                {{- service_block -}}
+                                {%- if cart.empty? -%}
+                                    {{- recently_viewed_block -}}
+                                {%- else -%}
+                                    <div class="flex flex-col gap-y-3">
+                                        {% comment %} position: summary top {% endcomment %}
+                                        {{- recommend_block -}}
+                                    </div>
+                                {%- endif -%}
+                            </div>
+                        </scroll-hint>
+                    </div>
+
+                    <div class="jky-cart__bottom sticky cart-empty-hide bottom-0 z-10">
+                        <div class="jky-cart__summary flex flex-col gap-y-2 w-full">
+                            {%- render 'jky-cart-summary' -%}
+                            {%- comment -%} position: summary footer {%- endcomment -%}
+                            <div class="jky-cart__summary-footer px-4 pb-4 flex flex-col gap-y-3">{{- custom_summary_bottom_block -}}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </drawer-dialog>
+
+    <drawer-opener class="hidden" data-drawer="#jky-cart__drawer">
+        <div class=" drawer-opener--trigger" ref="trigger">
+            <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+        </div>
+    </drawer-opener>
+</jky-cart>
+
+{%- endif -%}
+
+{% schema %}
+{
+    "name": "V5购物车",
+    "enabled_on": {
+        "groups": ["aside"]
+    },
+    "settings": [
+        { "type": "header", "content": "购物车功能" },
+        { "type": "checkbox", "id": "show_additional_checkout", "label": "显示额外的支付按钮", "default": false, "info": "如ShopPal、Apple Pay等" },
+        { "type": "checkbox", "id": "show_line_free_tag", "label": "购物车行产品免费时是否显示免费标签", "default": true },
+        { "type": "text", "id": "line_free_tag", "label": "免费标签文本", "default": "Free", "visible_if": "{{ section.settings.show_line_free_tag == true }}" },
+        { "type": "checkbox", "id": "show_line_save", "label": "是否显示购物车行节省总价标签", "default": true },
+        { "type": "checkbox", "id": "show_cart_save", "label": "是否显示购物车总节省总价", "default": true },
+        { "type": "checkbox", "id": "active_parent_line", "label": "是否启用父商品行功能", "default": true, "info": "重要提示：只有BUY X GET Y，主商品是单个情况才能正常使用该功能，可用场景：1X GET 1Y;1X GET 2Y;不适用场景：2X GET 1Y;1X + 1Y GET 1Z;如果存在不适用场景请保持改配置关闭！！！" },
+        {
+            "type": "select",
+            "id": "installment_type",
+            "label": "分期付款类型",
+            "default": "affirm",
+            "options": [
+                { "value": "affirm", "label": "Affirm" },
+                { "value": "alma", "label": "Alma" }
+            ]
+        },
+        { "type": "checkbox", "id": "active_affirm", "label": "是否开启Affirm分期", "default": false, "info": "开启前需要确保店铺安装了Affirm分期插件，并且主题自定义全局开启了Affirm Cart Drawer", "visible_if": "{{ section.settings.installment_type == 'affirm' }}" },
+        {
+            "type": "text",
+            "id": "alma_installment_text",
+            "label": "Alma分期付款文案",
+            "default": "({price})/mo for 6 months at 0% APR",
+            "info": "{price}为分期金额变量",
+            "visible_if": "{{ section.settings.installment_type == 'alma' }}"
+        },
+
+        { "type": "header", "content": "部分文案设置" },
+        { "type": "text", "id": "cart_title", "label": "标题", "default": "Cart" },
+        { "type": "text", "id": "cart_empty_subtitle", "label": "空购物车副标题", "default": "Add a Jackery to get powered up." },
+        { "type": "text", "id": "summary_savings", "label": "Summary节约文案", "default": "Savings" },
+        { "type": "text", "id": "quantity_max_tips", "label": "购物车数量选择器加购已达上限文案", "default": "The quantity of the product in the $index row of the shopping cart has reached the maximum limit.", "info": "其中$index为购物车行号，从1开始" },
+
+        {
+            "type": "url",
+            "id": "empty_cart_link",
+            "label": "空购物车链接",
+            "default": "/collections/all"
+        }
+    ],
+    "blocks": [        
+        {
+            "type": "cart_top_image",
+            "name": "顶部图片-购物车最顶部",
+            "limit": 1,
+            "settings": [
+                {
+                    "type": "image_picker",
+                    "id": "image",
+                    "label": "图片",
+                    "info": "展示在购物车最顶部，宽度100%，高度自适应；建议宽度480px"
+                }
+            ]
+        },
+        {
+            "type": "cart_recommend",
+            "name": "产品推荐-Summary顶部",
+            "limit": 1,
+            "settings": [
+                { 
+                    "type": "range", 
+                    "id": "limit", 
+                    "min": 3,
+                    "max": 10, 
+                    "step": 1, 
+                    "unit": "个", 
+                    "label": "推荐商品数量上限", 
+                    "default": 5
+                },
+                { "type": "text", "id": "title", "label": "标题", "default": "Buy More Save MoreBuy More Save MoreBuy More Save MoreMore Save MoreMore Save More" },
+            ]
+        },
+        {
+            "type": "cart_service",
+            "name": "服务优势-Summary顶部",
+            "limit": 1,
+            "settings": [
+                { "type": "text", "id": "title", "label": "服务优势", "default": "Service" },
+                {
+                    "type": "color",
+                    "id": "bg_color",
+                    "label": "背景颜色",
+                    "default": "#F5F5F3"
+                },
+
+                { "type": "header", "content": "服务优势1" },
+                { "type": "image_picker", "id": "icon_1", "label": "服务优势1图标" },
+                { "type": "text", "id": "heading_1", "label": "服务优势1标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_1", "label": "服务优势1内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" },
+
+                { "type": "header", "content": "服务优势2" },
+                { "type": "image_picker", "id": "icon_2", "label": "服务优势2图标" },
+                { "type": "text", "id": "heading_2", "label": "服务优势2标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_2", "label": "服务优势2内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" },
+
+                { "type": "header", "content": "服务优势3" },
+                { "type": "image_picker", "id": "icon_3", "label": "服务优势3图标" },
+                { "type": "text", "id": "heading_3", "label": "服务优势3标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_3", "label": "服务优势3内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" },
+
+                { "type": "header", "content": "服务优势4" },
+                { "type": "image_picker", "id": "icon_4", "label": "服务优势4图标" },
+                { "type": "text", "id": "heading_4", "label": "服务优势4标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_4", "label": "服务优势4内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" },
+
+                { "type": "header", "content": "服务优势5" },
+                { "type": "image_picker", "id": "icon_5", "label": "服务优势5图标" },
+                { "type": "text", "id": "heading_5", "label": "服务优势5标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_5", "label": "服务优势5内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" },
+
+                { "type": "header", "content": "服务优势6" },
+                { "type": "image_picker", "id": "icon_6", "label": "服务优势6图标" },
+                { "type": "text", "id": "heading_6", "label": "服务优势6标题", "default": "30-Day Money Back Return" },
+                { "type": "richtext", "id": "content_6", "label": "服务优势6内容", "default": "<p>Jackery Point per $1 spent to redeem rewards and gifts, get free access to VIP e</p>" }
+            ]
+        },
+        {
+            "type": "custom_summary_bottom",
+            "name": "自定义文案-Summary底部",
+            "limit": 1,
+            "settings": [
+                {
+                    "type": "richtext",
+                    "id": "content",
+                    "default": "<p>Support light from<br> xxW to xx W for<br> xxxH to xxxH</p>",
+                    "label": "PC内容"
+                },
+                {
+                    "type": "richtext",
+                    "id": "content_mb",
+                    "default": "<p>MB Support light from<br> xxW to xx W for<br> xxxH to xxxH</p>",
+                    "label": "MB内容",
+                    "info": "为空时候显示的是默认显示PC内容"
+                },
+                {
+                    "type": "image_picker",
+                    "id": "icon",
+                    "label": "图标",
+                    "info": "建议尺寸：48 x 48"
+                },
+            ]
+        },
+        {
+            "type": "items_top",
+            "name": "自定义文案-产品列表顶部",
+            "limit": 1,
+            "settings": [
+                {
+                    "type": "richtext",
+                    "id": "content",
+                    "default": "<p>Support light from<br> xxW to xx W for<br> xxxH to xxxH</p>",
+                    "label": "PC内容"
+                },
+                {
+                    "type": "richtext",
+                    "id": "content_mb",
+                    "default": "<p>MB Support light from<br> xxW to xx W for<br> xxxH to xxxH</p>",
+                    "label": "MB内容",
+                    "info": "为空时候显示的是默认显示PC内容"
+                },
+                {
+                    "type": "image_picker",
+                    "id": "icon",
+                    "label": "图标",
+                    "info": "建议尺寸：48 x 48"
+                },
+            ]
+        },
+        {
+            "type": "recently_viewed",
+            "name": "最近浏览-空购物车",
+            "limit": 1,
+            "settings": [
+                { 
+                    "type": "range", 
+                    "id": "recently_viewed_limit", 
+                    "min": 2, 
+                    "max": 10, 
+                    "step": 1, 
+                    "unit": "个", 
+                    "label": "最近浏览商品数量上限", 
+                    "default": 5
+                },
+                { "type": "text", "id": "recently_viewed_heading", "label": "最近浏览商品标题", "default": "Browsing History" }
+            ]
+        }
+    ],
+    "presets": [
+        {
+            "name": "V5购物车",
+            "blocks": []
+        }
+    ]
+}
+{% endschema %}

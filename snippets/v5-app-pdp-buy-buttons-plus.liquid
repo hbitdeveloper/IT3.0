@@ -198,6 +198,8 @@
                 data-pp-style-logo-type="primary"
                 data-pp-style-logo-position="left"
               ></div>
+            {%- elsif block.settings.installment_type == 'alma' -%}
+              {%- render 'pdp-alma-installments', block: block, installment_text: block.settings.alma_installment_text, purchase_amount: package_summary_price -%}
             {%- elsif block.settings.installment_type == 'splitit' -%}
               <div
                 style="--fk-splitit-height: {{ block.settings.fk_splitit_height }}px;--fk-splitit-height-mb: {{ block.settings.fk_splitit_height_mb }}px;"
@@ -386,7 +388,7 @@
         -%}
 
         <button
-          class="jky-v5-button-ghost lg:flex-1 disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center bg-transparent text-primary font-semibold border-2 border-solid border-primary text-base min-w-[6.375rem] px-2 h-10 lg:text-xl lg:min-w-[10rem] lg:h-12 lg:px-4"
+          class="{% if settings.hide_buynow == true or section.settings.hide_buy_now == true %} jky-v5-button bg-primary text-white {% else %} jky-v5-button-ghost bg-transparent text-primary {% endif %} lg:flex-1 disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center font-semibold border-2 border-solid border-primary text-base min-w-[6.375rem] px-2 h-10 lg:text-xl lg:min-w-[10rem] lg:h-12 lg:px-4"
           id="ProductSubmitButton-{{ sectionId }}"
           type="submit"
           name="add"
@@ -404,7 +406,7 @@
         {%- else -%}
           {% comment %} 2C 用户 {% endcomment %}
           <button
-            class="jky-v5-button lg:flex-1 buy-now--box buy-it-now-custom-btn disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center bg-primary text-white font-semibold text-base px-2 h-10 gap-x-2 lg:text-xl lg:h-12 lg:px-4"
+            class="jky-v5-button lg:flex-1 buy-now--box buy-it-now-custom-btn disabled:opacity-40 disabled:cursor-not-allowed appearance-none flex items-center justify-center bg-primary text-white font-semibold text-base px-2 h-10 gap-x-2 lg:text-xl lg:h-12 lg:px-4 {% if settings.hide_buynow == true or section.settings.hide_buy_now == true %}!hidden{% endif %}"
             type="button"
             name="buy-it-now"
             {% if current_variant.available == false or quantity_rule_sold_out %}
@@ -445,7 +447,7 @@
           this.form = this.querySelector('form')
           this.variantInput = this.form.querySelector('[name=id]')
           this.variantInput.disabled = false
-          this.cart = document.querySelector('cart-notification') || document.querySelector('cart-drawer')
+          this.cart = document.querySelector('cart-drawer,jky-cart')
           this.submitButton = this.querySelector('[type="submit"]');
           this.submitButtonLabel = this.form.querySelector('[name="add"]')
           this.productInfoWrapper = document.querySelector('.v5-product-info-wrapper')
@@ -542,15 +544,16 @@
         }
         handleFormSubmit(e) {
           e?.preventDefault()
+          const opener = e?.submitter || this.submitButton
           {% comment %} 变体需要免税弹窗确认 {% endcomment %}
           if (this.currentVariant?.open_tax_free_popup_before_buy) {
             try {
-              this.showTaxFreePopup(() => this.handleAddToCart())
+              this.showTaxFreePopup(() => this.handleAddToCart(opener))
             } catch (err) {
-              this.handleAddToCart()
+              this.handleAddToCart(opener)
             }
           } else {
-            this.handleAddToCart()
+            this.handleAddToCart(opener)
           }
         }
         handleBuyNowClick(e) {
@@ -725,6 +728,12 @@
 
             placement.setAttribute('data-purchase-amount', String(Number(totalPrice || 0)))
             this.refreshKlarnaInstallment(placement)
+            return
+          }
+
+          if (type === 'alma') {
+            const widget = installmentRoot.querySelector('pdp-alma-installments')
+            widget?.setAttribute('data-purchase-amount', String(totalPrice))
             return
           }
 
@@ -1058,7 +1067,7 @@
           if (!externalQtyInput) return
           hiddenQty.value = externalQtyInput.value || externalQtyInput.getAttribute('min') || 1
         }
-        getBundleActionProperties() {
+        getBundleActionProperties(tag = '') {
           if (this.bundledTag) {
             return { Action: this.bundledTag.replace('_', ' ') }
           }
@@ -1067,7 +1076,7 @@
             return { Action: this.recommendedTag }
           }
 
-          return { Action: 'bundled sale' }
+          return tag ? { Action: tag } : {}
         }
         buildBundledItems(variantId, quantity) {
           const items = [{
@@ -1086,7 +1095,7 @@
             items.push({
               id: Number(bundle.skuId),
               quantity: Number(bundle.quantity || 1),
-              properties: this.getBundleActionProperties()
+              properties: this.getBundleActionProperties('bundled sale')
             })
           })
 
@@ -1108,7 +1117,7 @@
           this.errorWrapper.toggleAttribute('hidden', !msg);
           this.errorWrapper.textContent = msg
         }
-        handleAddToCart() {
+        handleAddToCart(opener = this.submitButton) {
           if (this.submitButton.getAttribute('aria-disabled') === 'true') return;
           this.handleErrorMsg()
           this.submitButton.setAttribute('aria-disabled', true);
@@ -1120,42 +1129,47 @@
 
           const addItems = this.buildBundledItems(id, quantity)
 
-          fetch('/cart/add.js', {
+          return fetch('/cart/add.js', {
             credentials: 'same-origin',
             headers: {
               'X-Requested-With': 'XMLHttpRequest',
               'Content-Type': 'application/json;',
             },
             method: 'POST',
-            body: JSON.stringify({ items: addItems }),
-          }).then((r) => {
-            let { status, statusText } = r;
-            if (status === 422) {
-              r.json().then(errorData => {
-                const message = errorData.message || statusText;
+            body: JSON.stringify({ items: addItems, ...(typeof fixRefreshCartDom === 'function' ? fixRefreshCartDom() : {}) }),
+          }).then(async (r) => {
+            if (!r.ok) {
+              const errorData = await r.json().catch(() => null);
+              const message = errorData?.description || errorData?.message || r.statusText;
+              if (r.status === 422 && message) {
                 pushErrorMessage(message);
-              })
-            } else {
-              {% comment %}  只要状态码是以2或者3开始的，才是真正的获取成功 {% endcomment %}
-              // 物自体：加购成功后逐件上报 nm_add_cart（拿不到 product_id / quantity 的那件就不报）
-              r.clone().json().then((d) => { (d?.items ?? []).forEach((l) => { if (l?.product_id && Number.isInteger(l.quantity) && l.quantity >= 1) window.__nm?.getCartAttributes({ path: 'ajax', item_id: String(l.product_id), ...(l.variant_id ? { variant_id: String(l.variant_id) } : {}), qty: l.quantity }); }); }).catch(() => {});
-
-              if(this.cart) {
-                this.cart.renderContents(r)
-              } else {
-                window.location.href = '/cart'
+                return;
               }
-  
-              gaPushDataLayer('5.0_products_details_page_user_clicks', {
-                product_spu_name: this.getAttribute('product-title'),
-                module: "Product Selection",
-                position: this.currentVariant?.title, 
-                button_name: this.submitButtonLabel?.textContent?.trim(),
-                quantity: quantity
-              })
+              this.handleErrorMsg(message || {{ 'cart.cart_error' | t | json }});
+              return;
             }
-          }).catch(err => {
-            this.handleErrorMsg(err.statusText)
+            // 物自体：加购成功后逐件上报 nm_add_cart（拿不到 product_id / quantity 的那件就不报）；整条受 window.__nmEnabled() 总开关管（判据定义在 global-core.js 顶部）
+            if (window.__nmEnabled?.()) r.clone().json().then((d) => { (d?.items ?? []).forEach((l) => { if (l?.product_id && Number.isInteger(l.quantity) && l.quantity >= 1) window.__nm?.getCartAttributes?.({ path: 'ajax', item_id: String(l.product_id), ...(l.variant_id ? { variant_id: String(l.variant_id) } : {}), qty: l.quantity }); }); }).catch(() => {});
+
+            const cart = document.querySelector('cart-drawer,jky-cart')
+            if (cart?.matches('jky-cart')) {
+              await cart.renderContents(r, opener)
+            } else if (cart) {
+              cart.setActiveElement(opener)
+              await cart.renderContents(await r.json())
+            } else {
+              window.location.href = '/cart'
+            }
+
+            gaPushDataLayer('5.0_products_details_page_user_clicks', {
+              product_spu_name: this.getAttribute('product-title'),
+              module: "Product Selection",
+              position: this.currentVariant?.title,
+              button_name: this.submitButtonLabel?.textContent?.trim(),
+              quantity: quantity
+            })
+          }).catch(() => {
+            this.handleErrorMsg({{ 'cart.cart_error' | t | json }})
           }).finally(() => {
             this.submitButton.classList.remove('loading');
             this.submitButton.removeAttribute('aria-disabled');

@@ -1,0 +1,41 @@
+{%- comment -%}
+  公开页面的 WebPage 结构化数据。仅 Shopify Page 资源允许通过
+  page.metafields.schema.config 将类型配置为 WebPage、AboutPage 或 ContactPage；
+  Policy、Metaobject、Search 与 List Collections 始终使用默认 WebPage。
+{%- endcomment -%}
+{%- liquid
+  assign configured_page_schema_type = page_schema_config.page_type.value | default: page_schema_config.page_type | strip
+  assign page_schema_type = 'WebPage'
+  case configured_page_schema_type
+    when 'WebPage', 'AboutPage', 'ContactPage'
+      assign page_schema_type = configured_page_schema_type
+  endcase
+
+  assign page_schema_id = canonical_url | append: '#webpage'
+  assign page_schema_name = webpage_schema_name | default: page.title | default: page_title | strip
+  assign page_schema_description = webpage_schema_description | default: page_description | strip_html | strip
+-%}
+
+<script id="page-structured-data" type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": {{ page_schema_type | json }},
+    "@id": {{ page_schema_id | json | replace: '\/', '/' }},
+    "url": {{ canonical_url | json | replace: '\/', '/' }},
+    "name": {{ page_schema_name | json }}{% if page_schema_description != blank %},
+    "description": {{ page_schema_description | json }}{% endif %},
+    "inLanguage": {{ request.locale.iso_code | json }}{% if include_website_reference %},
+    "isPartOf": {
+      "@id": {{ website_id | json | replace: '\/', '/' }}
+    }{% endif %}{% if include_breadcrumb_reference %},
+    "breadcrumb": {
+      "@id": {{ breadcrumb_schema_id | json | replace: '\/', '/' }}
+    }{% endif %}{% if page_schema_type == 'AboutPage' and include_organization_reference %},
+    "about": {
+      "@id": {{ organization_id | json | replace: '\/', '/' }}
+    }{% elsif page_schema_type == 'ContactPage' and include_organization_reference %},
+    "mainEntity": {
+      "@id": {{ organization_id | json | replace: '\/', '/' }}
+    }{% endif %}
+  }
+</script>

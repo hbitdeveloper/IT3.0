@@ -1,0 +1,77 @@
+{%- liquid
+  assign card_article = article_item | default: article
+  assign card_variant = variant | default: 'list'
+  assign article_position = position | default: 1
+  assign article_word_count = card_article.content | strip_html | split: ' ' | size
+  assign article_reading_minutes = article_word_count | plus: 199 | divided_by: 200
+  if article_reading_minutes < 1
+    assign article_reading_minutes = 1
+  endif
+
+  assign article_excerpt = card_article.excerpt
+  if article_excerpt == blank
+    assign article_excerpt = card_article.content
+  endif
+
+  assign reading_time_text = reading_time_pattern | replace: ':minutes', article_reading_minutes
+  assign article_heading_id = 'SEOAuthorArticle-' | append: section_id | append: '-' | append: card_variant | append: '-' | append: article_position
+
+  assign image_sizes = '(max-width: 767px) 36vw, 216px'
+  if card_variant == 'featured-primary'
+    assign image_sizes = '(max-width: 1199px) calc(100vw - 32px), 620px'
+  elsif card_variant == 'featured-secondary'
+    assign image_sizes = '(max-width: 767px) 38vw, 148px'
+  elsif card_variant == 'featured-extra'
+    assign image_sizes = '(max-width: 767px) calc(100vw - 32px), (max-width: 1199px) 50vw, 320px'
+  endif
+-%}
+
+<article
+  class="seo-author-article-card seo-author-article-card--{{ card_variant }}"
+  aria-labelledby="{{ article_heading_id }}"
+  {% if card_variant == 'list' %}
+    data-author-article-card
+    {% if article_position > initial_count %}hidden{% endif %}
+  {% endif %}
+>
+  <a class="seo-author-article-card__media" href="{{ card_article.url }}" aria-label="{{ card_article.title | escape }}">
+    {%- if card_article.image != blank -%}
+      {{
+        card_article.image
+        | image_url: width: 1200
+        | image_tag:
+          class: 'seo-author-article-card__image',
+          widths: '240, 360, 480, 640, 760, 900, 1200',
+          sizes: image_sizes,
+          loading: 'lazy',
+          alt: card_article.image.alt | default: card_article.title
+      }}
+    {%- else -%}
+      <span class="seo-author-article-card__placeholder" aria-hidden="true"></span>
+    {%- endif -%}
+  </a>
+
+  <div class="seo-author-article-card__content">
+    {%- if card_article.tags.first != blank -%}
+      <span class="seo-author-article-card__tag">{{ card_article.tags.first | escape }}</span>
+    {%- endif -%}
+
+    <h3 id="{{ article_heading_id }}">
+      <a href="{{ card_article.url }}">{{ card_article.title | escape }}</a>
+    </h3>
+
+    {%- unless card_variant == 'featured-secondary' -%}
+      <p class="seo-author-article-card__excerpt">
+        {{ article_excerpt | strip_html | strip | truncatewords: 28 }}
+      </p>
+    {%- endunless -%}
+
+    <div class="seo-author-article-card__meta">
+      <time datetime="{{ card_article.published_at | date: '%Y-%m-%d' }}">
+        {{ card_article.published_at | date: '%b %d, %Y' }}
+      </time>
+      <i aria-hidden="true"></i>
+      <span>{{ reading_time_text | escape }}</span>
+    </div>
+  </div>
+</article>

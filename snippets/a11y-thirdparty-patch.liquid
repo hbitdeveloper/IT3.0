@@ -1,0 +1,249 @@
+<script>
+(function () {
+  'use strict';
+  if (window.__a11yThirdPartyPatch) return;
+  window.__a11yThirdPartyPatch = true;
+
+  /* ---------- 0. 触控目标最小 24×24（target-size）（JP/CA/AU 站）---------- */
+  function injectStyle() {
+    var css = [
+      /* 文章正文内的页内锚点（如 covid19 页 a[href="#2"]，触控高度 17px）（JP/CA/AU 站博客页） */
+      '.article-template__content a[href^="#"], .article__body a[href^="#"], main article a[href^="#"] { display: inline-block; min-height: 24px; }',
+      /* 文章正文内的列表链接（如 solar-set-view 页 li > a）（JP/CA/AU 站博客页） */
+      '.article-template__content li > a, .article__body li > a, main article li > a { display: inline-block; min-height: 24px; }',
+      /* Facebook 分享按钮（fb-xfbml-parse-ignore）（JP/CA/AU 站） */
+      '.fb-xfbml-parse-ignore { display: inline-block; min-width: 24px; min-height: 24px; }',
+      /* 本地 AccessPro 无障碍入口按钮（JP/CA/AU 站） */
+      '#fixed-icons [data-type="available"] { min-width: 24px; min-height: 24px; }',
+      /* Instagram campaign 页面两条历史活动链接高度不足 24px（JP/CA/AU 站特定页面） */
+      'a[href*="/pages/campaign_new_year"], a[href*="/pages/give-the-gift-of-power"] { display: inline-block; min-height: 24px; line-height: 24px; }',
+      /* Shogun 图片链接触控目标不足 24px（summer-trip / ifa-germany 等页）（JP/CA/AU 站 Shogun 页） */
+      '.shogun-image-link { display: inline-block !important; min-width: 24px !important; min-height: 24px !important; }',
+      '.shogun-image-link img { min-height: 24px !important; }',
+      /* Afterpay logo 按钮（button.afterpay-link#logo-link）内容为空 template，高度不足 24px（AU/CA 站） */
+      'button.afterpay-link { min-width: 24px !important; min-height: 24px !important; }',
+      /* gf 插件产品缩略图链接（.item / .item.gf_product-image-thumbactive）触控目标不足 24px（AU 站） */
+      '.gf_product-image-thumbactive, .item[href="javascript:void(0)"] { display: inline-block !important; min-width: 24px !important; min-height: 24px !important; }',
+      '.gf_product-image-thumbactive img, .item[href="javascript:void(0)"] img { min-height: 24px !important; }'
+    ].join('\n');
+    var style = document.createElement('style');
+    style.setAttribute('data-a11y-patch', 'target-size');
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectStyle);
+  } else {
+    injectStyle();
+  }
+
+  /* ---------- 0. 博客正文里的无名称链接（link-name，643 条同模式）（JP/CA/AU 站博客页）---------- */
+  function slugToLabel(href) {
+    try {
+      var url = new URL(href, window.location.origin);
+      var m = url.pathname.match(/\/products\/([^\/?#]+)/);
+      if (m) return decodeURIComponent(m[1]).replace(/-/g, ' ');
+      var p = url.pathname.match(/\/([^\/?#]+)\/?$/);
+      if (p) return decodeURIComponent(p[1]).replace(/-/g, ' ');
+    } catch (e) {}
+    return '';
+  }
+
+  function fixArticleLinkNames(root) {
+    var links = root.querySelectorAll(
+      '.article-template__content a[href], .article__body a[href], main article a[href]'
+    );
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if ((a.textContent || '').trim()) continue;                       // 有可见文本
+      if (a.getAttribute('aria-label') || a.getAttribute('aria-labelledby')) continue;
+      if (a.querySelector('img[alt]:not([alt=""]), svg title')) continue; // 已有可访问内容
+
+      var img = a.querySelector('img');
+      if (img) {
+        // 图片链接：用商品 handle 作为名称（alt="" 保持装饰性，名称由 aria-label 承担）
+        var name = slugToLabel(a.getAttribute('href') || '');
+        if (name) a.setAttribute('aria-label', name);
+      }
+      // 纯空链接不做主题侧处理，由运营在内容侧删除或补全（tabindex/-1 + aria-hidden 方案 axe 不认可）
+    }
+  }
+
+  /* ---------- 1. 可访问名称补齐（link-name / image-alt / button-name）----- */
+  function fixAccessibleNames(root) {
+    /* image-alt：验证 Shogun 图片缺失 alt 时的扫描结果。（JP/CA/AU 站 Shogun 页） */
+    var shogunImageSelector = 'img.shogun-image:not([alt])';
+    if (root.matches && root.matches(shogunImageSelector)) {
+      root.setAttribute('alt', 'image');
+    }
+    var shogunImages = root.querySelectorAll(shogunImageSelector);
+    for (var si = 0; si < shogunImages.length; si++) {
+      shogunImages[si].setAttribute('alt', 'image');
+    }
+
+    /* image-alt：产品页 Cross Sell 插件动态生成的商品图片（装饰图）（JP/CA/AU 站产品页） */
+    var crossSellSelector = 'img.ppcse-img-lt-img:not([alt])';
+    if (root.matches && root.matches(crossSellSelector)) {
+      root.setAttribute('alt', '');
+    }
+    var crossSellImages = root.querySelectorAll(crossSellSelector);
+    for (var ci = 0; ci < crossSellImages.length; ci++) {
+      crossSellImages[ci].setAttribute('alt', '');
+    }
+    /* button-name：第三方帮助提示按钮只有图标没有文本（JP/CA/AU 站） */
+    var tips = root.querySelectorAll('button.help-tooltip__wrapper');
+    for (var t = 0; t < tips.length; t++) {
+      if (!tips[t].getAttribute('aria-label')) tips[t].setAttribute('aria-label', 'Help');
+    }
+    /* button-name：评论组件里的无文字按钮兜底（仅处理确认无文本的图标按钮）（JP/CA/AU 站 Disqus 评论页） */
+    var bare = root.querySelectorAll('button:not([aria-label]):not([aria-labelledby])');
+    for (var b = 0; b < bare.length; b++) {
+      var btn = bare[b];
+      if (btn.closest('#disqus_thread') && !(btn.textContent || '').trim() && !btn.querySelector('img[alt]')) {
+        btn.setAttribute('aria-label', btn.getAttribute('title') || 'Action button');
+      }
+    }
+    /* image-alt：第三方 tooltips-handle 提示图标缺 alt（AU/JP 站组件） */
+    var tooltipHandleSelector = '.tooltips-handle img:not([alt]), img.tooltips-handle:not([alt])';
+    if (root.matches && root.matches(tooltipHandleSelector)) {
+      root.setAttribute('alt', 'image');
+    }
+    var tooltipHandleImgs = root.querySelectorAll(tooltipHandleSelector);
+    for (var ti = 0; ti < tooltipHandleImgs.length; ti++) {
+      tooltipHandleImgs[ti].setAttribute('alt', 'image');
+    }
+    /* label：gf Product Query 插件数量输入框缺可访问名称（AU 站产品页） */
+    var gfQtyInputs = root.querySelectorAll ? root.querySelectorAll('input.gf_pq_qty:not([aria-label])') : [];
+    for (var gi = 0; gi < gfQtyInputs.length; gi++) {
+      gfQtyInputs[gi].setAttribute('aria-label', 'Quantity');
+    }
+    /* link-name：Judge.me 评价徽章 a.jdgm-link 无文本时补 aria-label（JP/CA/AU 站，启用 Judge.me 的站点） */
+    var jdgmLinks = root.querySelectorAll('.jdgm-widget a.jdgm-link');
+    for (var jl = 0; jl < jdgmLinks.length; jl++) {
+      var jlink = jdgmLinks[jl];
+      var hasText = (jlink.textContent || '').replace(/\s+/g, '') !== '';
+      if (!hasText && !jlink.getAttribute('aria-label')) {
+        jlink.setAttribute('aria-label', 'View product reviews');
+      }
+    }
+    /* link-name：Paidy 促销信息条中的「詳しく見る」链接（内部只有 logo 图）（JP 站） */
+    var paidyLinks = root.querySelectorAll('._paidy-promotional-messaging-upsell-button-clickable');
+    for (var pl = 0; pl < paidyLinks.length; pl++) {
+      if (!paidyLinks[pl].getAttribute('aria-label')) {
+        paidyLinks[pl].setAttribute('aria-label', 'Learn more about Paidy');
+      }
+    }
+    /* image-alt：Paidy 注入的两张图（主 logo 64×18 需描述，info 图标 16×16 为装饰）（JP 站） */
+    var paidyImgs = root.querySelectorAll('._paidy-promotional-messaging img:not([alt])');
+    for (var pi = 0; pi < paidyImgs.length; pi++) {
+      var img = paidyImgs[pi];
+      var h = img.getAttribute('height') || '';
+      if (String(img.style.height || h).indexOf('16') > -1) {
+        img.setAttribute('alt', ''); // 装饰性图标
+      } else {
+        img.setAttribute('alt', 'Paidy');
+      }
+    }
+  }
+
+  /* link-name：Shogun 图片链接（.shogun-image-link）无名称时补 aria-label（JP/CA/AU 站 Shogun 页） */
+  function fixShogunImageLinkNames(root) {
+    root.querySelectorAll('.shogun-image-link').forEach(function(a) {
+      if (a.getAttribute('aria-label') || a.hasAttribute('aria-labelledby')) return;
+      var img = a.querySelector('img');
+      var alt = img && img.alt && img.alt.trim();
+      var href = a.getAttribute('href') || '';
+      var name = alt || a.title || (href ? href.split('/').filter(Boolean).pop() : '') || 'Image';
+      a.setAttribute('aria-label', name);
+    });
+  }
+
+  /* scrollable-region-focusable：第三方可滚动容器（Judge.me grid-track）缺 tabindex，键盘无法滚动（JP 站） */
+  function fixScrollableRegionFocusable(root) {
+    var els = root.querySelectorAll ? root.querySelectorAll('[data-testid="grid-track"]') : [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.getAttribute('tabindex') !== '0') el.setAttribute('tabindex', '0');
+      if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Scrollable content');
+    }
+  }
+
+  /* label-in-name：Judge.me 新版评分组件 .jm-average-rating-display 移除 aria-label（不限定站点，现见于 JP 站） */
+  function fixJudgeMeRatingLabelInName(root) {
+    var els = root.querySelectorAll ? root.querySelectorAll('.jm-average-rating-display') : [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!(el.textContent || '').trim()) continue;
+      if (el.hasAttribute('aria-label')) el.removeAttribute('aria-label');
+    }
+  }
+
+  /* listitem：Shogun 富文本游离 li 分组包进 ul（JP/CA/AU 站 Shogun 页） */
+  function fixShogunOrphanListItems(root) {
+    var lis = root.querySelectorAll('.shg-rich-text > li');
+    var groups = [];
+    for (var i = 0; i < lis.length; i++) {
+      var li = lis[i];
+      var last = groups[groups.length - 1];
+      if (last && last[last.length - 1].nextElementSibling === li) {
+        last.push(li);
+      } else {
+        groups.push([li]);
+      }
+    }
+    for (var g = 0; g < groups.length; g++) {
+      var group = groups[g];
+      var ul = document.createElement('ul');
+      ul.style.listStyle = 'none';
+      ul.style.margin = '0';
+      ul.style.padding = '0';
+      group[0].parentNode.insertBefore(ul, group[0]);
+      for (var j = 0; j < group.length; j++) {
+        ul.appendChild(group[j]);
+      }
+    }
+  }
+
+  /* target-size：Afterpay 按钮触控目标修复已移除——仅影响 1~2 个 Shadow DOM 内的第三方元素，维护成本不成比例，保留报告违规 */
+
+  function run() {
+    fixAccessibleNames(document);
+    fixArticleLinkNames(document);    
+    fixScrollableRegionFocusable(document);
+    fixJudgeMeRatingLabelInName(document);
+    fixShogunImageLinkNames(document);
+    fixShogunOrphanListItems(document);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
+
+  /* 第三方脚本可能延迟注入，持续观察 */
+  var mo = new MutationObserver(function (muts) {
+    for (var k = 0; k < muts.length; k++) {
+      var added = muts[k].addedNodes;
+      for (var n = 0; n < added.length; n++) {
+        var node = added[n];
+        if (node.nodeType !== 1) continue;
+        if (node.querySelectorAll) {
+          // 名称补齐（jdgm-link / Paidy / help-tooltip）（JP/CA/AU 站）
+          fixAccessibleNames(node);
+          // 博客正文图片链接补 aria-label（JP/CA/AU 站博客页）
+          fixArticleLinkNames(node);
+          // Shogun 图片链接补 aria-label（JP/CA/AU 站 Shogun 页）
+          fixShogunImageLinkNames(node);
+          // Shogun 游离 li 包 ul（JP/CA/AU 站 Shogun 页）
+          fixShogunOrphanListItems(node);
+          // Judge.me 新版评分组件 label-in-name（不限定站点，现见于 JP 站）
+          fixScrollableRegionFocusable(node);
+          fixJudgeMeRatingLabelInName(node);
+        }
+      }
+    }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>

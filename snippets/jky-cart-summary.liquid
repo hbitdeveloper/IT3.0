@@ -1,0 +1,89 @@
+{%-liquid
+    assign has_discount = false
+    if cart.original_total_price > cart.total_price
+        assign has_discount = true
+    endif
+-%}
+<div class="jky-cart-summary flex flex-col gap-y-2 px-4 pt-6">
+    {% comment %} 已经应用的order折扣列表 {% endcomment %}
+    {%- if cart.cart_level_discount_applications.size > 0 -%}
+    <ul class="jky-cart-discounts list-none font-normal text-xs flex flex-col gap-y-1" role="list" aria-label="{{ 'customer.order.discount' | t }}">
+        {%- for discount in cart.cart_level_discount_applications -%}
+        <li class="jky-cart-discounts__item flex flex-row items-center justify-between leading-none">
+            <span class="jky-cart-discounts__label flex flex-row items-center gap-x-1">
+                <svg focusable="false" role="presentation" class="w-3 inline-block" viewBox="0 0 12 12">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 0h3a2 2 0 012 2v3a1 1 0 01-.3.7l-6 6a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4l6-6A1 1 0 017 0zm2 2a1 1 0 102 0 1 1 0 00-2 0z" fill="var(--brand-color)">
+                    </path>
+                </svg>
+                <span class="flex-1 line-clamp-1">{{ discount.title | escape }}</span>
+            </span>
+            <span ref="discountTotal" class="jky-cart-discounts__value w-fit text-right font-semibold cart-text-main">-{{- discount.total_allocated_amount | money -}}</span>
+        </li>
+        {%- endfor -%}
+    </ul>
+    {%- endif -%}
+
+    <div class="jky-cart-totals__container flex flex-col gap-y-2">
+        {% comment %} cart总折扣 {% endcomment %}
+        {%- if has_discount and section.settings.show_cart_save == true -%}
+        <div class="flex flex-row justify-between items-center font-semibold text-sm lg:text-base">
+            <h3 style="color: #7A7A7A;" class="text-sm lg:text-base">{{ section.settings.summary_savings }}</h3>
+            <span ref="cartSavings" class="text-primary">{{ cart.original_total_price | minus: cart.total_price | money }}</span>
+        </div>
+        {%- endif -%}
+
+        {% comment %} cart总金额 {% endcomment %}
+        <div class="flex flex-row justify-between gap-x-1 items-end">
+            <h2 class="text-black font-semibold text-xl line-clamp-1">{{ 'cart.subtotal' | t }}</h2>
+            <span ref="cartTotal" class="jky-cart-totals__total flex flex-row gap-x-1 w-fit flex-wrap text-right justify-end items-end">
+                {%- if has_discount -%}
+                <s style="color: #777;" class="line-through font-normal text-base">{{ cart.original_total_price | money }}</s>
+                {%- endif -%}
+                <span class="text-black font-semibold text-xl">{{ cart.total_price | money }}</span>
+            </span>
+        </div>
+
+        {% comment %} 税费说明 {% endcomment %}
+        <div class="jky-cart-totals__tax-note cart-text-secondary lg:text-sm text-xs font-normal">
+            {%- if cart.taxes_included and shop.shipping_policy.body != blank -%}
+              {{ 'cart.taxes_included_and_shipping_policy_html' | t: link: shop.shipping_policy.url  }}
+            {%- elsif cart.taxes_included -%}
+              {{ 'cart.taxes_included_but_shipping_at_checkout' | t }}
+            {%- elsif shop.shipping_policy.body != blank -%}
+              {{ 'cart.taxes_and_shipping_policy_at_checkout_html' | t: link: shop.shipping_policy.url }}
+            {%- else -%}
+              {{ 'cart.taxes_and_shipping_at_checkout' | t }}
+            {%- endif -%}
+        </div>
+    </div>
+</div>
+
+{% comment %} 分期信息显示区域 {% endcomment %}
+<div class="jky-cart-instructions px-4" ddd="{{ section.settings.active_affirm }}"{% if section.settings.installment_type == 'alma' %} data-cart-alma{% endif %}>
+  {%- if section.settings.installment_type == 'alma' -%}
+    {%- render 'pdp-alma-installments', installment_text: section.settings.alma_installment_text, purchase_amount: cart.total_price -%}
+  {%- elsif section.settings.active_affirm == true -%}
+    <div class="affirm-as-low-as jky-cart-affirm" data-amount="{{ cart.total_price }}"></div>
+  {%- endif -%}
+</div>
+
+<div class="jky-cart__ctas flex flex-col gap-y-2 px-4" data-total_price="{{ cart.total_price }}">
+  <button
+    type="submit"
+    id="checkout"
+    class="jky-cart__checkout-button bg-primary w-full text-white text-base font-semibold flex items-center justify-center py-3"
+    name="checkout"
+    {% if cart == empty %}
+      disabled
+    {% endif %}
+    form="jky-cart-form"
+  >
+    <span class="button-text">{{ 'cart.checkout' | t }}</span>
+  </button>
+
+  {%- if additional_checkout_buttons and section.settings.show_additional_checkout == true -%}
+    <div class="additional-checkout-buttons" style="--shopify-accelerated-checkout-button-border-radius: 0px;--shopify-accelerated-checkout-button-block-size: 3rem;">
+      {{ content_for_additional_checkout_buttons }}
+    </div>
+  {%- endif -%}
+</div>

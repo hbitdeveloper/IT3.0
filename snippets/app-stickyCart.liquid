@@ -25,7 +25,6 @@
   <jky-sticky-cart
     enable_shortage_reminds="{{enable_shortage_reminds}}"
     init-variant-id="{{current_sticky_variant.id}}"
-    init-current-tax-free-popup="{{ current_sticky_variant.metafields.custom.open_tax_free_popup_before_buy.value | json }}"
     pd="{{product.selected_or_first_available_variant.id}}"
     product-title="{{ product.title | escape }}"
     style="display:none"
@@ -33,20 +32,24 @@
     data-z-index="{{ settings.sticky_cart_z_index | default: 10001 }}"
     data-unfold-z-index="{{ settings.sticky_cart_unfold_z_index | default: 99999 }}"
   >
-    <div class="jky_sticky_cart fixed bottom-0 left-0 w-full" style="z-index:{{ settings.sticky_cart_z_index | default: 10001 }}">
+    <div class="jky_sticky_cart fixed bottom-0 left-0 w-full" style="z-index:{{ settings.sticky_cart_z_index | default: 10001 }}" role="region" aria-label="Sticky cart">
       <div class="section-container flex lg:h-[3.75rem]">
         <div class="sticky_cart_pricetitle_container flex items-center justify-between lg:py-2.5 lg:px-0">
           <div class="w-full sticky_cart_variantSelect {% if product.has_only_default_variant == true %}sticky_cart_novariant{% endif %}">
             {%- if product.has_only_default_variant == false -%}
               <details-disclosure>
                 <details>
-                  <ul class="list-menu--disclosure" tabindex="-1">
+                  <ul class="list-menu--disclosure" role="listbox" aria-label="Product variants" tabindex="-1">
                     {%- for variant in product.variants -%}
                       <li
                         data-id="{{variant.id}}"
                         data-tax-free-popup={{ variant.metafields.custom.open_tax_free_popup_before_buy.value | json }}
                         {% unless variant.available %}disabled{% endunless %}
                         class="{%if variant.id == product.selected_or_first_available_variant.id%}active{% endif %}"
+                        role="option"
+                        tabindex="0"
+                        aria-selected="{%if variant.id == product.selected_or_first_available_variant.id%}true{% else %}false{% endif %}"
+                        {% unless variant.available %}aria-disabled="true"{% endunless %}
                       >{{variant.title}}</li>
                     {%- endfor -%}
                   </ul>
@@ -65,7 +68,7 @@
           </div>
 
           <div class="sticky_cart_pricetitle flex gap-x-4 lg:gap-x-6">
-            <div class="sticky_cart_price_wrap flex flex-wrap">
+            <div class="sticky_cart_price_wrap flex flex-wrap" aria-live="polite">
               {%- liquid
                 assign target = current_variant
                 assign price = target.price | default: 1999
@@ -124,6 +127,7 @@
               <button
                 id="sticky_addToCart"
                 class="z-button-fill-middle {% unless current_sticky_variant.available %}disabled{% endunless %}"
+                aria-disabled="{% unless current_sticky_variant.available %}true{% else %}false{% endunless %}"
                 {% if current_sticky_variant.available %}data-nm-target="add_to_cart_btn"{% endif %}
               >
                 {%- render "loading-spinner", type: "dark" -%}
@@ -132,14 +136,12 @@
             </div>
     
             {%- if enable_shortage_reminds == true -%}
-              <div style="cursor: pointer;" class="shortage-btn {% if current_sticky_variant.available %}hide{% endif %}">
-                <button style="background: var(--primary-color);border-color: var(--primary-color);" class="z-button-fill-middle disabled">{{ 'products.product.sticky_cart_shortage' | t }}</button>
-              </div>
+              <button style="cursor: pointer;background: var(--primary-color);border-color: var(--primary-color);" class="shortage-btn z-button-fill-middle {% if current_sticky_variant.available %}hide{% endif %}" aria-label="{{ 'products.product.sticky_cart_shortage' | t }}">{{ 'products.product.sticky_cart_shortage' | t }}</button>
             {%- endif -%}
           </div>
         </div>
       </div>
     </div>
   </jky-sticky-cart>
-  <script src="{{ 'plugin-sticky-cart.min.js' | asset_url }}" defer></script>
+  <script src="{{ 'plugin-sticky-cart.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 {% endif %}

@@ -1,0 +1,43 @@
+{% comment %}
+  博客修复富文本录入产生的 ul/ol 非法直接子元素，确保列表满足 WCAG 1.3.1。
+  后续若出现无法约束录入内容的博客正文兼容问题，可继续在此集中处理，
+  但应限制在当前 articleBody 内，避免影响页面其他组件。
+{% endcomment %}
+<script>
+  (function () {
+    var script = document.currentScript;
+    var articleBody = script && script.previousElementSibling;
+    if (!articleBody) return;
+
+    articleBody.querySelectorAll('a[href]').forEach(function (link) {
+      var hasText = (link.textContent || '').trim().length > 0;
+      var hasAccessibleName = Boolean(
+        (link.getAttribute('aria-label') || '').trim() ||
+        (link.getAttribute('aria-labelledby') || '').trim() ||
+        (link.getAttribute('title') || '').trim()
+      );
+      var hasAccessibleContent = link.querySelector('img[alt]:not([alt=""]), svg title');
+      if (!hasText && !hasAccessibleName && !hasAccessibleContent) link.remove();
+    });
+
+    articleBody.querySelectorAll('ul, ol').forEach(function (list) {
+      Array.from(list.children).forEach(function (child) {
+        if (child.tagName === 'LI' || child.tagName === 'SCRIPT' || child.tagName === 'TEMPLATE') return;
+
+        var previousItem = child.previousElementSibling;
+        if (/^(UL|OL)$/.test(child.tagName) && previousItem && previousItem.tagName === 'LI') {
+          previousItem.appendChild(child);
+          return;
+        }
+
+        var item = document.createElement('li');
+        list.insertBefore(item, child);
+        item.appendChild(child);
+      });
+    });
+  })();
+</script>
+<style>
+  /* WCAG 1.4.1：正文链接不能仅靠颜色与周围文本区分，统一加下划线（含背景色按钮链接，axe 不认可 background-color 作为区分手段） */
+  .article__body.rte a { text-decoration: underline; }
+</style>

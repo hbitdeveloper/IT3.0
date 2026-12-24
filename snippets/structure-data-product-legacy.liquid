@@ -8,6 +8,7 @@
   assign product_brand = product.vendor | default: shop.name
   assign product_category = product.type | strip
   assign product_currency = cart.currency.iso_code | default: shop.currency
+  assign schema_country_code = localization.country.iso_code | default: shop.address.country_code | default: 'US'
   assign product_group_identifier = product.id | append: ''
   assign price_valid_until_seconds = 'now' | date: '%s' | plus: 604800
   assign price_valid_until = price_valid_until_seconds | date: '%Y-%m-%d'
@@ -29,8 +30,9 @@
   endif
 
   assign judge_me_review_data = product.metafields.judgeme.review_widget_data.value
-  assign judge_me_rating_value = judge_me_review_data.average_rating
-  assign judge_me_review_count = judge_me_review_data.number_of_reviews | default: 0
+  assign standard_review_rating = product.metafields.reviews.rating.value
+  assign judge_me_rating_value = standard_review_rating.rating | default: judge_me_review_data.average_rating
+  assign judge_me_review_count = product.metafields.reviews.rating_count.value | default: judge_me_review_data.number_of_reviews | default: 0
   assign has_judge_me_rating = false
   if judge_me_rating_value != blank and judge_me_review_count > 0
     assign has_judge_me_rating = true
@@ -53,7 +55,6 @@
     "pattern": "Solid"{% if has_judge_me_rating %},
     "aggregateRating": {
       "@type": "AggregateRating",
-      "description": "Product Reviews By Judge.me",
       "ratingValue": {{ judge_me_rating_value | append: '' | json }},
       "reviewCount": {{ judge_me_review_count | append: '' | json }}
     }{% endif %},
@@ -120,7 +121,7 @@
               },
               "shippingDestination": {
                 "@type": "DefinedRegion",
-                "addressCountry": "US"
+                "addressCountry": {{ schema_country_code | json }}
               },
               "deliveryTime": {
                 "@type": "ShippingDeliveryTime",
@@ -141,8 +142,8 @@
             "hasMerchantReturnPolicy": {
               "@type": "MerchantReturnPolicy",
               "@id": "#return_policy",
-              "applicableCountry": "US",
-              "returnPolicyCountry": "US",
+              "applicableCountry": {{ schema_country_code | json }},
+              "returnPolicyCountry": {{ schema_country_code | json }},
               "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
               "merchantReturnDays": 30,
               "returnMethod": "https://schema.org/ReturnByMail",

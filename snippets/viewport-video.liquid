@@ -30,7 +30,7 @@
                 assign vsizes = sizes
             endif
 
-            assign valt = 'jackery media'
+            assign valt = ''
             if alt != blank
                 assign valt = alt
             endif
@@ -68,6 +68,14 @@
         }}
     {% endcapture %}
 
+    {%- if video_tag contains '<img ' -%}
+        {%- assign fallback_image_attributes = video_tag | split: '<img ' | last | split: '>' | first -%}
+        {%- unless fallback_image_attributes contains 'alt=' -%}
+            {%- capture fallback_image_start -%}<img alt="{{ url.preview_image.alt | default: alt | escape }}" {% endcapture -%}
+            {%- assign video_tag = video_tag | replace_first: '<img ', fallback_image_start -%}
+        {%- endunless -%}
+    {%- endif -%}
+
     {% assign raw_video_url = url.sources[0].url | split: '/' | last | split: '.' | first | append: '.mp4' %}
 
     {% capture video_origin %}
@@ -78,7 +86,7 @@
             {% if controls %}controls{% endif %}
             muted="muted" 
             controlslist="nodownload" 
-            class="{{ class }} block" 
+            class="{{ video_class }} block" 
             preload="metadata" 
             poster="{{ url.preview_image | image_url: width: 2400 }}" 
             data-cmp-info="10">
@@ -99,14 +107,14 @@
     {%- if controls == true and poster == null -%}
         {%- assign show_play = false -%}
     {%- endif -%}
-    <div class="video-play-btn absolute z-[3]" {% if type == 'banner' or show_play == false %} style="display:none" {% endif %}>
-        {% render 'icon-play', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+    <div class="video-play-btn absolute z-[3]" role="button" tabindex="0" aria-label="Play video" {% if type == 'banner' or show_play == false %} style="display:none" {% endif %}>
+        <span aria-hidden="true">{% render 'icon-play', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
     </div>
 
     {% comment %} 重播按钮 {% endcomment %}
     {%- if type == 'banner' and loop != true -%}
-        <div class="video-replay-btn cursor-pointer absolute w-9 h-9 right-3 bottom-5 lg:w-12 lg:h-12 lg:right-6 lg:bottom-10 z-[3]" style="display:none">
-            {% render 'icon-replay', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+        <div class="video-replay-btn cursor-pointer absolute w-9 h-9 right-3 bottom-5 lg:w-12 lg:h-12 lg:right-6 lg:bottom-10 z-[3]" role="button" tabindex="0" aria-label="Replay video" style="display:none">
+            <span aria-hidden="true">{% render 'icon-replay', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
         </div>
     {%- endif -%}
 
@@ -115,22 +123,22 @@
             {%- if show_muted_button -%}
                 <div class="flex flex-col lg:flex-row gap-y-3 lg:gap-x-4" style="display:none">
                     {% comment %} 禁音按钮 {% endcomment %}
-                    <div class="video-turn-on-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]">
-                        {% render 'icon-muted', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+                    <div class="video-turn-on-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" role="button" tabindex="0" aria-label="Unmute">
+                        <span aria-hidden="true">{% render 'icon-muted', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
                     </div>
-                    <div class="video-turn-off-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" style="display:none">
-                        {% render 'icon-unmuted', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+                    <div class="video-turn-off-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" role="button" tabindex="0" aria-label="Mute" style="display:none">
+                        <span aria-hidden="true">{% render 'icon-unmuted', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
                     </div>
                 </div>
             {%- endif -%}
             {%- if show_pause_button -%}
                 <div class="flex flex-col lg:flex-row gap-y-3 lg:gap-x-4" style="display:none">
                     {% comment %} 暂停按钮 {% endcomment %}
-                    <div class="video-turn-pause-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]">
-                        {% render 'icon-pause', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+                    <div class="video-turn-pause-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" role="button" tabindex="0" aria-label="Pause video">
+                        <span aria-hidden="true">{% render 'icon-pause', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
                     </div>
-                    <div class="video-turn-play-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" style="display:none">
-                        {% render 'icon-play', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}
+                    <div class="video-turn-play-btn cursor-pointer w-9 h-9 lg:w-12 lg:h-12 z-[3]" role="button" tabindex="0" aria-label="Play video" style="display:none">
+                        <span aria-hidden="true">{% render 'icon-play', class: 'w-full h-full rounded-full bg-black hover:bg-[#4d4d4d] transition-[background-color] duration-300', width: 48, height: 48, color: '#FFFFFF' %}</span>
                     </div>
                 </div>
             {%- endif -%}

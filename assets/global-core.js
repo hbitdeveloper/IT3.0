@@ -470,14 +470,12 @@ async function createCartAndCheckout(items, properties) {
     : (window.Promi?.cartAttributes || {});
 
   // 处理满赠赠品
-  const fullItems = items.flatMap(item => {
-    const giftList = window.fullGiftList?.find(giftItem => giftItem.id == item.id)?.autoBuyChildResps || [];
-    // ToB 用户不享受满赠；无赠品列表时直接返回空
-    if (!giftList.length || window.isToBUser) return [];
-    return giftList.map(giftItem => ({
+  const activeGiftLists = await window.getActiveAutoBuyFreeGifts?.(items);
+  const fullItems = items.flatMap((item, index) => {
+    return (activeGiftLists?.[index] || []).map(giftItem => ({
       id: giftItem.id,
       quantity: (Number(giftItem.quantity) || 0) * (Number(item.quantity) || 1),
-      parentId: item.id, // 父级商品(variant)id，建立 GraphQL 嵌套购物车行(父子级)关系
+      parent_id: item.id, // 父级商品(variant)id，建立 GraphQL 嵌套购物车行(父子级)关系
     }));
   });
 
@@ -494,8 +492,8 @@ async function createCartAndCheckout(items, properties) {
       attributes: buildAttributeInput({ ...promiCartAttributes, ...item.properties })
     };
     // 嵌套购物车行：赠品行通过 parent.merchandiseId 关联父级商品(variant)
-    if (item.parentId) {
-      line.parent = { merchandiseId: `gid://shopify/ProductVariant/${item.parentId}` };
+    if (item.parent_id) {
+      line.parent = { merchandiseId: `gid://shopify/ProductVariant/${item.parent_id}` };
     }
     return line;
   });
@@ -654,7 +652,8 @@ const gaPushDataLayer = (eventName = 'users_click', params) => {
         current_page: window.location.href,
         site_version: pageInfo?.site_version === 'v5' ? '5.0' : '4.0',
         page_group: location.pathname === '/' ? 'home' : location.pathname.match(/^\/[^\/]+/)?.[0] || '',
-        ...params
+        ...params,
+        ...(window.JackeryVisitor?.snapshot().vid ? { vid: window.JackeryVisitor.snapshot().vid } : {})
       }
     });
   }

@@ -1,0 +1,312 @@
+{% liquid
+  assign alma_currency = cart.currency.iso_code | default: shop.currency
+  assign alma_merchant_id = settings.pdp_alma_merchant_id | strip
+  # 商品卡片、Plus 套装和购物车传入现有售价，统一请求 12 期。
+  if purchase_amount != nil
+    assign alma_installments = 12
+    assign alma_has_price = true
+  else
+    # 商品页独立区块使用主题级 Merchant ID，期数优先读区块配置，其次读商品 Metafield，留空默认 12 期。
+    assign alma_installments = product.metafields.custom.alma_installments.value | default: 12
+    if block.settings.installments != blank and block.settings.installments != 'auto'
+      assign alma_installments = block.settings.installments
+    endif
+    assign alma_variant = product.selected_or_first_available_variant
+    assign alma_has_price = false
+    if alma_variant != blank
+      assign alma_has_price = true
+    endif
+  endif
+%}
+{% comment %} Alma 报价使用欧分。仅在 EUR 页面、商户 ID 已配置且有价格来源时输出区块。 {% endcomment %}
+{% if alma_merchant_id != blank and alma_currency == 'EUR' and alma_has_price %}
+  <pdp-alma-installments
+    hidden
+    data-merchant-id="{{ alma_merchant_id | escape }}"
+    data-installments="{{ alma_installments | escape }}"
+    {% comment %} 卡片和套装传入整数欧分，套装总价变化时更新该属性。商品页用变体 ID 和价格表同步报价。 {% endcomment %}
+    {% if purchase_amount != nil %}
+      data-alma-inline
+      data-installment-text="{{ installment_text | escape }}"
+      data-purchase-amount="{{ purchase_amount | round }}"
+    {% else %}
+      {% if pdp_version != blank %}
+        data-alma-pdp-version="{{ pdp_version }}"
+      {% endif %}
+      data-variant-id="{{ alma_variant.id }}"
+    {% endif %}
+    data-country="{{ localization.country.iso_code | downcase }}"
+    data-locale="{{ request.locale.iso_code | escape }}"
+    {{ block.shopify_attributes }}
+  >
+    <div id="pdp-alma-{{ section.id }}-{{ block.id }}" data-alma-host></div>
+    {% comment %} Alma Widget 负责报价和原生弹窗，6、10、12 期的金额摘要由 JS 在取得报价后填入。 {% endcomment %}
+    <p data-alma-summary hidden></p>
+    <div id="pdp-alma-modal-{{ section.id }}-{{ block.id }}" data-alma-modal></div>
+    {% if purchase_amount == nil %}
+    <script type="application/json" data-alma-variants>
+      {
+        {% for variant in product.variants %}
+          "{{ variant.id }}": {{ variant.price | json }}{% unless forloop.last %},{% endunless %}
+        {% endfor %}
+      }
+    </script>
+    {% endif %}
+  </pdp-alma-installments>
+  <script src="{{ 'pdp-alma-installments.js' | asset_url }}" defer></script>
+{% endif %}
+
+{% stylesheet %}
+  pdp-alma-installments > [data-alma-summary]:not([hidden]) {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  @media screen and (max-width: 1023.98px) {
+    pdp-alma-installments[data-alma-pdp-version]:not([hidden]) {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin-inline: auto;
+      border: 1px solid #e5e1df;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version="4"]:not([hidden]) {
+      max-width: 91.4666666666667vw;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > [data-alma-summary]:not([hidden]) {
+      padding: 0 12px 12px;
+      text-align: start;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > [data-alma-host] > .alma-payment-plans-container > [role="region"]:has(> .alma-payment-plans-payment-info) {
+      align-items: flex-start;
+      text-align: start;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > [data-alma-host] > .alma-payment-plans-container {
+      box-sizing: border-box;
+      width: 100%;
+    }
+  }
+
+  @media screen and (min-width: 1024px) {
+    pdp-alma-installments[data-alma-pdp-version]:not([hidden]) {
+      display: block;
+      box-sizing: border-box;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    pdp-alma-installments > [data-alma-host] > .alma-payment-plans-container,
+    pdp-alma-installments[data-alma-pdp-version] > [data-alma-host] > alma-payment-plans > .alma-payment-plans-container {
+      position: relative;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: none;
+      padding: 14px 14px 14px 98px;
+      border: 1px solid #e5e1df;
+      border-radius: 0;
+      font-family: inherit;
+    }
+
+    pdp-alma-installments:not([hidden]):has(> [data-alma-summary]:not([hidden])) {
+      display: block;
+      border: 1px solid #e5e1df;
+    }
+
+    pdp-alma-installments:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container {
+      padding-bottom: 4px;
+      border: 0;
+    }
+
+    pdp-alma-installments > [data-alma-summary]:not([hidden]) {
+      padding: 0 14px 14px 98px;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > :is([data-alma-host], [data-alma-host] > alma-payment-plans) > .alma-payment-plans-container {
+      padding-inline-start: 14px;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > :is([data-alma-host], [data-alma-host] > alma-payment-plans) > .alma-payment-plans-container .alma-payment-plans-know-more-action {
+      position: static;
+      width: auto;
+      height: auto;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version]:not([hidden]):has(> [data-alma-summary]:not([hidden])) {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 4px;
+      padding: 14px;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host],
+    pdp-alma-installments[data-alma-pdp-version]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > alma-payment-plans,
+    pdp-alma-installments[data-alma-pdp-version]:has(> [data-alma-summary]:not([hidden])) > :is([data-alma-host], [data-alma-host] > alma-payment-plans) > .alma-payment-plans-container {
+      display: contents;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version] > [data-alma-summary]:not([hidden]) {
+      grid-row: 2;
+      padding: 0;
+    }
+
+    pdp-alma-installments[data-alma-pdp-version]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-container > [role="region"]:has(> .alma-payment-plans-payment-info) {
+      grid-row: 3;
+    }
+
+    pdp-alma-installments > [data-alma-host] > .alma-payment-plans-container .alma-payment-plans-know-more-action {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 70px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    pdp-alma-installments > [data-alma-host] > .alma-payment-plans-container .alma-payment-plans-payment-info {
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* 商品卡片、Plus 套装和购物车在 PC、MB 共用行内报价。 */
+  [data-cart-alma] pdp-alma-installments[data-alma-inline]:not(:has(> [data-alma-summary]:not([hidden]))) {
+    display: none;
+  }
+
+  pdp-alma-installments[data-alma-inline]:not([hidden]):has(> [data-alma-summary]:not([hidden])) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-summary] {
+    padding: 0;
+    color: #595959;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] {
+    flex: none;
+  }
+
+  pdp-alma-installments[data-alma-inline] > [data-alma-modal]:empty {
+    display: none;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container {
+    position: static;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container :is(.alma-payment-plans-eligibility-options, .alma-payment-plans-payment-info) {
+    display: none;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container .alma-payment-plans-know-more-action {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: transparent;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container .alma-payment-plans-know-more-action::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] > .alma-payment-plans-container .alma-payment-plans-know-more-action svg {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  @media screen and (max-width: 1023.98px) {
+    pdp-alma-installments[data-alma-inline]:not([hidden]):has(> [data-alma-summary]:not([hidden])) {
+      width: 100%;
+      min-width: 0;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] {
+      flex: 0 0 40px;
+      width: 40px;
+    }
+
+    pdp-alma-installments[data-alma-inline] > [data-alma-summary]:not([hidden]) {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) > [data-alma-host] .alma-payment-plans-container {
+      position: static;
+      width: 40px;
+      max-width: 40px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-eligibility-line {
+      gap: 0;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) :is(.alma-payment-plans-eligibility-options, .alma-payment-plans-payment-info) {
+      display: none;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-eligibility-line > svg {
+      width: 40px;
+      height: 16px;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-know-more-action {
+      position: static;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-know-more-action svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    [data-cart-alma] pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-eligibility-line svg {
+      transform: translateY(2px);
+    }
+
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-container:has(> .alma-payment-plans-eligibility-line > svg)::after,
+    pdp-alma-installments[data-alma-inline]:has(> [data-alma-summary]:not([hidden])) .alma-payment-plans-know-more-action::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+  }
+{% endstylesheet %}

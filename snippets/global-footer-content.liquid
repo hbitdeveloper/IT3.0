@@ -11,22 +11,11 @@
     endif
 -%}
 
-{% comment %} V4.0 Footer {% endcomment %}
-{% section 'footer-new' %}
-
-{% comment %} 返回顶部 {% endcomment %}
-{% section 'backtop' %}
-
-{% comment %} 配送与服务说明 {% endcomment %}
-{%- if settings.open_delivery_instructions == true -%}
-  {% section 'delivery-instructions' %}
-{%- endif %}
-
 {% comment %} 全局toast {% endcomment %}
 <toast-message-manager></toast-message-manager>
 
-{% comment %} 购物车 {% endcomment %}
-{%- if settings.cart_type == 'drawer' -%}
+{% comment %} 购物车(旧版) {% endcomment %}
+{%- if settings.cart_type == 'drawer' and settings.use_new_cart != true -%}
   <link rel="stylesheet" href="{{ 'cart-drawer.css' | asset_url }}">
   {%- render 'cart-drawer' -%}
 {%- endif -%}
@@ -39,9 +28,12 @@
 {% comment %} 拦截加购或购买流程 {% endcomment %}
 {%- render 'intercept-purchase-process' -%}
 
+{% comment %} 全局访客标识及归因信息管理 {% endcomment %}
+<script src="{{ 'visitor-context.js' | asset_url }}" data-cookieconsent="ignore"></script>
+
 {% comment %} 全局自定义组件 {% endcomment %}
 <script src="{{ 'plugin-jds.min.js' | asset_url }}" data-cookieconsent="ignore"></script>
-<script src="{{ 'global-components.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'global-components.min.js' | asset_url }}" data-cookieconsent="ignore"></script>
 
 {% comment %} 全局滚动交互动画 - 当前为可视化组件使用 {% endcomment %}
 {%- render "scroll-trigger-animations" -%}
@@ -62,7 +54,7 @@
 {% comment %} 真机console调试工具 {% endcomment %}
 {%- if settings.enable_mb_vconsole -%}
   <script src="https://cdn.shopify.com/s/files/1/0550/0524/9633/files/vconsole.min.js?v=1759042486"></script>
-  <script>
+  <script type="module">
     document.addEventListener("DOMContentLoaded", function() {
       if(window.innerWidth < 1024){
         // VConsole 默认会挂载到 `window.VConsole` 上
@@ -78,8 +70,18 @@
   {% render 'google-login' %}
 {%- endif -%}
 
-{% comment %} 全局购物车相关组件 {% endcomment %}
-<script src="{{ 'cart-drawer.js' | asset_url }}" defer ></script>
+{% comment %} 全局购物车相关组件(旧版) {% endcomment %}
+{%- assign show_cart_js = true -%}
+{%- if settings.cart_type == 'drawer' and settings.use_new_cart == true -%}
+  {%- assign show_cart_js = false -%}
+{%- endif -%}
+{%- if template == 'cart' -%}
+  {%- assign show_cart_js = true -%}
+{%- endif -%}
+
+{%- if show_cart_js == true -%}
+  <script src="{{ 'cart-drawer.js' | asset_url }}" defer ></script>
+{%- endif -%}
 
 {% comment %} 监听第三方支付次数 {% endcomment %}
- <script src="{{ 'third-party-payment.js' | asset_url }}" defer></script>
+ <script src="{{ 'third-party-payment.js' | asset_url }}" data-cookieconsent="ignore" defer></script>

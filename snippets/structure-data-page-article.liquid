@@ -1,0 +1,86 @@
+{%- comment -%}
+  Page 型故事详情的 Article 结构化数据。
+  仅在 Page 与 Article 开关同时开启，且可见内容具备标题、主图，
+  以及作者或发布时间至少一项时输出。
+{%- endcomment -%}
+{%- liquid
+  assign article_title = article_title | strip
+  assign article_author_name = article_author_name | strip
+  assign article_publish_time = article_publish_time | strip
+  assign article_publish_is_valid = false
+  assign article_publish_iso = blank
+  if article_publish_time != blank
+    assign article_publish_timestamp = article_publish_time | date: '%s'
+    assign article_publish_timestamp_numeric = article_publish_timestamp | plus: 0 | append: ''
+    if article_publish_timestamp == article_publish_timestamp_numeric
+      assign article_publish_iso = article_publish_time | date: '%Y-%m-%d'
+      assign article_publish_is_valid = true
+    endif
+  endif
+  assign output_page_article_schema = false
+
+  if request.page_type == 'page' and settings.enable_page_schema and settings.enable_article_schema
+    if article_title != blank and article_image != blank
+      if article_author_name != blank or article_publish_is_valid
+        assign output_page_article_schema = true
+      endif
+    endif
+  endif
+
+  if output_page_article_schema
+    assign page_schema_id = canonical_url | append: '#webpage'
+    assign page_article_schema_id = canonical_url | append: '#article'
+    assign page_article_description = page_description | strip_html | strip
+
+    assign article_image_width = article_image.width | default: 1920
+    assign article_image_url = article_image | image_url: width: article_image_width
+    assign article_image_url_prefix = article_image_url | slice: 0, 2
+    assign article_image_url_first_character = article_image_url | slice: 0, 1
+    if article_image_url_prefix == '//'
+      assign article_image_url = article_image_url | prepend: 'https:'
+    elsif article_image_url_first_character == '/'
+      assign article_image_url = article_image_url | prepend: request.origin
+    endif
+
+    assign site_url = request.origin | append: routes.root_url
+    assign site_url_last_character = site_url | slice: -1, 1
+    if site_url_last_character != '/'
+      assign site_url = site_url | append: '/'
+    endif
+    assign organization_id = site_url | append: '#organization'
+  endif
+-%}
+
+{% if output_page_article_schema %}
+<script id="page-article-structured-data" type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": {{ page_article_schema_id | json | replace: '\/', '/' }},
+    "headline": {{ article_title | json }},
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": {{ page_schema_id | json | replace: '\/', '/' }}
+    },
+    "url": {{ canonical_url | json | replace: '\/', '/' }},
+    "image": {
+      "@type": "ImageObject",
+      "url": {{ article_image_url | json | replace: '\/', '/' }}{% if article_image.width != blank and article_image.height != blank %},
+      "width": {{ article_image.width | json }},
+      "height": {{ article_image.height | json }}{% endif %}
+    }{% if page_article_description != blank %},
+    "description": {{ page_article_description | json }}{% endif %}{% if article_publish_is_valid %},
+    "datePublished": {{ article_publish_iso | json }}{% endif %}{% if article_author_name != blank %},
+    "author": {
+      "@type": "Person",
+      "name": {{ article_author_name | json }}
+    }{% endif %}{% if include_organization_reference %},
+    "publisher": {
+      "@type": "Organization",
+      "@id": {{ organization_id | json | replace: '\/', '/' }},
+      "name": {{ shop.name | json }},
+      "url": {{ site_url | json | replace: '\/', '/' }}
+    }{% endif %}
+  }
+</script>
+{% endif %}

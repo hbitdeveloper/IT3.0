@@ -1,0 +1,183 @@
+{% comment %} 悬浮 icon {% endcomment %}
+{%- assign fixed_icons = section.blocks | where: 'type', 'fixed_icon' -%}
+{%- assign has_new_customer_plugin = false -%}
+
+{%- if fixed_icons.size > 0 -%}
+  {%- assign filter_icons_str = '' -%}
+  {%- assign full_page_url = request.origin | append: request.path -%}
+
+  {%- for block in fixed_icons -%}
+    {%- if block.settings.icon_type == 'new_customer_plugin' -%}
+      {%- assign has_new_customer_plugin = true -%}
+    {%- endif -%}
+
+    {%- assign all_exclude_page_url_str = block.settings.exclude_page_url -%}
+    {%- assign all_exclude_page_url = all_exclude_page_url_str | split: ',' -%}
+
+    {% comment %} 假设该 block 应该被包含 {% endcomment %}
+    {%- assign should_include = true -%}
+
+    {% comment %} 检查是否应该排除该 block {% endcomment %}
+    {%- if all_exclude_page_url.size > 0 -%}
+      {%- for exclude_url in all_exclude_page_url -%}
+        {%- assign exclude_url_trim = exclude_url | strip -%}
+        {%- if full_page_url contains exclude_url_trim -%}
+          {% comment %} 如果匹配到任何排除 URL，设置为不包含 {% endcomment %}
+          {%- assign should_include = false -%}
+          {% comment %} 找到匹配排除项后退出循环 {% endcomment %}
+          {%- break -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+
+    {% comment %} 将符合条件的 block 添加到过滤数组 {% endcomment %}
+    {%- if should_include -%}
+      {%- assign type_part = 'type:::' | append: block.settings.icon_type | append: ';' -%}
+      {%- assign icon_image = '' -%}
+      {%- if block.settings.icon_image != blank -%}
+        {%- assign icon_image = block.settings.icon_image | image_url: width: 44, height: 44 -%}
+      {%- endif -%}
+      {%- assign image_part = 'image:::' | append: icon_image | append: ';' -%}
+      {%- assign fold_part = 'fold:::' | append: block.settings.icon_fold | append: ';' -%}
+      {%- assign link_part = 'link:::' | append: block.settings.icon_link -%}
+
+      {%- if filter_icons_str == '' -%}
+        {%- assign filter_icons_str = type_part | append: image_part | append: fold_part | append: link_part -%}
+      {%- else -%}
+        {%- assign filter_icons_str = filter_icons_str
+          | append: '^+^'
+          | append: type_part
+          | append: image_part
+          | append: fold_part
+          | append: link_part
+        -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+
+  {%- assign filter_icons = filter_icons_str | split: '^+^' -%}
+  {%- if filter_icons.size > 0 -%}
+    {%- assign pc_bottom_distance = section.settings.pc_bottom_distance -%}
+    {%- assign mb_bottom_distance = section.settings.mb_bottom_distance -%}
+    {%- if template contains 'product' and settings.open_stickyCart == true -%}
+      {%- assign pc_bottom_distance = section.settings.pc_bottom_distance | plus: 60 -%}
+      {%- assign mb_bottom_distance = section.settings.mb_bottom_distance | plus: 135 -%}
+    {%- elsif template contains 'cart' -%}
+      {%- assign mb_bottom_distance = section.settings.mb_bottom_distance | plus: 100 -%}
+    {%- endif -%}
+    {%- render 'fixed-icons', full_icons: fixed_icons, icons: filter_icons, pc_bottom_distance: pc_bottom_distance, mb_bottom_distance: mb_bottom_distance -%}
+
+    {% comment %} 拉新插件 {% endcomment %}
+    {%- if settings.open_new_customer -%}
+      {%- assign initShow = false -%}
+      {%- unless filter_icons_str contains 'type:::new_customer_plugin' and has_new_customer_plugin == true -%}
+        {%- assign initShow = true -%}
+      {%- endunless -%}
+      {% render 'new-customer-pop', initShow: initShow %}
+    {%- endif -%}
+  {%- else -%}
+    {% comment %} 拉新插件 {% endcomment %}
+    {%- if settings.open_new_customer -%}
+      {% render 'new-customer-pop', initShow: true %}
+    {%- endif -%}
+  {%- endif -%}
+{%- else -%}
+  {% comment %} 拉新插件 {% endcomment %}
+  {%- if settings.open_new_customer -%}
+    {% render 'new-customer-pop', initShow: true %}
+  {%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "悬浮 Icons",
+  "enabled_on": {
+    "groups": ["footer"]
+  },
+  "limit": 1,
+  "settings": [
+    {
+      "type": "range",
+      "id": "pc_bottom_distance",
+      "label": "PC端，距离浏览器底部的距离",
+      "default": 56,
+      "min": 20,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "info": "如果商详页开启了【吸底购物车】功能，将会自动加上吸底购物车的高度"
+    },
+    {
+      "type": "range",
+      "id": "mb_bottom_distance",
+      "label": "MB端，距离浏览器底部的距离",
+      "default": 40,
+      "min": 20,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "info": "如果商详页开启了【吸底购物车】功能，将会自动加上吸底购物车的高度"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "fixed_icon",
+      "name": "Fixed Icon",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon_fold",
+          "options": [
+            {
+              "value": "fold",
+              "label": "收纳"
+            },
+            {
+              "value": "unfold",
+              "label": "不收纳"
+            }
+          ],
+          "default": "fold",
+          "label": "是否需要被收纳"
+        },
+        {
+          "type": "select",
+          "id": "icon_type",
+          "options": [
+            {
+              "value": "available",
+              "label": "无障碍"
+            },
+            {
+              "value": "cookiebot",
+              "label": "Cookiebot"
+            },
+            {
+              "value": "zendesk",
+              "label": "Zendesk"
+            },
+            {
+              "value": "new_customer_plugin",
+              "label": "New Customer"
+            },
+            {
+              "value": "link",
+              "label": "链接"
+            }
+          ],
+          "default": "link",
+          "label": "Icon 类型"
+        },
+        { "type": "image_picker", "id": "icon_image", "label": "Icon Image" },
+        { "type": "url", "id": "icon_link", "label": "Icon Link", "visible_if": "{{ block.settings.icon_type == 'link' }}" },
+        { "type": "textarea", "id": "exclude_page_url", "label": "不在哪些页面显示", "info": "用英文\",\"隔开" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "悬浮 Icons"
+    }
+  ],
+}
+{% endschema %}

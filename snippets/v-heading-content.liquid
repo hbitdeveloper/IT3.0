@@ -1,0 +1,87 @@
+
+
+{%- liquid
+  # ===== 文本检测 =====
+  assign has_heading = false
+  if heading != blank or mb_heading != blank
+    assign has_heading = true
+  endif
+  assign has_subheading = false
+  if subheading != blank or mb_subheading != blank
+    assign has_subheading = true
+  endif
+-%}
+
+{%- if has_heading or has_subheading -%}
+  {%- liquid
+    # ===== 字号 class =====
+    assign _heading_class = heading_class | default: 'jds-h2'
+    assign _subheading_class = subheading_class | default: 'jds-h4'
+
+    # ===== 文本处理 =====
+    assign pc_heading_html = heading | default: '' | strip | escape | newline_to_br
+    assign mb_heading_html = mb_heading | default: '' | strip | escape | newline_to_br
+    if mb_heading_html == blank
+      assign mb_heading_html = pc_heading_html
+    endif
+
+    assign pc_subheading_html = subheading | default: '' | strip | escape | newline_to_br
+    assign mb_subheading_html = mb_subheading | default: '' | strip | escape | newline_to_br
+    if mb_subheading_html == blank
+      assign mb_subheading_html = pc_subheading_html
+    endif
+
+    # ===== 对齐 =====
+    assign _pc_align = pc_align | default: 'center'
+    assign _mb_align = mb_align | default: 'center'
+    assign align_class = 'text-' | append: _mb_align | append: ' lg:text-' | append: _pc_align
+
+    # ===== 颜色 =====
+    assign _text_color = text_color | default: '#333333'
+    assign _active_color = active_color | default: '#fd5000'
+
+    # ===== 上下边距 =====
+    assign _padding_top = padding_top | default: 0
+    assign _padding_bottom = padding_bottom | default: 40
+    capture section_padding_style
+      echo '--section-padding-top: ' | append: _padding_top | append: ';'
+      echo '--section-padding-bottom: ' | append: _padding_bottom | append: ';'
+      echo '--section-padding-right: 0;--section-padding-left: 0;'
+    endcapture
+    if mb_padding_type == 'custom'
+      assign _padding_top_mb = padding_top_mb | default: 0
+      assign _padding_bottom_mb = padding_bottom_mb | default: 32
+      capture section_padding_mb_style
+        echo '--section-padding-top-mb: ' | append: _padding_top_mb | append: ';'
+        echo '--section-padding-bottom-mb: ' | append: _padding_bottom_mb | append: ';'
+        echo '--section-padding-right-mb: 0;--section-padding-left-mb: 0;'
+      endcapture
+      assign section_padding_style = section_padding_style | append: section_padding_mb_style
+    endif
+  -%}
+
+  <div
+    class="blocks-heading-content section-padding section-container-lg {{ align_class }}"
+    role="region"
+    aria-label="Text content"
+    style="color: {{ _text_color }};--jds-rte-text-color: {{ _text_color }};--active-color: {{ _active_color }};{{ section_padding_style }}"
+  >
+    {%- if has_heading -%}
+      <h2 class="blocks-text blocks-content-heading hidden lg:block heading {{ _heading_class }}" role="heading" aria-level="2">
+        {{ pc_heading_html }}
+      </h2>
+      <h2 class="blocks-text blocks-content-heading block lg:hidden {{ _heading_class }}" role="heading" aria-level="2">
+        {{ mb_heading_html }}
+      </h2>
+    {%- endif -%}
+
+    {%- if has_subheading -%}
+      <h4 class="blocks-text blocks-content-subheading hidden lg:block {{ _subheading_class }}" role="heading" aria-level="3">
+        {{ pc_subheading_html }}
+      </h4>
+      <h4 class="blocks-text blocks-content-subheading block lg:hidden {{ _subheading_class }}" role="heading" aria-level="3">
+        {{ mb_subheading_html }}
+      </h4>
+    {%- endif -%}
+  </div>
+{%- endif -%}

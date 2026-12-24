@@ -46,42 +46,85 @@
         <div class="text-26 font-500 lg:font-400 text-#666666 lg:a-text-16">
             <a class="text-#666666 article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{settings.article_home}}" href=" {{ routes.root_url }}">{{settings.article_home}}</a> 
             > 
+            {% if settings.article_blog != blank %}
+                <a class="text-#666666 article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{settings.article_blog}}" href="/pages/blogs">{{settings.article_blog}}</a> 
+                > 
+            {% endif %}
             <a class="text-#666666 article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{blog.title}}" href="{% if section.settings.new_jp == true %}/pages/jp-notice{% else %}{{blog.url}}{% endif %}">{{blog.title}}</a> 
         </div>
         <h1 class="text-44 text-#333 font-bold leading-52 my-24 lg:a-text-44 lg:a-leading-52 lg:a-my-24"> {{ article.title }} </h1>
+
+        {%- assign author_metaobject = article.metafields.custom.author -%}
+        {%- assign author_avatar = author_metaobject.value.avatar -%}
+        {%- assign custom_author_name = author_metaobject.value.name -%}
+        {%- if author_avatar != blank or custom_author_name != blank -%}
+            {% if settings.article_show_tags and article.tags.size > 0 and section.settings.new_jp == false %}
+                <div class="tags-list lg:mb-5 mb-4 line-clamp-1 text-[rgba(0,0,0,0.65)] text-sm">
+                {% for tag in article.tags %}
+                        <a class="article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{ tag }}" href="{{ blog.url }}/tagged/{{ tag | handle }}">{{ tag }}</a>
+                            {% unless forloop.last %} &middot; {% endunless %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endif %}
         <div class="lg:flex lg:items-center lg:justify-between lg:a-w-800">
             <div class="text-26 font-500 lg:font-400 text-[#666666] mb-40 lg:a-text-16 lg:mb-0 tag-lh">
                 {% if settings.article_show_date or article.tags.size > 0 or articles.comments_count > 0 %}
-                    {% if settings.article_show_tags and article.tags.size > 0 and section.settings.new_jp == false %}
-                        <div class="tags-list">
-                           {% for tag in article.tags %}
-                                  <a class="text-[#666666] article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{ tag }}" href="{{ blog.url }}/tagged/{{ tag | handle }}">{{ tag }}</a>
-                                    {% unless forloop.last %} &middot; {% endunless %}
-                            {% endfor %}
+                    {%- if author_avatar == blank and custom_author_name == blank -%}
+                        {% if settings.article_show_tags and article.tags.size > 0 and section.settings.new_jp == false %}
+                            <div class="tags-list">
+                            {% for tag in article.tags %}
+                                    <a class="text-[#666666] article-type" target="{% if settings.article_new_blank %}_blank{% else %}_self{% endif %}" title="{{ tag }}" href="{{ blog.url }}/tagged/{{ tag | handle }}">{{ tag }}</a>
+                                        {% unless forloop.last %} &middot; {% endunless %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                    
+                    {%- if author_avatar != blank or custom_author_name != blank -%}
+                        {%- assign author_name = custom_author_name | default: article.author -%}     
+                        <div class="flex items-center">
+                            {%- if author_avatar != blank -%}
+                                <div class="w-12 h-12 rounded-full overflow-hidden mr-3 shrink-0">
+                                    <img class="w-full h-full object-cover" src="{{ author_avatar | image_url: width: 160 }}" alt="{{ author_name | escape }}">
+                                </div>
+                            {%- endif -%}
+                            <div class="flex flex-col justify-center">
+                                {% if author_name %}
+                                    <div class="text-[#242F20] font-semibold text-base un-ja-text line-clamp-1">{{ author_name }}</div>
+                                {% endif %}
+                                <div class="text-[rgba(0,0,0,0.65)] text-sm un-ja-text">
+                                    {% if settings.article_show_date %}
+                                        <span class="article_update !mr-0 un-ja-text">{{ settings.article_published }}:</span>
+                                        {{ article.updated_at | time_tag: format: 'date' }}
+                                    {% endif %}
+                                </div>
+                            </div>
                         </div>
-                    {% endif %}
-                    {% if settings.article_show_comments and article.comments_count > 0 %}
-                        <a class="text-[#666666] article-comments" href="#comments">{{ article.comments_count }} {{ article.comments_count | pluralize: 'comment', 'comments' }}</a> &middot;
-                    {% endif %}
-                    {% if settings.article_show_date %}
-                        <span class="article_update">{{ settings.article_update }}</span>
-                        {{ article.updated_at | time_tag: format: 'date' }}
-                        {%- if section.settings.new_jp == true -%}
-                          {%- assign w = article.updated_at | date: '%w' -%}
-                          {%- case w -%}
-                            {%- when '0' -%}（日）
-                            {%- when '1' -%}（月）
-                            {%- when '2' -%}（火）
-                            {%- when '3' -%}（水）
-                            {%- when '4' -%}（木）
-                            {%- when '5' -%}（金）
-                            {%- when '6' -%}（土）
-                          {%- endcase -%}
-                        {%- endif -%}
-                    {% endif %}
-                    {% if settings.article_show_author %}
-                        <div class="article__author">by {{ article.author }}</div>
-                    {% endif %}
+                    {%- else -%}
+                        {% if settings.article_show_comments and article.comments_count > 0 %}
+                            <a class="text-[#666666] article-comments" href="#comments">{{ article.comments_count }} {{ article.comments_count | pluralize: 'comment', 'comments' }}</a> &middot;
+                        {% endif %}
+                        {% if settings.article_show_date %}
+                            <span class="article_update">{{ settings.article_update }}</span>
+                            {{ article.updated_at | time_tag: format: 'date' }}
+                            {%- if section.settings.new_jp == true -%}
+                              {%- assign w = article.updated_at | date: '%w' -%}
+                              {%- case w -%}
+                                {%- when '0' -%}（日）
+                                {%- when '1' -%}（月）
+                                {%- when '2' -%}（火）
+                                {%- when '3' -%}（水）
+                                {%- when '4' -%}（木）
+                                {%- when '5' -%}（金）
+                                {%- when '6' -%}（土）
+                              {%- endcase -%}
+                            {%- endif -%}
+                        {% endif %}
+                        {% if settings.article_show_author %}
+                            <div class="article__author">by {{ article.author }}</div>
+                        {% endif %}
+                    {%- endif -%}
                 {% endif %}
             </div>
             {%- if settings.article_show_share and section.settings.new_jp == false -%}
@@ -90,32 +133,32 @@
                     <div class="flex">
                         {%- if settings.article_show_share_fb -%}
                             <div class="blog-share blog-share-fb w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#007af8]" data-type="facebook" >
-                                {% render 'icon-facebook', lg: a-text-34 %}
+                                {% render 'icon-facebook', class: "text-52 lg:a-text-34" %}
                             </div>
                         {%- endif -%}
                         {%- if settings.article_show_share_tw -%}
-                            <div class="blog-share blog-share-tw w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#000000]" data-type="twitter">
-                                {% render 'icon-twitter', lg: a-text-34 %}
+                            <div class="blog-share blog-share-tw w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-black" data-type="twitter">
+                                {% render 'icon-twitter', class: "text-52 lg:a-text-34" %}
                             </div>
                         {%- endif -%}
                         {%- if settings.article_show_share_ins -%}
                             <div class="blog-share blog-share-ins w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#f40e66]" data-type="Instagram">
-                                {% render 'icon-instagram', lg: a-text-34 %}
+                                {% render 'icon-instagram', class: "text-52 lg:a-text-34" %}
                             </div>
                         {%- endif -%}
                         {%- if settings.article_show_share_line -%}
                             <div class="blog-share blog-share-line w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#4ac206]" data-type="line">
-                                {% render 'icon-line', lg: a-text-34 %}
+                                {% render 'icon-line', class: "text-52 lg:a-text-34" %}
                             </div>
                         {%- endif -%}
                         {%- if settings.article_show_share_whatsapp -%}
                         <div class="blog-share blog-share-whatsapp w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#45D354]" data-type="whatsapp">
-                            {% render 'icon-whatsapp', lg: a-text-34 %}
+                            {% render 'icon-whatsapp', class: "text-52 lg:a-text-34" %}
                         </div>
                         {%- endif -%}
                         {%- if settings.article_show_share_email -%}
                             <div class="blog-share blog-share-email w-72 h-72 rounded-full bg-[#f5f5f5] flex-center ml-24 lg:a-w-40 lg:a-h-40 lg:a-ml-16 cursor-pointer hover:text-[#fff] hover:bg-[#2296F3]" data-type="email">
-                                {% render 'icon-email', lg: a-text-34 %}
+                                {% render 'icon-email', class: "text-52 lg:a-text-34" %}
                             </div>
                         {%- endif -%}
                     </div>
@@ -139,28 +182,3 @@
     ]
   }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: '{% render ''icon-facebook'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-facebook', lg: a-text-34 %}"
-  position: 5236..5279
-- from: '{% render ''icon-twitter'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-twitter', lg: a-text-34 %}"
-  position: 5675..5717
-- from: '{% render ''icon-instagram'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-instagram', lg: a-text-34 %}"
-  position: 6117..6161
-- from: '{% render ''icon-line'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-line', lg: a-text-34 %}"
-  position: 6558..6597
-- from: '{% render ''icon-whatsapp'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-whatsapp', lg: a-text-34 %}"
-  position: 6998..7041
-- from: '{% render ''icon-email'', class="text-52 lg:a-text-34" %}'
-  to: "{% render 'icon-email', lg: a-text-34 %}"
-  position: 7437..7477
-{% endcomment %}

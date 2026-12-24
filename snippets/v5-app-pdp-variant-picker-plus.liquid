@@ -20,7 +20,7 @@
 
 {% comment %} 变体列表 {% endcomment %}
 {%- unless product.has_only_default_variant -%}
-  <div {{ block.shopify_attributes }} class="section-padding" style="{{ style }}">
+  <div {{ block.shopify_attributes }} class="section-padding v5-app-pdp-variant-picker-plus" style="{{ style }}">
     {% style %}
       .variant-select-color input[type=radio] {
         width: 0;
@@ -28,6 +28,10 @@
         position: absolute;
         overflow: hidden;
         clip: rect(0, 0, 0, 0)
+      }
+      .variant-select-color input[type=radio]:focus-visible + label {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
       }
       .variant-select-color .swatch {
         display: block;
@@ -42,6 +46,18 @@
         border-radius: 50%;
         position: relative;
       }
+      .variant-select-color .swatch.swatch--image {
+        width: 3.125rem;
+        height: 3.125rem;
+        border: none;
+        border-radius: 0;
+      }
+      @media screen and (min-width: 1024px) {
+        .variant-select-color .swatch.swatch--image {
+          width: 5rem;
+          height: 5rem;
+        }
+      }
       .variant-select-color .swatch::after {
         display: block;
         content: '';
@@ -55,6 +71,15 @@
         border-radius: 50%;
         transform: scale(1.2935);
       }
+      .variant-select-color .swatch.swatch--image::after {
+        inset: -5px;
+        transform: none;
+        border-radius: 0;
+        border-color: #C6C7C8;
+      }
+      .variant-select-color .swatch.swatch--image:hover::after {
+        border-color: rgba(0, 0, 0, .4);
+      }
       .variant-select-color .swatch.swatch--unavailable {
         border-style: dashed;
         border-color: #C6C7C8;
@@ -62,6 +87,10 @@
       }
       .variant-select-color input[type=radio]:checked+label .swatch::after {
         border: 1px solid #242F20;
+      }
+      .variant-select-color input[type=radio]:checked+label .swatch.swatch--image::after {
+        border: solid 1px #242F20;
+        box-shadow: inset 0 0 0 0.5px #242F20;
       }
       .variant-select-color label.disabled > * {
         opacity: .4;
@@ -78,6 +107,9 @@
         background-color: #C6C7C8;
         transform: translateX(-50%) rotate(45deg);
       }
+      .variant-select-color label.disabled .swatch.swatch--image::before {
+        display: none;
+      }
 
       .variant-select input[type=radio] {
         width: 0;
@@ -85,6 +117,10 @@
         position: absolute;
         overflow: hidden;
         clip: rect(0, 0, 0, 0)
+      }
+      .variant-select input[type=radio]:focus-visible + label {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
       }
       .variant-select input[type=radio]:checked+label {
         background: #ffffff;
@@ -214,17 +250,34 @@
       data-class-name="{{ price_class_name }}"
       {{ block.shopify_attributes }}
     >
+      {%- assign mark_configuration_group = false -%}
       {%- for option in product.options_with_values -%}
+        {%- capture option_group_marker -%}
+          {%- if option.name == 'Color' -%}
+            data-product-color-group
+            {%- assign mark_configuration_group = true -%}
+          {%- elsif mark_configuration_group -%}
+            data-product-configuration-group
+            {%- assign mark_configuration_group = false -%}
+          {%- endif -%}
+        {%- endcapture -%}
         {%- assign swatch_count = option.values | map: 'swatch' | compact | size -%}
         {%- if swatch_count > 0 -%}
-          <div class="product-form__input flex flex-col gap-y-3.5 lg:gap-y-5">
+          {%- assign has_image_swatch = false -%}
+          {%- for option_value in option.values -%}
+            {%- if option_value.swatch.image -%}
+              {%- assign has_image_swatch = true -%}
+              {%- break -%}
+            {%- endif -%}
+          {%- endfor -%}
+          <div class="product-form__input flex flex-col gap-y-3.5 lg:gap-y-5" role="radiogroup" aria-label="{{ option.name | escape }}" {{ option_group_marker }}>
             <div class="w-full font-semibold text-[#242F20] text-xl lg:text-2xl">{{ option.name }}</div>
-            <div class="w-full flex flex-wrap gap-6 px-1">
+            <div class="w-full flex flex-wrap px-1 py-2 {% if has_image_swatch %}gap-[34px] lg:gap-[26px]{% else %}gap-6{% endif %}">
               {%- for value in option.values -%}
                 {%- liquid
                   assign swatch_focal_point = null
                   if value.swatch.image
-                    assign image_url = value.swatch.image | image_url: width: 50
+                    assign image_url = value.swatch.image | image_url: width: 160
                     assign swatch_value = 'url(' | append: image_url | append: ')'
                     assign swatch_focal_point = value.swatch.image.presentation.focal_point
                   elsif value.swatch.color
@@ -296,31 +349,37 @@
                     data-id="{{ matched_variant.id }}"
                     name="{{ option.name }}"
                     value="{{ value | escape }}"
+                    {% if has_image_swatch %}aria-label="{{ value | escape }}"{% endif %}
                     form="{{ product_form_id }}"
                     corner="{{ matched_variant.metafields.custom.variant_tag | escape }}"
                     {% if option.selected_value == value %} checked {% endif %}
                     {% if option_disabled %} class="disabled" {% endif %}
                   >
                   <label
-                    class="relative cursor-pointer flex flex-col items-center gap-2 lg:min-w-12 {% if option_disabled %} disabled unavailable {% endif %}"
+                    class="cursor-pointer flex flex-col items-center gap-2 lg:min-w-12 {% if option_disabled %} disabled unavailable {% endif %}"
                     for="{{ sectionId }}-{{ option.position }}-{{ forloop.index0 }}"
                   >
                     <span
                       {% if swatch_value %}
-                        class="swatch"
+                        class="swatch{% if has_image_swatch %} swatch--image{% endif %}"
                         style="--swatch--background: {{ swatch_value }};{% if swatch_focal_point %} --swatch-focal-point: {{ swatch_focal_point }};{% endif %}"
                       {% else %}
-                        class="swatch swatch--unavailable"
+                        class="swatch swatch--unavailable{% if has_image_swatch %} swatch--image{% endif %}"
                       {% endif %}
                     ></span>
-                    <span class="font-semibold text-[#242F20] text-sm lg:text-xl">{{ value | escape }}</span>
+                    {%- unless has_image_swatch -%}
+                      <span class="font-semibold text-[#242F20] text-sm lg:text-xl">{{ value | escape }}</span>
+                    {%- endunless -%}
                   </label>
                 </div>
               {%- endfor -%}
             </div>
+            {%- if has_image_swatch -%}
+              <div class="variant-select-color__checked-text w-full font-semibold text-[#242F20] text-sm lg:text-xl">{{ option.selected_value | escape }}</div>
+            {%- endif -%}
           </div>
         {%- else -%}
-          <div class="product-form__input flex flex-col gap-y-3.5 lg:gap-y-5">
+          <div class="product-form__input flex flex-col gap-y-3.5 lg:gap-y-5" {{ option_group_marker }}>
             <div class="flex flex-wrap w-full gap-x-10 gap-y-2 items-center">
               {% comment %} 左侧标题 {% endcomment %}
               <span class="shrink-0 font-semibold text-[#242F20] text-lg lg:text-2xl whitespace-nowrap">
@@ -407,14 +466,16 @@
                   -%}
                   <div class="variant-select-item w-full px-3.5 py-5 {% if variant_right_tag != blank %} {% if variant_tag != blank %} lg:pt-6 {% else %} lg:pt-7 {% endif %} {% else %} lg:pt-6 {% endif %} lg:pb-6 lg:pl-6 lg:pr-2 relative">
                     {%- if variant_right_tag != blank -%}
-                      <span class="absolute right-0 top-[1px] bg-[#FFF0E9] text-primary font-medium text-xs rounded-bl lg:text-base px-2 lg:px-3 py-0.5" style="background-color: {{ variant_right_tag_bg_color | default: '#FFF0E9' }};">{{ variant_right_tag | escape }}</span>
+                      <span class="absolute right-0 top-px bg-[#FFF0E9] text-primary font-medium text-xs rounded-bl lg:text-base px-2 lg:px-3 py-0.5" style="background-color: {{ variant_right_tag_bg_color | default: '#FFF0E9' }};">{{ variant_right_tag | escape }}</span>
                     {%- endif -%}
                     {%- if variant_tag != blank -%}
                       <div class="text-primary font-medium text-xs lg:text-sm">{{ variant_tag | escape }}</div>
                     {%- endif -%}
                     <div class="w-full flex items-start">
                       <h2 class="flex-1 text-[#242F20] font-semibold text-base lg:text-xl">{{- value -}}</h2>
+                      {%- if option_disabled -%}
                       <span class="font-medium pl-5 text-sm leading-6 lg:text-base visually-hidden">{{ 'products.product.sold_out' | t }}</span>
+                      {%- endif -%}
                     </div>
                     <div class="option-{{ price_class_name }} flex gap-x-1 flex-row items-center mt-1" data-product-id="{{ product.id }}" data-variant-id="{{ matched_variant.id }}">
                       {%- assign l_variant = matched_variant -%}
@@ -444,7 +505,7 @@
                       <span class="{{ price_class_name }} text-base lg:text-base text-black font-medium">{{ l_price | money }}</span>
                       <span class="price hidden">{{ l_origin_price | money }}</span>
                       {%- if l_origin_price > l_price -%}
-                        <span class="origin-{{ price_class_name }} flex items-center gap-x-1 text-xs lg:text-base text-[#777] line-through">
+                        <span style="--custom-color:#777;" class="origin-{{ price_class_name }} flex items-center gap-x-1 text-xs lg:text-base text-custom line-through">
                           {%- if msrp != blank -%}
                             <span>{{ msrp | escape }}</span>
                           {%- endif -%}
@@ -470,9 +531,9 @@
               <div class="flex items-start bg-[#F5F5F3] p-4 lg:p-6">
                 <div class="flex-1 flex flex-col pr-4 gap-y-2">
                   <h3 class="text-[#242F20] font-semibold text-sm lg:text-base">{{ block.settings.compare_specs_title | escape }}</h3>
-                  <p class="text-[#565655] text-sm lg:text-base">{{ block.settings.compare_specs_description | newline_to_br }}</p>
+                  <p style="--custom-color: #565655;" class="text-custom text-sm lg:text-base">{{ block.settings.compare_specs_description | newline_to_br }}</p>
                 </div>
-                <button class="w-6 shrink-0 appearance-none bg-transparent text-base un-ja-text" data-product-spu-name="{{ product.title | escape }}" data-compare-specs-btn>
+                <button class="w-6 shrink-0 appearance-none bg-transparent text-base un-ja-text" aria-label="Compare specs for {{ product.title | escape }}" data-product-spu-name="{{ product.title | escape }}" data-compare-specs-btn>
                   <svg class="w-5 h-6 lg:w-6 lg:h-6 shrink-0 un-ja-text" width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="13" cy="13" r="12" stroke="#FD5000" stroke-width="1.5"/>
                     <line x1="13" y1="8" x2="13" y2="18" stroke="#FD5000" stroke-width="1.5"/>
@@ -559,6 +620,7 @@
             this.refreshOptionCaches();
             this.updateOptions();
             this.updateMasterId();
+            this.updateFreeGiftBlock();
             this.updateMedia();
             this.updateOptionPricesForCurrentSelection();
           }
@@ -759,6 +821,8 @@
           onVariantChange(id) {
             this.updateOptions();
             this.updateMasterId(id);
+            this.updateFreeGiftBlock();
+            this.syncColorSwatchText();
             this.toggleAddButton(true);
             this.updateVariantStatuses()
 
@@ -776,6 +840,16 @@
                 this.updateURL();
               });
             }
+          }
+          // 更新 对应v5-app-pdp-free-gift 买赠block 是否展示
+          updateFreeGiftBlock() {
+            // 变体 id 在 JSON 中为数字、dataset 中为字符串，统一转字符串比较
+            const currentVariantId = String(this.currentVariant?.id ?? '')
+            document.querySelectorAll('.v5-app-pdp-free-gift').forEach((block) => {
+              const bindVariantId = block.dataset.bindVariantId
+              // 未绑定变体时，所有变体均展示
+              block.classList.toggle('hidden', !!bindVariantId && bindVariantId !== currentVariantId)
+            })
           }
           // 更新选项
           updateOptions() {
@@ -859,6 +933,10 @@
                 // 变体信息
                 const variants_source = html.getElementById(`variant-radios-${sectionId}`) || html.querySelector('variant-fields');
                 const variants_dom = this;
+                const focusedRadio = document.activeElement;
+                const focusedGroupIndex = focusedRadio?.matches('input[type="radio"]')
+                  ? this.inputWrappers.indexOf(focusedRadio.closest('.product-form__input'))
+                  : -1;
                 if (variants_source) {
                   const source_clone = variants_source.cloneNode(true)
                   // 【已登录】，更新
@@ -874,7 +952,7 @@
                         !source_clone.querySelector(`input[data-id="${item.id}"]`)?.parentElement?.querySelector('.option-{{ price_class_name }} span.origin-{{ price_class_name }}')
                         && item.compare_at_price > item.membership_price
                       ) {
-                        source_clone.querySelector(`input[data-id="${item.id}"]`).parentElement.querySelector('.option-price')?.insertAdjacentHTML(
+                        source_clone.querySelector(`input[data-id="${item.id}"]`)?.parentElement?.querySelector('.option-price')?.insertAdjacentHTML(
                           'beforeend',
                           `<span class="origin-{{ price_class_name }} flex items-center gap-x-1 text-xs lg:text-sm text-black/65 line-through">
                             ${window.pageInfo?.strings?.product?.msrp
@@ -904,6 +982,12 @@
                   this.updateVariantStatuses();
                   this.pruneOptions();
                   this.updateOptionPricesForCurrentSelection();
+                }
+
+                if (focusedGroupIndex >= 0 && !focusedRadio.isConnected && document.activeElement === document.body) {
+                  this.radioInputsByWrapper[focusedGroupIndex]
+                    ?.find(radio => radio.name === focusedRadio.name && radio.checked && !radio.matches(':disabled'))
+                    ?.focus({ preventScroll: true });
                 }
 
                 // 到货提醒
@@ -951,6 +1035,11 @@
               .catch((error) => {
                 if (error?.name === 'AbortError') return
                 console.error(error)
+              })
+              .finally(() => {
+                if (requestToken === this.renderRequestToken) {
+                  this.dispatchEvent(new CustomEvent('pdpVariantOptionsUpdated', { bubbles: true }));
+                }
               });
           }
           // 更新variant id input
@@ -961,7 +1050,6 @@
               input.value = this.currentVariant.id;
               input.setAttribute("data-sku", this.currentVariant.sku)
               input.setAttribute("data-sku-title", this.currentVariant.title)
-              input.setAttribute("data-tax-free-popup", this.currentVariant.open_tax_free_popup_before_buy)
               input.dispatchEvent(new Event('change', { bubbles: true }));
             });
           }
@@ -1075,6 +1163,16 @@
               }
             });
           }
+          // 图片色块组选中的颜色名单独占一行显示（可多行），不参与色块排布
+          syncColorSwatchText() {
+            this.inputWrappers.forEach((wrapper) => {
+              const textEl = wrapper.querySelector('.variant-select-color__checked-text')
+              if (!textEl) return
+              const checked = wrapper.querySelector('.variant-select-color input[type="radio"]:checked')
+              textEl.hidden = !checked
+              if (checked) textEl.textContent = checked.value
+            })
+          }
           syncQuantityInputFromVariantHtml(html) {
             const quantityInput = this.quantityComponent || this.productInfoWrapper?.querySelector('quantity-input[data-v5-app-pdp-quantity]')
             const sourceQuantityInput = html.querySelector('quantity-input[data-v5-app-pdp-quantity]')
@@ -1174,7 +1272,7 @@
             const member = window.productMemberPriceInfo?.find(item => item.id.toString() === this.currentVariant.id.toString())
             const showAutoDiscount = sticky.dataset.displayAutoDiscountPriceInStickyCart === 'true'
             const isDiy = sticky.hasAttribute('is-diy')
-            const hasPriceInfo = sticky.hasAttribute('show-price-info')
+            const stickyCartBgStyle = sticky.getAttribute('sticky_cart_bg_style') || 'dark'
             const compared = member ? (showAutoDiscount ? member.membership_price < member.price : member.membership_price < member.shopify_price) : false
             const finalPrice = compared ? member.membership_price : (showAutoDiscount ? this.currentVariant.price : this.currentVariant.shopify_price)
             const compareAt = compared ? member.compare_at_price : this.currentVariant.compare_at_price
@@ -1210,20 +1308,17 @@
 
             // 按钮文案
             const btn = sticky.querySelector('#sticky_addToCart')
-            if (btn?.querySelector('span')) {
-              const p = formatMoney(finalPrice)
-              btn.querySelector('span').textContent = !isDiy && !hasPriceInfo
-                ? p + ' ' + (window.pageInfo?.strings?.product?.inCart || '')
-                : window.pageInfo?.strings?.product?.addToCart || ''
+            if (btn) {
+              btn.textContent = window.pageInfo?.strings?.product?.addToCart || ''
             }
 
             // 变体标题
             const vt = sticky.querySelector('.variant-title')
             if (vt) {
               const tag = this.currentVariant.variant_tag
-                ? '<span class="hidden lg:flex items-center justify-center bg-white text-[#242F20] font-semibold lg:text-base leading-[1.75rem] px-2 lg:px-3">' + this.currentVariant.variant_tag + '</span>'
+                ? `<span class="hidden lg:flex items-center justify-center ${stickyCartBgStyle === 'light' ? 'bg-[#242F20] text-white' : 'bg-white text-[#242F20]'} font-semibold lg:text-base leading-[1.75rem] px-2 lg:px-3">` + this.currentVariant.variant_tag + '</span>'
                 : ''
-              vt.innerHTML = tag + '<span class="flex-1 text-white font-semibold text-overflow-1">' + this.currentVariant.title + '</span>'
+              vt.innerHTML = tag + '<span class="flex-1 ' + (stickyCartBgStyle === 'light' ? 'text-[#242F20]' : 'text-white') + ' font-semibold text-overflow-1">' + this.currentVariant.title + '</span>'
             }
 
             // 下拉 active
@@ -1250,7 +1345,11 @@
                 const addBtn = sticky.querySelector('#sticky_addToCart')
                 if (addBtn) {
                   addBtn.setAttribute('disabled', 'disabled')
-                  addBtn.querySelector('span').textContent = window.pageInfo?.strings?.product?.soldOut || ''
+                  addBtn.textContent = window.pageInfo?.strings?.product?.soldOut || ''
+                }
+                const buyNowBtn = sticky.querySelector('#sticky_buyNow')
+                if (buyNowBtn) {
+                  buyNowBtn.setAttribute('disabled', 'disabled')
                 }
               }
             } else {
@@ -1258,6 +1357,8 @@
               if (shortageDom) shortageDom.classList.add('!hidden')
               const addBtn = sticky.querySelector('#sticky_addToCart')
               if (addBtn) addBtn.removeAttribute('disabled')
+              const buyNowBtn = sticky.querySelector('#sticky_buyNow')
+              if (buyNowBtn) buyNowBtn.removeAttribute('disabled')
             }
           }
           // 更新结算小结价格（plus 版购买按钮的会员价）

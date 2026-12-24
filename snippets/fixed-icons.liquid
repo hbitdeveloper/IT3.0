@@ -1,383 +1,606 @@
-<link
-    id="ModelViewerStyle"
-    rel="stylesheet"
-    href="{{ 'fixed-icons.css' | asset_url }}"
-    media="print"
-    onload="this.media='all'"
->
-
 {% assign all_types = '' %}
 {% for block in full_icons %}
-    {% if all_types == '' %}
-        {% assign all_types = block.settings.icon_type %}
-    {% else %}
-        {% assign all_types = all_types | append: ',' | append: block.settings.icon_type %}
-    {% endif %}
+  {% if all_types == '' %}
+    {% assign all_types = block.settings.icon_type %}
+  {% else %}
+    {% assign all_types = all_types | append: ',' | append: block.settings.icon_type %}
+  {% endif %}
 {% endfor %}
 
-{% assign threeIcons = icons | slice: 0, 3 | reverse %}
-<section
-    class="hidden"
-    id="fixed-icons"
-    data-icon-size="{{ icons.size }}"
-    data-three-icons="{{ threeIcons.size }}"
-    data-all-types="{{ all_types }}"
-    style="--fixed-icons-z-index:{{ settings.fixed_icons_z_index | default: 2000 }}"
+{% assign fixed_icon_size_class = 'w-10 h-10 lg:w-11 lg:h-11' %}
+{% assign fixed_icon_base_class = 'relative block shrink-0 cursor-pointer appearance-none rounded-full border-0 p-0 bg-center bg-cover bg-no-repeat shadow-[0_2px_8px_0_rgba(0,0,0,0.1)]' %}
+{% assign fixed_icon_button_class = fixed_icon_base_class | append: ' ' | append: fixed_icon_size_class | append: ' transition-transform duration-300' %}
+{% assign fixed_icon_static_class = fixed_icon_base_class | append: ' ' | append: fixed_icon_size_class %}
+{% comment %} 收纳按钮初始为胶囊形（w-14 > h-10），展开后切为正圆形（w-10 = h-10）{% endcomment %}
+{% assign fixed_icon_toggle_class = fixed_icon_base_class | append: ' flex items-center justify-center bg-white text-black opacity-50 hover:opacity-100 transition-all duration-300 w-[3.25rem] h-10 lg:w-[4.25rem] lg:h-11 -mr-3 lg:-mr-6 rounded-r-none' %}
+
+<div
+  class=""
+  id="fixed-icons"
+  tabindex="-1"
+  data-icon-size="{{ icons.size }}"
+  data-all-types="{{ all_types }}"
+  style="--fixed-icons-z-index:{{ settings.fixed_icons_z_index | default: 2000 }};--pc-bottom-distance:{{ pc_bottom_distance | default: 56 | divided_by: 16.0 | append: 'rem'}};--mb-bottom-distance:{{ mb_bottom_distance | default: 40 | divided_by: 16.0 | append: 'rem'}};"
 >
-    <div
-        class="
-            flex flex-col fixed right-16 bottom-300 gap-y-32
-            lg:j-right-32 lg:j-bottom-80 lg:j-gap-y-24
-            xl:a-right-32 xl:a-bottom-80 xl:a-gap-y-24
-        "
-        style="z-index:{{ settings.fixed_icons_z_index | default: 2000 }}"
-    >
-        {% comment %} 更多 {% endcomment %}
-        {% if icons.size > 3 %}
-            {% assign moreIcons = icons | slice: 3, icons.size | reverse %}
-            <div class="base-fixed-icon more-icon-wrap flex relative" data-more-icon-wrap>
-                <button aria-label="more" class="base-fixed-icon more-icon" data-more-icon></button>
-                <div
-                    class="
-                        invisible absolute left-0 opacity-0 z-[1999] flex flex-col transition-all duration-300 w-[44px]
-                        bottom-120 gap-y-32 translate-y-44
-                        lg:j-bottom-68 lg:j-gap-y-24 lg:j-translate-y-44
-                        xl:a-bottom-68 xl:a-gap-y-24 xl:a-translate-y-44
-                    "
-                    data-more-icon-items
-                >
-                    {% for icon_str in moreIcons %}
-                        {% assign icon_array = icon_str | split: ';' %}
-                        {% assign icon_type = '' %}
-                        {% assign icon_image = '' %}
-                        {% assign icon_tips = '' %}
-                        {% assign icon_link = '' %}
-                        {% for icon in icon_array %}
-                            {% assign key_value = icon | split: ':::' %}
-                            {% case key_value[0] %}
-                                {% when 'type' %}
-                                    {% assign icon_type = key_value[1] %}
-                                {% when 'image' %}
-                                    {% assign icon_image = key_value[1] %}
-                                {% when 'tips' %}
-                                    {% assign icon_tips = key_value[1] | escape %}
-                                {% when 'link' %}
-                                    {% assign icon_link = key_value[1] %}
-                            {% endcase %}
-                        {% endfor %}
-                        <button
-                            aria-label="icon button"
-                            class="base-fixed-icon relative z-[2000]"
-                            data-type="{{ icon_type }}"
-                            data-link="{{ icon_link }}"
-                            data-fixed-icon
-                            data-more-icon-item
-                            {% if icon_image != blank %}
-                                style="background-image:url({{ icon_image }});background-repeat:no-repeat;background-position:center;background-size:cover;"
-                            {% endif %}
-                        >
-                            {% if icon_tips != blank %}
-                                <div class="fixed-icon-tips">
-                                    <span class="font-semibold text-#333 line-clamp-2">{{ icon_tips }}</span>
-                                </div>
-                            {% endif %}
-                        </button>
-                    {% endfor %}
-                </div>
-            </div>
+  <div
+    class="
+      fixed bottom-[var(--mb-bottom-distance)] right-3 z-[var(--fixed-icons-z-index)] flex flex-col items-end gap-y-3
+      lg:bottom-[var(--pc-bottom-distance)] lg:right-6 lg:gap-y-4
+    "
+  >
+    {% comment %} 按配置拆分“始终显示”与“需要收纳”的图标 {% endcomment %}
+    {% assign visible_icons_str = '' %}
+    {% assign folded_icons_str = '' %}
+    {% for icon_str in icons %}
+      {% assign icon_array = icon_str | split: ';' %}
+      {% assign icon_fold = 'unfold' %}
+      {% for icon in icon_array %}
+        {% assign key_value = icon | split: ':::' %}
+        {% case key_value[0] %}
+          {% when 'fold' %}
+            {% assign icon_fold = key_value[1] | default: 'unfold' %}
+        {% endcase %}
+      {% endfor %}
+      {% if icon_fold == 'fold' %}
+        {% if folded_icons_str == '' %}
+          {% assign folded_icons_str = icon_str %}
+        {% else %}
+          {% assign folded_icons_str = folded_icons_str | append: '^+^' | append: icon_str %}
         {% endif %}
+      {% else %}
+        {% if visible_icons_str == '' %}
+          {% assign visible_icons_str = icon_str %}
+        {% else %}
+          {% assign visible_icons_str = visible_icons_str | append: '^+^' | append: icon_str %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
 
-        {% for icon_str in threeIcons %}
-            {% assign icon_array = icon_str | split: ';' %}
-            {% assign icon_type = '' %}
-            {% assign icon_image = '' %}
-            {% assign icon_tips = '' %}
-            {% assign icon_link = '' %}
-            {% for icon in icon_array %}
-                {% assign key_value = icon | split: ':::' %}
-                {% case key_value[0] %}
-                    {% when 'type' %}
-                        {% assign icon_type = key_value[1] %}
-                    {% when 'image' %}
-                        {% assign icon_image = key_value[1] %}
-                    {% when 'tips' %}
-                        {% assign icon_tips = key_value[1] | escape %}
-                    {% when 'link' %}
-                        {% assign icon_link = key_value[1] %}
-                {% endcase %}
-            {% endfor %}
-            <button
-                aria-label="icon button"
-                class="base-fixed-icon relative"
-                data-type="{{ icon_type }}"
-                data-link="{{ icon_link }}"
-                data-fixed-icon
-                data-index="{{ forloop.index0 }}"
-                {% if icon_image != blank %}
-                    style="background-image:url({{ icon_image }});background-repeat:no-repeat;background-position:center;background-size:cover;"
-                {% endif %}
-            >
-                {% if icon_tips != blank %}
-                    <div class="fixed-icon-tips">
-                        <span class="font-semibold text-#333 line-clamp-2">{{ icon_tips }}</span>
-                    </div>
-                {% endif %}
-            </button>
+    {% comment %} 收纳图标容器 + 收纳按钮：仅当存在“需收纳”的图标时渲染（容器在上、按钮在下） {% endcomment %}
+    {% if folded_icons_str != '' %}
+      {% comment %} 收纳按钮：位于收纳图标容器下方；仅翻转内部 SVG（180°）表示展开/收起，按钮本身不位移 {% endcomment %}
+      <button
+        class="{{ fixed_icon_toggle_class }}"
+        data-fold-toggle
+        aria-label="Toggle icons"
+        aria-expanded="false"
+      >
+        {% comment %} 箭头始终锁定在左侧“圆形区域”（w-10/lg:w-11）的正中，而非整条 icon 的中间 {% endcomment %}
+        <span class="absolute inset-y-0 left-0 flex w-10 items-center justify-center lg:w-11">
+          <svg
+            data-fold-svg
+            class="block origin-center transition-transform duration-300 ease-out"
+            width="8"
+            height="14"
+            viewBox="0 0 8 14"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path d="M6.37998 12.1L1.09998 6.59907L6.37998 1.09998" stroke="#242F20" stroke-width="2.2" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </button>
+
+      {% comment %} 收纳图标容器：常规文档流，位于收纳按钮上方；折叠时 display:none 避免占位产生多余间隙；展开时不改变高度，仅图标自右侧横向滑入并淡入 {% endcomment %}
+      <div
+        class="flex flex-col gap-y-3 lg:gap-y-4"
+        data-folded-icons
+        style="display: none; order: -1;"
+      >
+        {% assign folded_icons = folded_icons_str | split: '^+^' %}
+        {% for icon_str in folded_icons %}
+          {% assign icon_array = icon_str | split: ';' %}
+          {% assign icon_type = '' %}
+          {% assign icon_image = '' %}
+          {% assign icon_link = '' %}
+          {% for icon in icon_array %}
+            {% assign key_value = icon | split: ':::' %}
+            {% case key_value[0] %}
+              {% when 'type' %}
+                {% assign icon_type = key_value[1] %}
+              {% when 'image' %}
+                {% assign icon_image = key_value[1] %}
+              {% when 'link' %}
+                {% assign icon_link = key_value[1] %}
+            {% endcase %}
+          {% endfor %}
+          {% comment %} 无障碍：纯背景图按钮需按类型提供可访问名称 {% endcomment %}
+          {% case icon_type %}
+            {% when 'available' %}
+              {% assign icon_label = 'Accessibility tools' %}
+            {% when 'zendesk', 'customer_service' %}
+              {% assign icon_label = 'Customer service chat' %}
+            {% when 'new_customer_plugin' %}
+              {% assign icon_label = 'New customer offer' %}
+            {% else %}
+              {% assign icon_label = 'Open link' %}
+          {% endcase %}
+          <button
+            class="{{ fixed_icon_base_class }} {{ fixed_icon_size_class }} transition-all duration-300 ease-out translate-x-full opacity-0"
+            aria-label="{{ icon_label }}"
+            data-type="{{ icon_type }}"
+            data-link="{{ icon_link }}"
+            data-fixed-icon
+            data-folded-icon
+            {% if icon_image != blank %}
+              style="background-color:white;background-image:url({{ icon_image }});background-repeat:no-repeat;background-position:center;background-size:cover;"
+            {% endif %}
+          ></button>
         {% endfor %}
+      </div>
+    {% endif %}
 
-        {% comment %} 返回按钮 {% endcomment %}
-        <button id="go-back-top" class="base-fixed-icon go-back-icon hidden invisible relative opacity-0 transition-all duration-300" data-go-back-icon></button>
-    </div>
-</section>
+    {% comment %} 始终显示的图标（不收纳），永远在收纳图标的下方 {% endcomment %}
+    {% if visible_icons_str != '' %}
+      {% assign visible_icons = visible_icons_str | split: '^+^' %}
+      {% for icon_str in visible_icons %}
+        {% assign icon_array = icon_str | split: ';' %}
+        {% assign icon_type = '' %}
+        {% assign icon_image = '' %}
+        {% assign icon_link = '' %}
+        {% for icon in icon_array %}
+          {% assign key_value = icon | split: ':::' %}
+          {% case key_value[0] %}
+            {% when 'type' %}
+              {% assign icon_type = key_value[1] %}
+            {% when 'image' %}
+              {% assign icon_image = key_value[1] %}
+            {% when 'link' %}
+              {% assign icon_link = key_value[1] %}
+          {% endcase %}
+        {% endfor %}
+        {% comment %} 无障碍：纯背景图按钮需按类型提供可访问名称 {% endcomment %}
+        {% case icon_type %}
+          {% when 'available' %}
+            {% assign icon_label = 'Accessibility tools' %}
+          {% when 'zendesk', 'customer_service' %}
+            {% assign icon_label = 'Customer service chat' %}
+          {% when 'new_customer_plugin' %}
+            {% assign icon_label = 'New customer offer' %}
+          {% else %}
+            {% assign icon_label = 'Open link' %}
+        {% endcase %}
+        <button
+          class="{{ fixed_icon_button_class }}{% if icon_type == 'zendesk' or icon_type == 'available' %} opacity-0 pointer-events-none{% endif %}"
+          aria-label="{{ icon_label }}"
+          data-type="{{ icon_type }}"
+          data-link="{{ icon_link }}"
+          data-fixed-icon
+          data-index="{{ forloop.index0 }}"
+          {% if icon_type == 'zendesk' or icon_type == 'available' %}
+          {% endif %}
+          {% if icon_image != blank %}
+            style="background-color:white;background-image:url({{ icon_image }});background-repeat:no-repeat;background-position:center;background-size:cover;"
+          {% endif %}
+        ></button>
+      {% endfor %}
+    {% endif %}
+
+    {% comment %} 返回顶部：预留位置（不使用 hidden，避免显隐时布局跳动），滚动超过阈值后显现 {% endcomment %}
+    <button
+      id="go-back-top"
+      class="{{ fixed_icon_static_class }} invisible opacity-0 flex items-center justify-center bg-white"
+      data-go-back-icon
+      aria-label="back top"
+    >
+      <svg width="16" height="18" viewBox="0 0 16 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2.052 9.31573L7.92937 3.43909L13.8053 9.31573" stroke="#242F20" stroke-width="1.936" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M7.92871 4.69836L7.92871 16.8714" stroke="#242F20" stroke-width="1.936" stroke-miterlimit="10" stroke-linecap="round"/>
+        <line x1="0.88" y1="0.88001" x2="14.9776" y2="0.88001" stroke="#242F20" stroke-width="1.76" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+</div>
 
 <script type="module">
-class FixedIcon {
-  constructor() {
-    const fixedIconsWrap = document.querySelector('#fixed-icons')
-    this.fixedIcons = document.querySelectorAll('[data-fixed-icon]')
-    this.moreIconWrap = document.querySelector('[data-more-icon-wrap]')
-    this.goBackTop = document.querySelector('[data-go-back-icon]')
+  class FixedIcon {
+    constructor() {
+      this.fixedIconsWrap = document.querySelector('#fixed-icons');
+      this.fixedIcons = document.querySelectorAll('[data-fixed-icon]');
+      this.goBackTop = document.querySelector('[data-go-back-icon]');
+      this.foldToggle = document.querySelector('[data-fold-toggle]');
+      this.foldedIcons = document.querySelector('[data-folded-icons]');
+      this.isV4Header = Boolean(document.querySelector('#shopify-section-header-new jky-header'));
 
-    this.iconSize = fixedIconsWrap?.dataset?.iconSize
-    this.threeIconSize = fixedIconsWrap?.dataset?.threeIcons
+      this.iconSize = this.fixedIconsWrap?.dataset?.iconSize;
 
-    // 所有配置的类型
-    this.allTypes = fixedIconsWrap?.dataset?.allTypes?.split(',')
+      // 所有配置的类型
+      this.allTypes = this.fixedIconsWrap?.dataset?.allTypes?.split(',') || [];
 
-    // 是否配置了 拉新、红包、聊天
-    this.typeArray = []
-    this.fixedIcons.forEach(item => this.typeArray.push(item.dataset.type))
+      // 是否配置了 拉新、红包、聊天
+      this.typeArray = [];
+      this.fixedIcons.forEach((item) => this.typeArray.push(item.dataset.type));
+      this.hasZendeskIcon = this.typeArray.includes('zendesk') || this.allTypes.includes('zendesk');
 
-    if (this.iconSize > 0) {
-      setTimeout(() => {
-        document.getElementById('fixed-icons').style.display = 'block'
-      }, 2000)
+      // 收集需延迟显示的图标（zendesk / 无障碍 available，排除折叠图标避免与收纳动画冲突），初始在 Liquid 中隐藏
+      this.deferredIcons = Array.from(this.fixedIcons).filter((el) => {
+        const t = el.dataset.type;
+        return (t === 'zendesk' || t === 'available') && !el.hasAttribute('data-folded-icon');
+      });
+      this.deferredTimer = null;
+      this.zendeskLauncherObserver = null;
+      this.cookiebotWidgetObserver = null;
+      this.cookiebotWidgetTimer = null;
 
-      this.init()
-      this.initGoBack()
+      // 哪个图标的依赖脚本就绪，哪个就显示（轮询，带超时兜底）
+      if (this.deferredIcons.length) this.revealReadyIcons();
+
+      if (this.iconSize > 0) {
+        this.init();
+        this.initGoBack();
+      }
+
+      if (this.foldToggle && this.foldedIcons) {
+        this.initFoldEvent();
+      }
     }
 
-    if (this.moreIconWrap) {
-      this.initMoreEvent()
+    // 各类型图标依赖的脚本/全局是否就绪；未列出的类型视为无依赖，立即可用
+    iconReady(type) {
+      switch (type) {
+        case 'zendesk':
+        case 'customer_service':
+          return typeof (window.zE || window.zEmbed) === 'function';
+        case 'available':
+          return !!window.iconInstance;
+        default:
+          return true;
+      }
     }
-  }
-  init() {
-    // 显示新的 返回顶部
-    this.goBackTop.classList.remove('hidden')
-    // 删除旧的 返回顶部
-    const backTopDOM = document.querySelector('#back-top')
-    backTopDOM?.parentElement?.removeChild(backTopDOM)
 
+    restoreCustomerIconFocus() {
+      requestAnimationFrame(() => {
+        if (document.getElementById('new-customer-pop')?.classList.contains('active')) return;
+        const trigger = this.customerOpener;
+        this.customerOpener = null;
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      });
+    }
 
-    this.fixedIcons.forEach(it => {
-      // 如果配置了 zendesk 客服聊天插件，则隐藏默认的
-      if (
-        (this.typeArray.includes('customer_service') || this.allTypes.includes('customer_service'))
-        && window.zE
-      ) {
-        window.zE('messenger', 'hide')
+    // 轮询：哪个图标的依赖就绪就揭开哪个；超时（约 10s）仍不可用也兜底显示，避免永久隐藏
+    revealReadyIcons(tries = 0) {
+      const MAX_TRIES = 100;
+      this.deferredIcons = this.deferredIcons.filter((el) => {
+        if (this.iconReady(el.dataset.type) || tries >= MAX_TRIES) {
+          el.classList.remove('opacity-0', 'pointer-events-none');
+          return false;
+        }
+        return true;
+      });
+      if (this.deferredIcons.length) {
+        clearTimeout(this.deferredTimer);
+        this.deferredTimer = setTimeout(() => this.revealReadyIcons(tries + 1), 100);
+      }
+    }
+
+    init() {
+      // 显示新的 返回顶部（已改为占位保留，这里仅移除历史 hidden，幂等）
+      this.goBackTop?.classList.remove('hidden');
+
+      // 删除旧的 返回顶部
+      const backTopDOM = document.querySelector('#back-top-icon');
+      backTopDOM?.parentElement?.removeChild(backTopDOM);
+
+      if (this.hasZendeskIcon) {
+        this.initZendeskIcon();
+      }
+
+      this.fixedIcons.forEach((it) => {
+        // 点击事件
+        it.onclick = () => {
+          const { type, link } = it.dataset;
+
+          // 无障碍插件：打开无障碍弹窗
+          if (type === 'available') {
+            window.iconInstance?.toggleWidget?.();
+            return;
+          }
+
+          // cookiebot
+          if (type === 'cookiebot') {
+            this.openCookiebotWidget();
+            return;
+          }
+
+          // 如果是拉新插件
+          if (type === 'new_customer_plugin') {
+            if (this.isV4Header) this.customerOpener = it;
+            window.customerPlugin?.iconClick?.();
+          } else if (type === 'zendesk' || type === 'customer_service') {
+            // zendesk 客服聊天插件，显示并打开
+            if (window.zE) {
+              if (this.isV4Header) this.zendeskOpener = it;
+              window.zE('messenger', 'show');
+              window.zE('messenger', 'open');
+            }
+          } else if (link) {
+            window.open(link, '_blank');
+          }
+        };
+      });
+    }
+
+    initZendeskIcon() {
+      if (window.zE) {
+        window.zE('messenger', 'hide');
         window.zE('messenger:on', 'close', () => {
           setTimeout(() => {
-            window.zE('messenger', 'hide')
-          }, 300)
-        })
+            window.zE?.('messenger', 'hide');
+            this.hideZendeskIcon();
+            const trigger = this.zendeskOpener;
+            this.zendeskOpener = null;
+            if (trigger?.isConnected && (document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME')) trigger.focus({ preventScroll: true });
+          }, 300);
+        });
       }
 
-      // Zipchat 客服聊天插件
-      if (it.dataset.type === 'customer_service_zipchat') {
-        const { index, } = it.dataset
-        // 只兼容配置在前3的位置
-        if (index > 2) return
-
-        // 按钮
-        const chatBtn = document.querySelector('[id^="widget-chat-button-"]')
-        if (chatBtn) {
-          it.style.background = 'transparent'
-          chatBtn.parentElement.classList.add('base-fixed-icon', '!right-16', '!lg:j-right-32', '!xl:a-right-32')
-
-          if (
-            (this.threeIconSize == 1 && index == 0) ||
-            (this.threeIconSize == 2 && index == 1) ||
-            (this.threeIconSize == 3 && index == 2)
-          ) {
-            chatBtn.parentElement.classList.add('!bottom-412', '!lg:j-bottom-148', '!xl:a-bottom-148')
-          }
-          if (
-            (this.threeIconSize == 2 && index == 0) ||
-            (this.threeIconSize == 3 && index == 1)
-          ) {
-            chatBtn.parentElement.classList.add('!z-2000', '!bottom-524', '!lg:j-bottom-216', '!xl:a-bottom-216')
-          }
-          if (this.threeIconSize == 3 && index == 0) {
-            chatBtn.parentElement.classList.add('!z-2000', '!bottom-636', '!lg:j-bottom-284', '!xl:a-bottom-284')
-          }
-
-          // 兼容 zipchat 提示
-          const tipsDOM = it.querySelector('.fixed-icon-tips')
-          if (tipsDOM) {
-            chatBtn.addEventListener('mouseenter', () => tipsDOM.classList.add('active'))
-            chatBtn.addEventListener('mouseleave', () => tipsDOM.classList.remove('active'))
-          }
+      // 预热：在用户点击前先把 Messenger 资源加载好，
+      // 否则首次 show 才去 CDN 下载面板，网速慢时点击后延迟明显。
+      // pointerenter 覆盖桌面悬停；pointerdown 覆盖触摸/极快点击（均早于 click）。
+      let warmed = false;
+      const warmUp = () => {
+        if (warmed || typeof window.zE !== 'function') return;
+        warmed = true;
+        window.zE('messenger', 'show');
+        window.zE('messenger', 'hide');
+        this.fixedIcons.forEach((it) => {
+          it.removeEventListener('pointerenter', warmUp);
+          it.removeEventListener('pointerdown', warmUp);
+          it.removeEventListener('focus', warmUp);
+        });
+      };
+      this.fixedIcons.forEach((it) => {
+        const { type } = it.dataset;
+        if (type === 'zendesk' || type === 'customer_service') {
+          it.addEventListener('pointerenter', warmUp);
+          it.addEventListener('pointerdown', warmUp);
+          if (!this.isV4Header) it.addEventListener('focus', warmUp);
         }
-      }
+      });
 
-      // 点击事件
-      it.onclick = () => {
-        const { type, link } = it.dataset
-
-        // 如果是拉新插件
-        if (type === 'new_customer_plugin') {
-          window.customerPlugin?.iconClick?.()
-        }
-        else if (type === 'customer_service') {
-          // zendesk 客服聊天插件，显示并打开
-          if (window.zE) {
-            window.zE('messenger', 'show')
-            window.zE('messenger', 'open')
-          }
-        }
-        else if (link) {
-          window.open(link, '_blank')
-        }
-      }
-
-      const tipsDOM = it.querySelector('.fixed-icon-tips')
-      if (tipsDOM) {
-        it.addEventListener('mouseenter', () => tipsDOM.classList.add('active'))
-        it.addEventListener('mouseleave', () => tipsDOM.classList.remove('active'))
-      }
-    })
-  }
-  initMoreEvent() {
-    const moreIcon = document.querySelector('[data-more-icon]')
-    const moreIconitems = document.querySelector('[data-more-icon-items]')
-
-    // 更新更多 icon 显示
-    const updatemoreIconsDisplay = () => {
-      const count = moreIcon.dataset.click
-      if (count % 2) {
-        moreIconitems.classList.add('active-more-icon')
-        moreIconitems.classList.remove('invisible')
-      } else {
-        moreIconitems.classList.remove('active-more-icon')
-        moreIconitems.classList.add('invisible')
-      }
+      this.hideZendeskIcon();
+      this.watchZendeskIcon();
     }
 
-    // 记录点击次数
-    let clickCount = 0
+    hideZendeskIcon() {
+      const zendeskIcon = document.querySelector('#zendesk-icon');
+      if (!zendeskIcon) return false;
 
-    // hover事件
-    this.moreIconWrap.addEventListener('mouseenter', () => {
-      if (this.moreIconWrap.classList.contains('more-icon-wrap')) {
-        this.moreIconWrap.classList.remove('more-icon-wrap')
-      }
-
-      moreIconitems.classList.add('active-more-icon')
-      moreIconitems.classList.remove('invisible')
-    })
-
-
-    this.moreIconWrap.addEventListener('mouseleave', updatemoreIconsDisplay)
-
-    // 点击事件
-    moreIcon.addEventListener('click', () => {
-      moreIcon.setAttribute('data-click', ++clickCount)
-
-      updatemoreIconsDisplay()
-    })
-  }
-  // 返回顶部
-  initGoBack() {
-    const distance = 600
-    const goBackTopEl = document.getElementById('go-back-top')
-
-    const getScrollTop = () =>
-      window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0
-
-    const updateGoBackTopDisplay = () => {
-      if (!goBackTopEl) return
-      if (getScrollTop() > distance) {
-        goBackTopEl.style.opacity = 1
-        goBackTopEl.style.visibility = 'visible'
-      } else {
-        goBackTopEl.style.opacity = 0
-        goBackTopEl.style.visibility = 'hidden'
-      }
+      {% comment %} Zendesk 默认 launcher 可能晚于主题脚本插入，这里直接以内联样式兜底隐藏 {% endcomment %}
+      zendeskIcon.classList?.add?.('!hidden');
+      zendeskIcon.style?.setProperty?.('display', 'none', 'important');
+      zendeskIcon.style?.setProperty?.('opacity', '0', 'important');
+      zendeskIcon.style?.setProperty?.('pointer-events', 'none', 'important');
+      return true;
     }
 
-    let scrollTicking = false
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (scrollTicking) return
-        scrollTicking = true
-        requestAnimationFrame(() => {
-          updateGoBackTopDisplay()
-          scrollTicking = false
-        })
-      },
-      { passive: true }
-    )
+    watchZendeskIcon() {
+      if (this.hideZendeskIcon()) {
+        this.stopZendeskLauncherObserver();
+        return;
+      }
 
-    window.goBackTopStatus = false; // 全局返回顶部状态位
-    if (goBackTopEl) {
-      goBackTopEl.onclick = (e) => {
-        e?.preventDefault?.()
+      this.startZendeskLauncherObserver();
+    }
 
-        window.goBackTopStatus = true;
+    startZendeskLauncherObserver() {
+      if (this.zendeskLauncherObserver || !document.body) return;
 
-        const startY = getScrollTop()
-        const duration = 500
-        const startTime = window.performance?.now?.() ?? Date.now()
+      this.zendeskLauncherObserver = new MutationObserver(() => {
+        if (this.hideZendeskIcon()) {
+          this.stopZendeskLauncherObserver();
+        }
+      });
+      this.zendeskLauncherObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    }
 
-        const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t)
+    stopZendeskLauncherObserver() {
+      this.zendeskLauncherObserver?.disconnect?.();
+      this.zendeskLauncherObserver = null;
+    }
 
-        const step = (now) => {
-          const currentTime = now ?? (window.performance?.now?.() ?? Date.now())
-          const progress = Math.min((currentTime - startTime) / duration, 1)
-          const eased = easeInOutQuad(progress)
-          const y = Math.round(startY * (1 - eased))
-          window.scrollTo(0, y)
+    /**
+     * 打开 cookiebot 插件小弹窗
+     */
+    openCookiebotWidget() {
+      const cookiebotWidgetLogo = document.querySelector('.CookiebotWidget-logo');
+      if (cookiebotWidgetLogo) {
+        cookiebotWidgetLogo.click();
+        this.stopCookiebotWidgetObserver();
+        return;
+      }
 
-          if (progress < 1) {
-            requestAnimationFrame(step)
+      if (this.cookiebotWidgetObserver || !document.body) return;
+
+      this.cookiebotWidgetObserver = new MutationObserver(() => {
+        const target = document.querySelector('.CookiebotWidget-logo');
+        if (!target) return;
+
+        target.click();
+        this.stopCookiebotWidgetObserver();
+      });
+      this.cookiebotWidgetObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+
+      this.cookiebotWidgetTimer = setTimeout(() => {
+        this.stopCookiebotWidgetObserver();
+      }, 5000);
+    }
+
+    stopCookiebotWidgetObserver() {
+      this.cookiebotWidgetObserver?.disconnect?.();
+      this.cookiebotWidgetObserver = null;
+      clearTimeout(this.cookiebotWidgetTimer);
+      this.cookiebotWidgetTimer = null;
+    }
+
+    initFoldEvent() {
+      const foldedButtons = this.foldedIcons.querySelectorAll('[data-folded-icon]');
+      const foldSvg = this.foldToggle.querySelector('[data-fold-svg]');
+
+      // 收纳/展开时仅沿 X 轴从右侧滑入/滑出 + 透明度变化，Y 轴位置不变，容器高度不变
+      const CLOSE_CLASSES = ['translate-x-full', 'opacity-0'];
+      const OPEN_CLASSES = ['translate-x-0', 'opacity-100'];
+
+      let isOpen = this.foldToggle.getAttribute('aria-expanded') === 'true';
+
+      const setButtons = (open) => {
+        foldedButtons.forEach((btn) => {
+          if (this.isV4Header && !open) btn.tabIndex = -1;
+          if (open) {
+            btn.classList.remove(...CLOSE_CLASSES);
+            btn.classList.add(...OPEN_CLASSES);
           } else {
-            window.goBackTopStatus = false;
+            btn.classList.remove(...OPEN_CLASSES);
+            btn.classList.add(...CLOSE_CLASSES);
           }
+        });
+      };
+
+      let closeTimer = null;
+      const setFoldOpen = (open) => {
+        isOpen = open;
+        this.foldToggle.setAttribute('aria-expanded', String(isOpen));
+
+        if (open) {
+          // 展开：直接显示容器（高度不变），图标自右侧横向滑入并淡入
+          if (closeTimer) {
+            clearTimeout(closeTimer);
+            closeTimer = null;
+          }
+          this.foldedIcons.style.display = 'flex';
+          // 强制回流，确保图标的横向滑入过渡可触发
+          void this.foldedIcons.offsetHeight;
+        } else {
+          if (this.isV4Header && this.foldedIcons.contains(document.activeElement)) this.foldToggle.focus({ preventScroll: true });
+          // 收起：先让图标滑出，过渡结束后再移除占位，避免提前消失打断动画
+          closeTimer = setTimeout(() => {
+            if (!isOpen) this.foldedIcons.style.display = 'none';
+          }, 300);
         }
 
-        requestAnimationFrame(step)
-        return false
+        setButtons(open);
+
+        // 仅翻转收纳按钮内部的 SVG（180°）表示展开/收起，按钮本身不位移
+        if (open) {
+          foldSvg?.classList.add('rotate-180');
+        } else {
+          foldSvg?.classList.remove('rotate-180');
+        }
+
+        // 收纳按钮形态：左边缘始终与“其它 icon”左对齐（固定不移动）；仅右侧动画。
+        // 折叠态：宽条（w-[3.25rem] lgg:w-[4.25rem]）+ 负右 margin（-mr-3 移动端 / -mr-6 桌面端）使其右边缘贴浏览器边缘、右侧直角（rounded-r-none）。
+        // 展开态：正圆（w-10/lg:w-11）、移除负 margin 使右边缘回到容器右边界（移动端 0.75rem / 桌面端 1.5rem）、恢复圆角。左边缘恒为“距右偏移 + icon 宽度”不变。
+        if (open) {
+          this.foldToggle.classList.remove('w-[3.25rem]', 'lg:w-[4.25rem]', '-mr-3', 'lg:-mr-6', 'rounded-r-none');
+          this.foldToggle.classList.add('w-10', 'lg:w-11');
+        } else {
+          this.foldToggle.classList.remove('w-10', 'lg:w-11');
+          this.foldToggle.classList.add('w-[3.25rem]', 'lg:w-[4.25rem]', '-mr-3', 'lg:-mr-6', 'rounded-r-none');
+        }
+      };
+
+      // 初始固定为折叠态：隐藏容器避免占位产生多余间隙
+      this.foldedIcons.style.display = 'none';
+      setButtons(false);
+
+      this.foldToggle.addEventListener('click', () => {
+        setFoldOpen(!isOpen);
+      });
+    }
+
+    // 返回顶部
+    initGoBack() {
+      const distance = 600;
+      const goBackTopEl = document.getElementById('go-back-top');
+
+      const setGoBackTopVisible = (visible) => {
+        if (!goBackTopEl) return;
+
+        if (visible) {
+          goBackTopEl.classList.remove('invisible', 'opacity-0');
+          goBackTopEl.classList.add('visible', 'opacity-100');
+        } else {
+          goBackTopEl.classList.remove('visible', 'opacity-100');
+          goBackTopEl.classList.add('invisible', 'opacity-0');
+        }
+      };
+
+      const getScrollTop = () =>
+        window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+
+      const updateGoBackTopDisplay = () => {
+        if (!goBackTopEl) return;
+        setGoBackTopVisible(getScrollTop() > distance);
+      };
+
+      let scrollTicking = false;
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          requestAnimationFrame(() => {
+            updateGoBackTopDisplay();
+            scrollTicking = false;
+          });
+        },
+        { passive: true }
+      );
+      updateGoBackTopDisplay();
+
+      window.goBackTopStatus = false; // 全局返回顶部状态位
+      if (goBackTopEl) {
+        goBackTopEl.onclick = (e) => {
+          e?.preventDefault?.();
+
+          window.goBackTopStatus = true;
+
+          const startY = getScrollTop();
+          const duration = 500;
+          const startTime = window.performance?.now?.() ?? Date.now();
+
+          const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t);
+
+          const step = (now) => {
+            const currentTime = now ?? window.performance?.now?.() ?? Date.now();
+            const progress = Math.min((currentTime - startTime) / duration, 1);
+            const eased = easeInOutQuad(progress);
+            const y = Math.round(startY * (1 - eased));
+            window.scrollTo(0, y);
+
+            if (progress < 1) {
+              requestAnimationFrame(step);
+            } else {
+              window.goBackTopStatus = false;
+            }
+          };
+
+          requestAnimationFrame(step);
+          return false;
+        };
       }
     }
   }
-}
 
-document.addEventListener('DOMContentLoaded', () => {
-  var targetNode = document.body;
-  var observerOptions = {
-    childList: true, // 观察目标子节点的变化，是否有添加或删除
-    subtree: true   // 观察整个子树
+  const initFixedIcons = () => {
+    const fixedIcons = new FixedIcon();
+    if (fixedIcons.fixedIconsWrap && !window.Shopify?.designMode) {
+      const skipLink = document.querySelector('body > :is(.skip-to-content-link, a[href="#MainContent"].skip-link)');
+      if (skipLink) skipLink.after(fixedIcons.fixedIconsWrap);
+      else document.body.prepend(fixedIcons.fixedIconsWrap);
+    }
+    window.FixedIconPlugin = fixedIcons;
   };
 
-  var observer = new MutationObserver(function (mutationsList, observer) {
-    for (var mutation of mutationsList) {
-      if (mutation.type === 'childList') {
-        mutation.addedNodes.forEach(function (node) {
-          if (node?.id?.startsWith?.("widget-chat-container")) {
-            window.FixedIconPlugin = new FixedIcon()
-
-            observer?.disconnect(); // 停止观察
-          }
-        })
-      }
-    }
-  })
-
-  observer.observe(targetNode, observerOptions);
-
-  // 兼容未配置 zipchat 插件
-  window.FixedIconPlugin = window.FixedIconPlugin || new FixedIcon()
-})
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initFixedIcons);
+  } else {
+    initFixedIcons();
+  }
 </script>

@@ -1,1 +1,114 @@
-customElements.get("product-faq")||customElements.define("product-faq",class extends HTMLElement{constructor(){super(),this.selectors={faq_header:this.querySelectorAll(".produc-detail--faq li .faq-header"),faq_num:this.querySelectorAll(".produc-detail--faq li").length,more_btn:this.querySelector(".faq--more")},this.init()}slideUp(e,t=300){if(e){if(0===t)return e.style.display="none",e.style.removeProperty("height"),e.style.removeProperty("overflow"),e.style.removeProperty("transition-duration"),void e.style.removeProperty("transition-property");e.style.height=`${e.offsetHeight}px`,e.offsetHeight,e.style.transitionProperty="height",e.style.transitionDuration=`${t}ms`,e.style.overflow="hidden",e.style.height="0",window.setTimeout((()=>{e.style.display="none",e.style.removeProperty("height"),e.style.removeProperty("overflow"),e.style.removeProperty("transition-duration"),e.style.removeProperty("transition-property")}),t)}}slideDown(e,t=300){if(!e)return;e.style.removeProperty("display");let o=window.getComputedStyle(e).display;if("none"===o&&(o="block"),e.style.display=o,0===t)return e.style.removeProperty("height"),e.style.removeProperty("overflow"),e.style.removeProperty("transition-duration"),void e.style.removeProperty("transition-property");const r=e.scrollHeight;e.style.overflow="hidden",e.style.height="0",e.offsetHeight,e.style.transitionProperty="height",e.style.transitionDuration=`${t}ms`,e.style.height=`${r}px`,window.setTimeout((()=>{e.style.removeProperty("height"),e.style.removeProperty("overflow"),e.style.removeProperty("transition-duration"),e.style.removeProperty("transition-property")}),t)}slideToggle(e,t=300){e&&("none"===window.getComputedStyle(e).display?this.slideDown(e,t):this.slideUp(e,t))}init(){const e=this.querySelectorAll(".produc-detail--faq ul li");e.forEach((function(e,t){t>2&&(e.style.display="none")})),this.selectors.faq_header.forEach((e=>{e.addEventListener("click",(()=>{const t=e.nextElementSibling;if(t&&t.classList&&t.classList.contains("faq-content"))this.slideToggle(t);else{const t=e.closest?e.closest("li"):null,o=t?t.querySelector(".faq-content"):null;this.slideToggle(o)}e.classList.toggle("active")}))}));const t=this.selectors.more_btn;t&&t.addEventListener("click",(()=>{const o=t.classList.contains("active");e.forEach((function(e,t){t>2&&(e.style.display=o?"none":"")}));const r=window.pageInfo&&window.pageInfo.strings&&window.pageInfo.strings.product,s=r&&r.viewMore||t.textContent,i=r&&r.viewLess||t.textContent;t.querySelector("span").textContent=o?s:i,t.classList.toggle("active")}))}});
+if (!customElements.get('product-faq')) {
+    customElements.define('product-faq', class ProductFaq extends HTMLElement {
+            constructor() {
+                super();
+                this.selectors = {
+                    faq_header: this.querySelectorAll('.produc-detail--faq li .faq-header'),
+                    faq_num: this.querySelectorAll('.produc-detail--faq li').length,
+                    more_btn: this.querySelector('.faq--more')
+                };
+                this.init();
+            }
+
+            slideUp(target, duration = 300) {
+                if (!target) return;
+                if (duration === 0) {
+                    target.style.display = 'none';
+                    target.style.removeProperty('height');
+                    target.style.removeProperty('overflow');
+                    target.style.removeProperty('transition-duration');
+                    target.style.removeProperty('transition-property');
+                    return;
+                }
+                target.style.height = `${target.offsetHeight}px`;
+                target.offsetHeight;
+                target.style.transitionProperty = 'height';
+                target.style.transitionDuration = `${duration}ms`;
+                target.style.overflow = 'hidden';
+                target.style.height = '0';
+                window.setTimeout(() => {
+                    target.style.display = 'none';
+                    target.style.removeProperty('height');
+                    target.style.removeProperty('overflow');
+                    target.style.removeProperty('transition-duration');
+                    target.style.removeProperty('transition-property');
+                }, duration);
+            }
+
+            slideDown(target, duration = 300) {
+                if (!target) return;
+                target.style.removeProperty('display');
+                let display = window.getComputedStyle(target).display;
+                if (display === 'none') display = 'block';
+                target.style.display = display;
+
+                if (duration === 0) {
+                    target.style.removeProperty('height');
+                    target.style.removeProperty('overflow');
+                    target.style.removeProperty('transition-duration');
+                    target.style.removeProperty('transition-property');
+                    return;
+                }
+
+                const height = target.scrollHeight;
+                target.style.overflow = 'hidden';
+                target.style.height = '0';
+                target.offsetHeight;
+                target.style.transitionProperty = 'height';
+                target.style.transitionDuration = `${duration}ms`;
+                target.style.height = `${height}px`;
+                window.setTimeout(() => {
+                    target.style.removeProperty('height');
+                    target.style.removeProperty('overflow');
+                    target.style.removeProperty('transition-duration');
+                    target.style.removeProperty('transition-property');
+                }, duration);
+            }
+
+            slideToggle(target, duration = 300) {
+                if (!target) return;
+                if (window.getComputedStyle(target).display === 'none') {
+                    this.slideDown(target, duration);
+                } else {
+                    this.slideUp(target, duration);
+                }
+            }
+
+            init() {
+                const allLis = this.querySelectorAll('.produc-detail--faq ul li');
+                allLis.forEach(function (li, idx) {
+                    if (idx > 2) li.style.display = 'none';
+                });
+
+                this.selectors.faq_header.forEach((header) => {
+                    header.addEventListener('click', () => {
+                        const next = header.nextElementSibling;
+                        if (next && next.classList && next.classList.contains('faq-content')) {
+                            this.slideToggle(next);
+                        } else {
+                            const li = header.closest ? header.closest('li') : null;
+                            const content = li ? li.querySelector('.faq-content') : null;
+                            this.slideToggle(content);
+                        }
+                        header.classList.toggle('active');
+                    });
+                });
+
+                const moreBtn = this.selectors.more_btn;
+                if (moreBtn) {
+                    moreBtn.addEventListener('click', () => {
+                        const isActive = moreBtn.classList.contains('active');
+                        allLis.forEach(function (li, idx) {
+                            if (idx > 2) li.style.display = isActive ? 'none' : '';
+                        });
+                        const strings = window.pageInfo && window.pageInfo.strings && window.pageInfo.strings.product;
+                        const viewMore = (strings && strings.viewMore) || moreBtn.textContent;
+                        const viewLess = (strings && strings.viewLess) || moreBtn.textContent;
+                        moreBtn.querySelector('span').textContent = isActive ? viewMore : viewLess;
+                        moreBtn.classList.toggle('active');
+                    });
+                }
+            }
+        }
+    );
+}

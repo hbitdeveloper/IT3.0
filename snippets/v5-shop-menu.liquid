@@ -1,4 +1,5 @@
-<link rel="stylesheet" href="{{ 'snippets-v5-shop-menu.css' | asset_url }}">
+<link rel="stylesheet" href="{{ 'snippets-v5-shop-menu.css' | asset_url }}" media="print" onload="this.media='all'">
+<noscript>{{ 'snippets-v5-shop-menu.css' | asset_url | stylesheet_tag }}</noscript>
 
 {%-liquid
     assign menu_title = settings.menu_heading | default: settings.menu_list.title
@@ -31,12 +32,17 @@
     >
         {%- if has_tag -%}
             <div class="w-full text-right h-0 relative">
-                <span class="absolute top-1 text-right v5-header-main__menu-tag text-xs font-medium background-text-accent text-white break-keep whitespace-nowrap right-0">{{ menu_tag_escaped }}</span>
+                <span class="jky-ipad-text absolute top-1 text-right v5-header-main__menu-tag text-xs font-medium background-text-accent text-white break-keep whitespace-nowrap right-0">{{ menu_tag_escaped }}</span>
             </div>
         {%- endif -%}
-        <span style="--left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};{% if settings.fk_color != blank %}color: {{settings.fk_color}};{% endif %}" class="transition-medium-ease color-text-main v5-header-main__menu-name underline-animate relative font-semibold text-base h-full flex items-center">{{ menu_title }}</span> 
-
-        <div class="v5-header-main__shop-wrapper absolute top-full w-full left-0 pointer-events-none">
+        <button type="button" style="background: transparent; border: 0; padding: 0; --left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};
+            {% if settings.fk_color != blank %}
+                color: {{settings.fk_color}};
+            {% endif %}" 
+            aria-expanded="false" class="jky-ipad-text transition-medium-ease color-text-main v5-header-main__menu-name underline-animate relative font-semibold text-base h-full flex items-center">
+            {{ menu_title }}
+        </button>
+        <div class="v5-header-main__shop-wrapper absolute top-full w-full left-0 pointer-events-none" >
             <div class="v5-header-main__shop-content transition-medium-ease invisible section-container-lg opacity-0 flex gap-x-10 py-10 h-full overflow-y-auto" style="max-height: min(80vh, 596px);">
                 <div class="v5-menu-animate v5-shop-menu-left overflow-y-auto pr-10" style="--index: 1;">
                     {%- if menu_links.size > 0  -%}
@@ -47,8 +53,9 @@
                                 assign link_url = link.url
                                 assign link_title = link.title
                                 assign link_links = link.links
+                                assign link_anchor = link_url | split: '#' | last
 
-                                if link_url == '#category'
+                                if link_anchor == 'category'
                                     assign is_category_root = true
                                 else
                                     assign is_category_root = false
@@ -65,7 +72,7 @@
                                         {%- assign col_handle = link_v2.url | split: '/' | last -%}
                                         {%- if link_v2.links.size > 0 -%}
                                             <menu-toggle class="v5-menu-animate" style="--index: {{ forloop.index }}">
-                                                <div 
+                                                <button style="background:transparent;border:0;text-align:inherit;" type="button"
                                                     data-key="{{menu_title_key}}-{{level2_id}}"
                                                     data-shoptarget="{{menu_title_key}}-{{level2_id}}" 
                                                     class="v5-header-main__shop-item transition-medium-ease color-text-main-secondery text-xl font-normal py-4 flex items-center justify-between w-full cursor-pointer"
@@ -77,14 +84,14 @@
                                                 >
                                                     <span class="line-clamp-2 flex-1">{{ link_v2.title }}</span>
                                                     {{ arrow_svg }}
-                                                </div>
+                                                </button>
 
                                                 <div class="menu-toggle-content px-4 invisible">
                                                     {%- for childlink in link_v2.links -%}
                                                         {%- assign level3_id = level2_id | append: '-l3-' | append: forloop.index -%}
                                                         {%- assign childlink_handle = childlink.url | split: '/' | last -%}
                                                         {%- if childlink.url contains "/collections/" and childlink_handle != 'all' -%}
-                                                            <div 
+                                                            <button style="background:transparent;border:0;text-align:inherit;" type="button"
                                                                 data-key="{{menu_title_key}}-{{level3_id}}"
                                                                 anchor-childmenu="{{menu_title_key}}-{{level3_id}}" class="menu-toggle-subitem invisible text-base flex items-center min-h-10 cursor-pointer"
                                                                  data-ga-event="5.0_top_nav_user_clicks"
@@ -94,11 +101,11 @@
                                                                  data-ga-params-title="{{ childlink.title | escape }}"
                                                                  data-ga-params-link="NULL" 
                                                             >
-                                                                <span class="line-clamp-2 color-text-main-secondery">
-                                                                {{ childlink.title }}</span></div>
+                                                                <span class="jky-ipad-text line-clamp-2 color-text-main-secondery">
+                                                                {{ childlink.title }}</span></button>
                                                         {%- else -%}
                                                             <a 
-                                                                href="{{ childlink.url }}" class="menu-toggle-subitem invisible text-base flex items-center min-h-10 cursor-pointer"><span class="line-clamp-2 color-text-main-secondery"
+                                                                href="{{ childlink.url }}" class="menu-toggle-subitem invisible text-base flex items-center min-h-10 cursor-pointer" aria-label="{{ childlink.title }}"><span class="line-clamp-2 color-text-main-secondery"
                                                                     data-ga-event="5.0_top_nav_user_clicks"
                                                                     data-ga-action="click"
                                                                     data-ga-params-module="Shop Menu"
@@ -112,9 +119,9 @@
                                                 </div>
                                             </menu-toggle>
                                         {%- elsif link_v2.url contains "/collections/" and col_handle != 'all' -%}
-                                            <div 
+                                            <button type="button"
                                                 data-link="{{link.title | handleize | url_encode | strip | replace: ' ', ''}}-{{ link_v2.url }}" 
-                                                style="--index: {{ forloop.index }}" 
+                                                style="background:transparent;border:0;text-align:inherit;--index: {{ forloop.index }}"
                                                 data-shoptarget="{{menu_title_key}}-{{level2_id}}"
                                                 data-key="{{menu_title_key}}-{{level2_id}}"
                                                 class="v5-menu-animate v5-header-main__shop-item transition-medium-ease color-text-main-secondery text-xl font-normal h-14 flex items-center justify-between w-full cursor-pointer"
@@ -125,11 +132,11 @@
                                                 data-ga-params-link="NULL" 
                                             >
                                                 <span class="line-clamp-1">{{ link_v2.title }}</span>
-                                            </div>
+                                            </button>
                                         {%- else -%}
                                             <a 
                                                 style="--index: {{ forloop.index }}" 
-                                                title="{{ link_v2.title }}" class="color-text-main-secondery v5-menu-animate color-text-main-secondery v5-header-main__shop-item transition-medium-ease h-14 text-xl font-normal flex items-center justify-between w-full" 
+                                                title="{{ link_v2.title }}" aria-label="{{ link_v2.title }}" class="color-text-main-secondery v5-menu-animate color-text-main-secondery v5-header-main__shop-item transition-medium-ease h-14 text-xl font-normal flex items-center justify-between w-full" 
                                                 href="{{ link_v2.url }}"
                                                 data-ga-event="5.0_top_nav_user_clicks"
                                                 data-ga-action="click"
@@ -146,30 +153,30 @@
                                 {%- if link_links.size > 0 -%}
                                     {% assign menu_index = forloop.index %}
                                     <menu-toggle class="v5-menu-animate" style="--index: {{ forloop.index }}">
-                                        <div 
+                                        <button style="background:transparent;border:0;text-align:inherit;" type="button"
                                             data-key="{{menu_title_key}}-{{level1_id}}"
                                             data-shoptarget="{{menu_title_key}}-{{level1_id}}" class="v5-header-main__shop-item transition-medium-ease color-text-main-secondery text-xl font-normal py-4 flex items-center justify-between w-full cursor-pointer">
                                             <span class="line-clamp-2 flex-1">{{ link_title }}</span>
                                             {{ arrow_svg }}
-                                        </div>
+                                        </button>
 
                                         <div class="menu-toggle-content px-4 invisible">
                                             {%- for childlink in link_links -%}
                                                 {%- assign level2_id = level1_id | append: '-l2-' | append: forloop.index -%}
-                                                <div data-key="{{menu_title_key}}-{{ level2_id }}" anchor-childmenu="{{menu_title_key}}-{{ level2_id }}" class="menu-toggle-subitem invisible text-base line-clamp-1 h-10 !leading-10 cursor-pointer">{{ childlink.title }}</div>
+                                                <button style="background:transparent;border:0;text-align:inherit;" type="button" data-key="{{menu_title_key}}-{{ level2_id }}" anchor-childmenu="{{menu_title_key}}-{{ level2_id }}" class="menu-toggle-subitem invisible text-base line-clamp-1 h-10 !leading-10 cursor-pointer">{{ childlink.title }}</button>
                                             {%- endfor -%}
                                         </div>
                                     </menu-toggle>
 
                                 {%- elsif link.url contains "/collections/" and col_handle != 'all' -%}
-                                    <div 
-                                        style="--index: {{ forloop.index }}"
+                                    <button type="button"
+                                        style="background:transparent;border:0;text-align:inherit;--index: {{ forloop.index }}"
                                         data-key="{{menu_title_key}}-{{level1_id}}"
                                         data-shoptarget="{{menu_title_key}}-{{level1_id}}" class="v5-menu-animate color-text-main-secondery v5-header-main__shop-item transition-medium-ease text-xl font-normal h-14 flex items-center justify-between w-full cursor-pointer">
                                         <span class="line-clamp-1">{{ link.title }}</span>
-                                    </div>
+                                    </button>
                                 {%- else -%}
-                                    <a style="--index: {{ forloop.index }};padding: 0.85rem 0;" title="{{ link.title }}" class="v5-menu-animate color-text-main-secondery v5-header-main__shop-item transition-medium-ease text-xl font-normal flex items-center justify-between w-full" href="{{ link.url }}"><span class="line-clamp-2">{{ link.title }}</span></a>
+                                    <a style="--index: {{ forloop.index }};padding: 0.85rem 0;" title="{{ link.title }}" aria-label="{{ link.title }}" class="v5-menu-animate color-text-main-secondery v5-header-main__shop-item transition-medium-ease text-xl font-normal flex items-center justify-between w-full" href="{{ link.url }}"><span class="line-clamp-2">{{ link.title }}</span></a>
                                 {%- endif -%}
                             {%- endif -%}
                         {%- endfor -%}
@@ -181,9 +188,10 @@
                         {%- if menu_links.size > 0  -%}
                             {%- for link in menu_links -%}
                                 {%- assign level1_id = 'l1-' | append: forloop.index -%}
+                                {% assign link_anchor = link.url | split: '#' | last %}
                                 {% assign menu_index = forloop.index %}
                                 {% comment %} 判断menu URL值【#category为分类】 {% endcomment %}
-                                 {%- if link.url == '#category' -%}
+                                 {%- if link_anchor == 'category' -%}
                                     {%- for link_v2 in link.links -%}
                                         {%- assign level2_id = level1_id | append: '-l2-' | append: forloop.index -%}
                                         {%- assign col_handle = link_v2.url | split: '/' | last -%}

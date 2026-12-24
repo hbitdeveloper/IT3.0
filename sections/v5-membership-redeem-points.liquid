@@ -4,6 +4,12 @@
 
 {%- assign tab_items = section.blocks | where: 'type', 'item_type' -%}
 
+{%- capture benefit_ids -%}
+  {%- for block in tab_items -%}
+    {%- if block.settings.benefit_id != blank -%}{{ block.settings.benefit_id | strip }},{%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+
 {% style %}
   /* 日站样式调整 */
   html[lang="ja"] v5-membership-redeem-points {
@@ -35,8 +41,10 @@
 <v5-membership-redeem-points
   class="flex flex-col w-full section-padding"
   data-section-id="{{ section.id }}"
+  data-display-type="{{ section.settings.display_type | default: 'type' }}"
+  data-benefit-ids="{{ benefit_ids | strip }}"
   {% if section.settings.anchor != blank %}
-    anchor-target="{{ section.settings.anchor | escape}}"
+    anchor-target="{{ section.settings.anchor | strip}}"
   {% endif %}
   style="background:{{ section.settings.bg_color }};{{ style }}"
 >
@@ -58,11 +66,14 @@
   {%- endif -%}
 
   {%- if tab_items.size > 0 -%}
-    <ul class="redeem-tabs-wrap w-full lg:w-[82.5rem] mx-auto flex items-center justify-start lg:justify-center gap-x-4 lg:gap-x-0 p-4 lg:px-[3.75rem] lg:py-4 border-0 border-b-[1px] border-solid border-[#C6C7C8] relative overflow-x-auto" style="scrollbar-width: none;">
+    <ul class="redeem-tabs-wrap w-full lg:w-[82.5rem] mx-auto flex items-center justify-start lg:justify-center gap-x-4 lg:gap-x-0 p-4 lg:px-[3.75rem] lg:py-4 border-0 border-b border-solid border-[#C6C7C8] relative overflow-x-auto" style="scrollbar-width: none;">
       {%- for block in section.blocks -%}
         {%- assign type = block.settings.type -%}
+        {%- if section.settings.display_type != 'id' or block.settings.benefit_id != blank -%}
         <li class="flex-none lg:flex-1 flex items-center lg:max-w-[18.75rem] lg:px-6 justify-start lg:justify-center shrink-0 cursor-pointer font-semibold text-black/30 text-base lg:text-xl">
-          {%- if type == 'coupon' -%}
+          {%- if section.settings.display_type == 'id' -%}
+            <span class="tab-item line-clamp-1" data-id="{{ block.settings.benefit_id | strip }}"><span class="inline-block align-middle w-20 h-5 lg:w-24 lg:h-7 skeleton"></span></span>
+          {%- elsif type == 'coupon' -%}
             <span class="tab-item line-clamp-1 {% if forloop.index == 1 %} active {% endif %}" data-type="{{ type }}">{{ 'membershipIndex.coupon' | t }}</span>
           {%- elsif type == 'gift_card' -%}
             <span class="tab-item line-clamp-1 {% if forloop.index == 1 %} active {% endif %}" data-type="{{ type }}">{{ 'membershipIndex.gift_card' | t }}</span>
@@ -70,8 +81,11 @@
             <span class="tab-item line-clamp-1 {% if forloop.index == 1 %} active {% endif %}" data-type="{{ type }}">{{ 'membershipIndex.jackery_product' | t }}</span>
           {%- elsif type == 'extras' -%}
             <span class="tab-item line-clamp-1 {% if forloop.index == 1 %} active {% endif %}" data-type="{{ type }}">{{ 'membershipIndex.extras' | t }}</span>
+          {%- elsif type == 'crash' -%}
+            <span class="tab-item line-clamp-1 {% if forloop.index == 1 %} active {% endif %}" data-type="{{ type }}">{{ section.settings.crash_tab_text | default: 'Crash' }}</span>
           {%- endif -%}
         </li>
+        {%- endif -%}
       {%- endfor -%}
       <li class="tab-deco-line w-0 h-0.5 bg-[#242F20] absolute left-0 bottom-0 transition-all duration-300"></li>
     </ul>
@@ -87,8 +101,8 @@
       data-redeem-text="{{ 'membershipIndex.redeem' | t }}"
       data-cancel-redeem-text="{{ 'membershipIndex.cancel' | t }}"
       data-points-text="{{ 'membershipIndex.points' | t }}"
-      data-view-more-text="{{ section.settings.view_more | escape }}"
-      data-no-data-text="{{ section.settings.no_data | escape }}"
+      data-view-more-text="{{ section.settings.view_more | strip }}"
+      data-no-data-text="{{ section.settings.no_data | strip }}"
     >
       {%- for i in (1..4) -%}
         <li class="bg-white flex flex-col w-full h-[17.125rem] gap-y-2 lg:h-[20.5rem] p-4">
@@ -136,6 +150,17 @@
       </li>
     </ul>
 
+    {% comment %} 差异化展示（权益ID）：Tab分类无数据 {% endcomment %}
+    <template data-tab-no-data-template>
+      <div class="w-full flex items-center justify-between flex-col min-h-[18.75rem] lg:flex-row px-5 pt-5 pb-2.5 gap-y-5 lg:gap-y-0 lg:min-h-[22.5rem] lg:px-[5.5rem] lg:py-[3.25rem] lg:gap-x-10 bg-white">
+        <div class="flex-1 text-[#666666] lg:text-[#333333] font-medium text-base lg:text-xl">{{ section.settings.section_no_data_text | newline_to_br }}</div>
+        {%- if section.settings.section_no_data_img != blank -%}
+          <img class="w-[14.6875rem] h-40 lg:w-[23.5rem] lg:h-[16rem] object-cover" src="{{ section.settings.section_no_data_img | image_url: width: section.settings.section_no_data_img.width }}" alt="" loading="lazy">
+        {%- endif -%}
+      </div>
+    </template>
+    <div class="section-container-lg pt-4 lg:pt-6" data-tab-no-data-wrap hidden></div>
+
     {% comment %} 积分兑换规则弹窗 {% endcomment %}
     <jds-dialog class="v5-membership-rules-redeem-dialog" size="extra" showclose="" closeicon="close" disablebodyscroll="" style="--jds-dialog-index:20001;--jds-dialog-width:var(--v5-membership-redeem-confirm-dialog-width)">
       <div class="w-full h-full flex flex-col gap-y-3 lg:gap-y-5 px-6 overflow-hidden" data-content></div>
@@ -173,6 +198,9 @@
       margin-right: 0;
     }
 
+    v5-membership-redeem-points [hidden] {
+      display: none;
+    }
     v5-membership-redeem-points .redeem-tabs-wrap .tab-item.active {
       color: #242F20;
     }
@@ -184,7 +212,31 @@
       }
     }
   </style>
-  <script src="{{ 'section-v5-membership-redeem-points.min.js' | asset_url }}" defer></script>
+  <script src="{{ 'section-v5-membership-redeem-points.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+  <script>
+    (function () {
+      var redeemSection = document.querySelector('v5-membership-redeem-points');
+      if (!redeemSection) return;
+      // 兑换页 Tab 切换埋点
+      redeemSection.addEventListener('click', function (e) {
+        var tab = e.target.closest('.tab-item');
+        if (!tab) return;
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event_parameters: null });
+        window.dataLayer.push({
+          event: 'ga4Event',
+          event_name: 'membership_page_user_clicks',
+          event_parameters: {
+            current_page: window.location.href,
+            page_group: 'membership',
+            module: 'redeem_points',
+            button_name: (tab.textContent || '').trim(),
+            status: {% if customer %}'logged_in'{% else %}'tourist'{% endif %}
+          }
+        });
+      });
+    })();
+  </script>
 {%- endif -%}
 
 {% schema %}
@@ -238,6 +290,32 @@
       "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
     },
 
+    { "type": "header", "content": "权益展示方式配置"},
+    { "type": "select",
+      "id": "display_type",
+      "label": "权益展示方式",
+      "options": [
+        { "label": "默认（权益类型）", "value": "type" },
+        { "label": "差异化展示（权益ID）", "value": "id" }
+      ],
+      "default": "type"
+    },
+    { "type": "paragraph", "content": "默认：与会员落地页展示的权益保持一致，无需额外配置，落地页调整后自动同步。" },
+    { "type": "paragraph", "content": "差异化展示（权益ID）：本页需与会员落地页不一致时使用，请在左侧「权益」区块中填写权益ID，仅展示所填权益。" },
+    {
+      "type": "textarea",
+      "id": "section_no_data_text",
+      "label": "Tab分类无数据时的文案",
+      "default": "The rewards have been fully redeemed. Please look forward to the next event.",
+      "visible_if": "{{ section.settings.display_type == 'id' }}"
+    },
+    {
+      "type": "image_picker",
+      "id": "section_no_data_img",
+      "label": "Tab分类无数据时的图片",
+      "visible_if": "{{ section.settings.display_type == 'id' }}"
+    },
+
     { "type": "header", "content": "基础设置" },
     { "type": "color_background", "id": "bg_color", "label": "版块背景色", "default": "linear-gradient(90deg, #DBB351 0%, #FEEF92 50%, #DBB351 100%)" },
     { "type": "textarea", "id": "title", "label": "模块标题", "default": "Redeem Points to Get Rewards" },
@@ -247,13 +325,14 @@
 
     { "type": "header", "content": "文案配置" },
     { "type": "text", "id": "view_more", "label": "View More文案", "default": "View More" },
-    { "type": "textarea", "id": "no_data", "label": "无内容文案", "default": "The rewards have been fully redeemed. Please look forward to the next event." }
+    { "type": "textarea", "id": "no_data", "label": "无内容文案", "default": "The rewards have been fully redeemed. Please look forward to the next event." },
+    { "type": "text", "id": "crash_tab_text", "label": "积分+现金Tab文案", "default": "Crash" }
   ],
   "blocks": [
     {
       "type": "item_type",
-      "name": "权益类型",
-      "limit": 4,
+      "name": "权益",
+      "limit": 10,
       "settings": [
         {
           "type": "select",
@@ -263,8 +342,17 @@
             { "value": "coupon", "label": "Coupon" },
             { "value": "gift_card", "label": "Gift Card" },
             { "value": "jackery_product", "label": "Jackery Product" },
-            { "value": "extras", "label": "Extras" }
-          ]
+            { "value": "extras", "label": "Extras" },
+            { "value": "crash", "label": "积分+现金" }
+          ],
+          "visible_if": "{{ section.settings.display_type == 'type' }}"
+        },
+        {
+          "type": "text",
+          "id": "benefit_id",
+          "label": "权益ID（唯一）",
+          "visible_if": "{{ section.settings.display_type == 'id' }}",
+          "info": "来源于OS后台配置"
         }
       ]
     }

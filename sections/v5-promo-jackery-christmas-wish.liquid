@@ -1,0 +1,2361 @@
+{% comment %} V5 Promotion - Jackery Christmas Wish 组件 产品提供的代码，做接口联调 {% endcomment %}
+{% liquid
+  assign desktop_image_url = blank
+  assign mobile_image_url = blank
+  assign film_url = blank
+  assign has_video = false
+  assign banner_block = section.blocks | where: 'type', 'banner_step' | first
+  assign form_block = section.blocks | where: 'type', 'form_step' | first
+  assign completion_block = section.blocks | where: 'type', 'completion_step' | first
+  assign results_block = section.blocks | where: 'type', 'results_step' | first
+  assign winner_blocks = section.blocks | where: 'type', 'winner'
+  assign winners_count = 0
+  for winner in winner_blocks
+    if winner.settings.display_name != blank
+      assign winners_count = winners_count | plus: 1
+    endif
+  endfor
+  assign campaign_ended = false
+  assign collection_end_seconds = 0
+  assign now_seconds = 'now' | date: '%s' | plus: 0
+  # 截止时间格式为 YYYY/MM/DD hh:mm:ss，按商店时区解析（与主题其它倒计时配置一致），取时间戳后与当前时间比较
+  assign collection_end_at = section.settings.collection_end | strip
+  if collection_end_at != blank
+    assign collection_end_seconds = collection_end_at | date: '%s' | plus: 0
+    if collection_end_seconds > 0 and now_seconds >= collection_end_seconds
+      assign campaign_ended = true
+    endif
+  endif
+
+  assign kicker = banner_block.settings.kicker | default: 'A Christmas wish for every explorer'
+  assign heading_line_1 = banner_block.settings.heading_line_1 | default: 'Make a wish.'
+  assign subtitle = banner_block.settings.subtitle | default: 'Choose one gift, write one wish, and let Santa carry it into the season.'
+  assign button_label = banner_block.settings.button_label | default: 'Make my wish'
+  assign counter_label = banner_block.settings.counter_label | default: 'Wishes received · live'
+  assign count_poll_seconds = banner_block.settings.count_poll_seconds | default: 60 | plus: 0
+  assign rules_link_label = banner_block.settings.rules_link_label | default: 'Official Rules'
+  if rules_link_label == 'Giveaway rules'
+    assign rules_link_label = 'Official Rules'
+  endif
+  assign played_status_text = banner_block.settings.played_status_text | default: 'Your Christmas wish is hanging with Santa.'
+  assign played_button_label = banner_block.settings.played_button_label | default: 'Shop the holiday event'
+
+  assign form_eyebrow = form_block.settings.form_eyebrow | default: 'Dear Santa'
+  assign form_heading = form_block.settings.form_heading | default: 'What are you wishing for?'
+  assign default_form_intro = "Choose up to three gifts from our list, or write a wish that's truly yours."
+  assign form_intro = form_block.settings.form_intro | default: default_form_intro
+  if form_intro == 'Choose a gift from our list—or write the wish that is truly yours.'
+    assign form_intro = default_form_intro
+  endif
+  assign wish_gift_options = 'Portable Power Bank (up to $300)|Portable Solar Panel (up to $300)|Hard Cooler (up to $300)|Folding Wagon Cart with Wheels (up to $300)|Camping Light (up to $300)|Rugged Rolling Hard Case (up to $300)' | split: '|'
+  assign giveaway_period = form_block.settings.giveaway_period | default: 'December 1 – December 17, 2026'
+  assign sms_consent_text = form_block.settings.sms_consent_text | default: 'I agree to receive recurring marketing text messages from Jackery. Consent is not a condition of purchase. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help.'
+  assign terms_url = form_block.settings.terms_url | default: '/'
+  assign privacy_notice_version = form_block.settings.privacy_notice_version | default: '2026-11-16'
+  assign privacy_policy_url = form_block.settings.privacy_policy_url | default: '/'
+  assign privacy_choices_url = form_block.settings.privacy_choices_url | default: '/'
+  assign activity_rules_url = form_block.settings.activity_rules_url | default: '/'
+  assign rules_shipping_url = form_block.settings.rules_shipping_url
+  assign rules_entry_url = form_block.settings.rules_entry_url | default: request.path
+  assign rules_checkout_url = form_block.settings.rules_checkout_url | default: '/'
+  assign rules_coupon_terms_url = form_block.settings.rules_coupon_terms_url
+  assign submit_label = form_block.settings.submit_label | default: 'Hang my wish'
+
+  assign success_text = completion_block.settings.success_text | default: 'If your wish is selected, we’ll notify you by email.'
+  assign offer_eyebrow = completion_block.settings.offer_eyebrow | default: 'A special thank-you for everyone'
+  assign offer_heading = completion_block.settings.offer_heading | default: 'Enjoy 5% off orders of $1,500 or more.'
+  assign offer_count_label = completion_block.settings.offer_count_label | default: 'explorers have made a Christmas wish.'
+  assign discount_label = completion_block.settings.discount_label | default: 'Use code'
+  assign discount_code = completion_block.settings.discount_code | default: 'JACKERYWISH5'
+  assign offer_button_label = completion_block.settings.offer_button_label | default: 'Shop the holiday event'
+  assign offer_url = completion_block.settings.offer_url | default: '/'
+
+  if offer_url == blank
+    assign offer_url = '/'
+  endif
+
+  if section.settings.desktop_image != blank
+    assign desktop_image_url = section.settings.desktop_image | image_url: width: 2400
+  endif
+
+  if section.settings.mobile_image != blank
+    assign mobile_image_url = section.settings.mobile_image | image_url: width: 1200
+  elsif desktop_image_url != blank
+    assign mobile_image_url = desktop_image_url
+  endif
+
+  if desktop_image_url == blank and mobile_image_url != blank
+    assign desktop_image_url = mobile_image_url
+  endif
+
+  if section.settings.video != blank
+    assign mp4_source = section.settings.video.sources | where: 'format', 'mp4' | first
+    if mp4_source != blank
+      assign film_url = mp4_source.url
+      assign has_video = true
+    endif
+  endif
+%}
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&amp;display=swap" as="font" crossorigin="anonymous">
+
+{% style %}
+
+  .jw-section-{{ section.id }} [data-jw-entry-banner][hidden],
+  .jw-section-{{ section.id }} [data-jw-results][hidden] { display: none !important; }
+
+  .jw-section-{{ section.id }} .jw-results-{{ section.id }} {
+    width: min(680px, 65%);
+    margin: 0 auto 0 0;
+    padding: 44px 28px 44px 44px;
+    text-align: left;
+    color: #fff;
+  }
+  .jw-section-{{ section.id }} .jw-results-eyebrow-{{ section.id }} { color: #e6c36f; font-size: 16px; margin: 0 0 12px; }
+  .jw-section-{{ section.id }} .jw-results-heading-{{ section.id }} {
+    margin: 0 0 16px;
+    font-size: clamp(28px, 3.5vw, 48px);
+    font-weight: 500;
+    line-height: 1.15;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff;
+  }
+  .jw-section-{{ section.id }} .jw-results-{{ section.id }} > p { font-size: 16px; line-height: 1.5; }
+  .jw-section-{{ section.id }} .jw-winners-window-{{ section.id }} {
+    height: 312px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    margin-top: 24px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .jw-section-{{ section.id }} .jw-winners-window-{{ section.id }}::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .jw-section-{{ section.id }} .jw-winners-track-{{ section.id }} { display: flow-root; width: 100%; }
+  .jw-section-{{ section.id }} .jw-winners-track-{{ section.id }}[data-jw-auto-scroll] { animation: jw-winner-flow-{{ section.id }} 30s linear infinite; will-change: transform; }
+  .jw-section-{{ section.id }} .jw-winners-window-{{ section.id }}:focus-visible .jw-winners-track-{{ section.id }} { animation-play-state: paused; }
+  @media (hover: hover) and (pointer: fine) {
+    .jw-section-{{ section.id }} .jw-winners-window-{{ section.id }}:hover .jw-winners-track-{{ section.id }} { animation-play-state: paused; }
+  }
+  .jw-section-{{ section.id }} .jw-winners-list-{{ section.id }} {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 96px;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 12px;
+    list-style: none;
+  }
+  .jw-section-{{ section.id }} .jw-winner-{{ section.id }} {
+    display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 14px;
+    border: 0; border-radius: 8px;
+    color: #17352c;
+    background-color: #d6c4a2;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23462f16' opacity='.08' filter='url(%23paper)' d='M0 0h180v180H0z'/%3E%3Cpath d='M12 28l15-2m46 39l20 1m32 65l17-2M26 150l12 1m94-123l10 1' stroke='%235a4228' stroke-opacity='.1' stroke-width='.6'/%3E%3C/svg%3E"),
+      linear-gradient(135deg, #e6d8bb, #cbb58e);
+    box-shadow: inset 0 0 0 1px rgba(85,62,31,.22), inset 0 1px 0 rgba(236,217,181,.24);
+  }
+  .jw-section-{{ section.id }} .jw-winner-icon-{{ section.id }} { flex: 0 0 20px; color: #694b20; }
+  .jw-section-{{ section.id }} .jw-winner-copy-{{ section.id }} { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  {% if results_block.settings.card_background != blank %}
+    .jw-section-{{ section.id }} .jw-winner-{{ section.id }} {
+      padding-inline: clamp(28px, 12%, 42px);
+      background-color: #f3e6c9;
+      background-image: url('{{ results_block.settings.card_background | image_url: width: 1200 }}');
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
+      box-shadow: none;
+    }
+    .jw-section-{{ section.id }} .jw-winner-icon-{{ section.id }} { display: none; }
+    .jw-section-{{ section.id }} .jw-winner-copy-{{ section.id }} { width: 100%; }
+  {% endif %}
+  .jw-section-{{ section.id }} .jw-winner-name-{{ section.id }} { font-size: 16px; color: #8c1029; font-weight: 700; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .jw-section-{{ section.id }} .jw-winner-gift-{{ section.id }} { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; color: #d4a017; font-weight: 400; line-height: 1.4; }
+  .jw-section-{{ section.id }} .jw-winner-gift-icon-{{ section.id }} { display: block; width: 16px; height: 16px; flex: 0 0 16px; color: inherit; }
+  .jw-section-{{ section.id }} .jw-winner-gift-text-{{ section.id }} { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: inherit; font-weight: inherit; color: inherit; }
+  @keyframes jw-winner-flow-{{ section.id }} { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .jw-section-{{ section.id }} .jw-winners-track-{{ section.id }} { animation: none !important; }
+    .jw-section-{{ section.id }} .jw-winners-list-{{ section.id }}[aria-hidden] { display: none; }
+  }
+  .jw-section-{{ section.id }} .jw-results-actions-{{ section.id }} { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 20px; margin-top: 24px; }
+  .jw-section-{{ section.id }} .jw-results-actions-{{ section.id }} .jw-rules-link-{{ section.id }} { margin-top: 0; }
+  @media (max-width: 749px) {
+    .jw-section-{{ section.id }} .jw-results-{{ section.id }} { width: 100%; padding: 36px 20px; }
+    .jw-section-{{ section.id }} .jw-winners-list-{{ section.id }} { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (min-width: 750px) {
+    .jw-section-{{ section.id }} .jw-winners-track-{{ section.id }}[data-jw-mobile-scroll-only] { animation: none; }
+    .jw-section-{{ section.id }} .jw-winners-track-{{ section.id }}[data-jw-mobile-scroll-only] .jw-winners-list-{{ section.id }}[aria-hidden] { display: none; }
+  }
+  .jw-section-{{ section.id }} {
+    --jw-orange: #ff6a1a;
+    --jw-gold: #e6c36f;
+    --jw-red: #a70d2b;
+    --jw-green: #17352c;
+    --jw-paper: #fff9e9;
+    width: 100%;
+    padding: 24px 0;
+    background: {{ section.settings.section_background_gradient | default: section.settings.section_background_color | default: 'transparent' }};
+    color: #fff;
+  }
+
+  .jw-section-{{ section.id }} *,
+  .jw-section-{{ section.id }} *::before,
+  .jw-section-{{ section.id }} *::after { box-sizing: border-box; }
+
+  .jw-section-{{ section.id }} :where(p, li, a, label, legend, span, strong, button, input, select, textarea) {
+    letter-spacing: normal;
+  }
+
+  .jw-section-{{ section.id }} button,
+  .jw-section-{{ section.id }} input,
+  .jw-section-{{ section.id }} select,
+  .jw-section-{{ section.id }} textarea { font: inherit; }
+
+  .jw-section-{{ section.id }} .jw-banner-{{ section.id }} {
+    position: relative;
+    display: grid;
+    width: calc(100% - 48px);
+    max-width: 1320px;
+    min-height: clamp(560px, 62vw, 720px);
+    margin: 0 auto;
+    overflow: hidden;
+    place-items: center;
+    background-color: #1b120d;
+    background-image:
+      linear-gradient(90deg, rgba(2, 12, 9, .5), rgba(2, 12, 9, .12) 58%, rgba(2, 12, 9, .06)),
+      var(--jw-desktop-image, linear-gradient(135deg, #26170f, #0b1712));
+    background-position: center, center;
+    background-size: cover, cover;
+    background-repeat: no-repeat;
+    isolation: isolate;
+  }
+
+  .jw-section-{{ section.id }} .jw-banner-{{ section.id }}::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, rgba(2, 11, 8, .45), transparent 48%);
+  }
+
+  .jw-section-{{ section.id }} .jw-banner__content-{{ section.id }} {
+    display: flex;
+    width: min(680px, 65%);
+    margin: 0 auto 0 0;
+    padding: 44px 28px 44px 44px;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    text-shadow: 0 3px 28px rgba(0, 0, 0, .62);
+  }
+
+  .jw-section-{{ section.id }} .jw-kicker-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-eyebrow-{{ section.id }} {
+    margin: 0 0 14px;
+    color: #ffd194;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-kicker-{{ section.id }} {
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+
+  .jw-section-{{ section.id }} .jw-title-{{ section.id }} {
+    margin: 0 0 18px;
+    color: #fff !important;
+    font-size: clamp(48px, 5vw, 64px);
+    font-weight: 500;
+    line-height: .9;
+    letter-spacing: normal;
+    -webkit-text-fill-color: #fff;
+  }
+
+  .jw-section-{{ section.id }} .jw-banner-period-{{ section.id }} {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin: -2px 0 13px;
+    color: #ffe0a3;
+    font-size: clamp(20px, 2vw, 28px);
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.15;
+    letter-spacing: normal;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, .72);
+  }
+
+  .jw-section-{{ section.id }} .jw-banner-period-{{ section.id }}::before,
+  .jw-section-{{ section.id }} .jw-banner-period-{{ section.id }}::after {
+    content: "✦";
+    color: var(--jw-gold);
+    font-size: 10px;
+    font-style: normal;
+    line-height: 1;
+  }
+
+  .jw-section-{{ section.id }} .jw-subtitle-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-form-intro-{{ section.id }} {
+    margin: 0 0 26px;
+    font-size: clamp(17px, 1.8vw, 23px);
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .jw-section-{{ section.id }} .jw-subtitle-{{ section.id }} {
+    font-style: normal;
+  }
+
+  .jw-section-{{ section.id }} .jw-played-status-{{ section.id }} {
+    display: inline-flex;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    margin: -8px 0 20px;
+    padding: 8px 12px;
+    border: 1px solid rgba(230, 195, 111, .62);
+    color: #fff8e8;
+    background: rgba(10, 51, 39, .72);
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.5;
+    text-align: left;
+    text-shadow: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-played-status__icon-{{ section.id }} {
+    display: grid;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--jw-green);
+    background: var(--jw-gold);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .jw-section-{{ section.id }} .jw-played-status__text-{{ section.id }} {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .jw-section-{{ section.id }} .jw-actions-{{ section.id }} {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-link-{{ section.id }} {
+    margin-top: 18px;
+    padding: 3px 0;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .62);
+    border-radius: 0;
+    color: rgba(255, 255, 255, .88);
+    background: transparent;
+    font-size: 16px;
+    font-weight: 400;
+    text-shadow: inherit;
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }} {
+    position: relative;
+    min-height: 52px;
+    overflow: visible;
+    padding: 0 25px 0 51px;
+    border: 1px solid rgba(255, 231, 177, .8);
+    border-radius: 0;
+    color: #fff8e8;
+    background:
+      linear-gradient(90deg, transparent 0 23px, var(--jw-gold) 23px 32px, transparent 32px),
+      linear-gradient(145deg, #7d071c, #b61432 55%, #8b0a23);
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .18s ease, background .18s ease, color .18s ease, border-color .18s ease;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}::before,
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    width: 17px;
+    height: 12px;
+    border: 3px solid var(--jw-gold);
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}::before {
+    left: 15px;
+    border-radius: 70% 28% 70% 30%;
+    transform: rotate(-22deg);
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}::after {
+    left: 27px;
+    border-radius: 28% 70% 30% 70%;
+    transform: rotate(22deg);
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:hover {
+    background:
+      linear-gradient(90deg, transparent 0 23px, #efd486 23px 32px, transparent 32px),
+      linear-gradient(145deg, #900923, #c91b3d 55%, #9e0d2b);
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:focus-visible {
+    outline: 3px solid rgba(230, 195, 111, .72);
+    outline-offset: 3px;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:active { transform: translateY(1px); }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:disabled,
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:disabled:hover,
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:disabled:active {
+    border-color: rgba(23, 53, 44, .16);
+    color: rgba(23, 53, 44, .42);
+    background:
+      linear-gradient(90deg, transparent 0 23px, #bcb3a0 23px 32px, transparent 32px),
+      #d9d4c8;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:disabled::before,
+  .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }}:disabled::after {
+    border-color: #bcb3a0;
+    opacity: .72;
+  }
+
+  .jw-section-{{ section.id }} .jw-counter-{{ section.id }} {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding-left: 20px;
+    border-left: 1px solid rgba(255, 255, 255, .3);
+    text-align: left;
+  }
+
+  .jw-section-{{ section.id }} .jw-counter__dot-{{ section.id }} {
+    grid-row: 1 / 3;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--jw-orange);
+  }
+
+  .jw-section-{{ section.id }} .jw-counter-{{ section.id }} strong {
+    min-height: 25px;
+    font-size: 25px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .jw-section-{{ section.id }} .jw-counter-{{ section.id }} > span:last-child {
+    color: rgba(255, 255, 255, .65);
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-modal-{{ section.id }}[hidden],
+  .jw-section-{{ section.id }} [hidden] { display: none !important; }
+
+  .jw-section-{{ section.id }} .jw-modal-{{ section.id }} {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    overflow: hidden;
+    background: #07130f;
+  }
+
+  .jw-section-{{ section.id }} .jw-film-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-film-{{ section.id }} video {
+    width: 100%;
+    height: 100%;
+  }
+
+  .jw-section-{{ section.id }} .jw-film-{{ section.id }} video {
+    display: block;
+    object-fit: cover;
+    background: #07130f;
+  }
+
+  .jw-section-{{ section.id }} .jw-loading-{{ section.id }} {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    color: #fff8e8;
+    background:
+      radial-gradient(circle at 50% 46%, rgba(78, 43, 24, .34), transparent 32%),
+      rgba(3, 14, 10, .82);
+    text-align: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-loading__spinner-{{ section.id }} {
+    width: 46px;
+    height: 46px;
+    border: 2px solid rgba(255, 255, 255, .22);
+    border-top-color: var(--jw-gold);
+    border-right-color: var(--jw-orange);
+    border-radius: 50%;
+    animation: jw-spin-{{ section.id }} .9s linear infinite;
+  }
+
+  .jw-section-{{ section.id }} .jw-loading-{{ section.id }} p {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .jw-section-{{ section.id }} .jw-loading-{{ section.id }}.is-error-2026 .jw-loading__spinner-{{ section.id }} { display: none; }
+  .jw-section-{{ section.id }} .jw-loading-{{ section.id }} .jw-secondary-button-{{ section.id }} { margin-top: 2px; }
+
+  @keyframes jw-spin-{{ section.id }} {
+    to { transform: rotate(360deg); }
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }} {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    right: max(18px, env(safe-area-inset-right));
+    z-index: 8;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }} {
+    border: 1px solid rgba(236, 197, 111, .82);
+    border-radius: 50%;
+    color: #fff8e8;
+    background: rgba(13, 57, 43, .86);
+    box-shadow:
+      0 7px 22px rgba(0, 0, 0, .2),
+      inset 0 0 0 1px rgba(255, 255, 255, .08);
+    font-size: 25px;
+    font-weight: 300;
+    line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+  }
+
+  /* 关闭按钮的 × 改用伪元素绘制：文本字形本身不在行盒几何中心，无法靠居中修好 */
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }} {
+    font-size: 0;
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}::before,
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}::after,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}::before,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 13px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}::after,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}:hover,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}:hover {
+    border-color: #ffe0a3;
+    background: #9f1732;
+    box-shadow:
+      0 9px 26px rgba(0, 0, 0, .24),
+      inset 0 0 0 1px rgba(255, 255, 255, .12);
+    transform: rotate(6deg) scale(1.06);
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}:active,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}:active {
+    transform: scale(.95);
+  }
+
+  .jw-section-{{ section.id }} .jw-close-{{ section.id }}:focus-visible,
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }}:focus-visible {
+    outline: 2px solid #f0c66c;
+    outline-offset: 3px;
+  }
+
+  .jw-section-{{ section.id }} .jw-layer-{{ section.id }} {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    padding: 24px;
+    place-items: center;
+    background: rgba(3, 12, 9, .34);
+    backdrop-filter: blur(4px);
+  }
+
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} {
+    --jw-sheet-padding-inline: clamp(30px, 5vw, 52px);
+    --jw-sheet-padding-bottom: clamp(30px, 5vw, 52px);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 100%);
+    max-height: calc(100dvh - 48px);
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid rgba(139, 108, 55, .35);
+    border-radius: 10px;
+    color: var(--jw-green);
+    background:
+      radial-gradient(circle at 12% 10%, rgba(255,255,255,.78), transparent 26%),
+      var(--jw-paper);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .3);
+  }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }},
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} {
+    scrollbar-width: thin;
+    scrollbar-color: #9e1730 #efe4ca;
+  }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }}::-webkit-scrollbar,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }}::-webkit-scrollbar { width: 10px; }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }}::-webkit-scrollbar-track,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }}::-webkit-scrollbar-track {
+    border-left: 1px solid rgba(126, 87, 39, .16);
+    background: #efe4ca;
+  }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }}::-webkit-scrollbar-thumb,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }}::-webkit-scrollbar-thumb {
+    border: 2px solid #efe4ca;
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      -45deg,
+      #8c1029 0 7px,
+      #c49a47 7px 11px,
+      #1f4b3c 11px 18px
+    );
+  }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }}::-webkit-scrollbar-thumb:hover,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }}::-webkit-scrollbar-thumb:hover {
+    background: #a70d2b;
+  }
+
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }}::before,
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }}::after {
+    content: "✦";
+    position: absolute;
+    color: #b78c43;
+    font-size: 14px;
+  }
+
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }}::before { top: 18px; left: 20px; }
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }}::after { right: 20px; bottom: 18px; }
+
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }} {
+    min-height: 0;
+    overflow-y: auto;
+    padding: clamp(30px, 5vw, 52px) var(--jw-sheet-padding-inline) 20px;
+  }
+
+  .jw-section-{{ section.id }} .jw-eyebrow-{{ section.id }} {
+    margin-bottom: 8px;
+    color: #9e662f;
+  }
+
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} h3 {
+    margin: 0 0 10px;
+    font-size: clamp(34px, 5vw, 52px);
+    font-weight: 500;
+    line-height: .98;
+    letter-spacing: normal;
+  }
+
+  .jw-section-{{ section.id }} .jw-form-intro-{{ section.id }} {
+    margin-bottom: 24px;
+    color: rgba(23, 53, 44, .72);
+    font-size: 17px;
+  }
+
+  .jw-section-{{ section.id }} .jw-giveaway-period-{{ section.id }} {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -10px 0 22px;
+    color: rgba(23, 53, 44, .76);
+    font-size: 16px;
+  }
+
+  .jw-section-{{ section.id }} .jw-giveaway-period-{{ section.id }} span {
+    color: #9e662f;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-giveaway-period-{{ section.id }} strong {
+    font-weight: 400;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 17px 18px;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} label {
+    display: grid;
+    gap: 7px;
+    color: rgba(23, 53, 44, .74);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-optional-label-{{ section.id }} {
+    display: inline;
+    color: rgba(23, 53, 44, .52);
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: inherit;
+  }
+
+  .jw-section-{{ section.id }} .jw-field-wide-{{ section.id }} { grid-column: 1 / -1; }
+
+
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="email"],
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="tel"] {
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      height: 48px;
+      padding: 12px 14px;
+      border: 1px solid rgba(23,53,44,.25);
+      border-radius: 4px;
+      background: rgba(255,255,255,.65);
+      color: var(--jw-green);
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.5;
+      box-shadow: none;
+      transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+    }
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="email"]:focus,
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="tel"]:focus {
+      border-color: #9e662f;
+      background: #fffdf7;
+      box-shadow: 0 0 0 3px rgba(158,102,47,.12);
+      outline: none;
+    }
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="email"]::placeholder,
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input[type="tel"]::placeholder {
+      color: rgba(23,53,44,.45);
+      opacity: 1;
+    }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} {
+    --jw-phone-input-h: 48px;
+    --jw-phone-prefix-w: 128px;
+    --input-h: var(--jw-phone-input-h);
+    --input-padding-x: 14px;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} jky-phoneselect {
+    display: block;
+    width: 100%;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select {
+    position: relative;
+    width: 100%;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details-disclosure {
+    position: static;
+    display: block;
+    flex: 0 0 0;
+    width: 0;
+    min-width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details {
+    position: static;
+    background: transparent;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix {
+    position: absolute;
+    left: var(--input-padding-x);
+    bottom: 0;
+    height: var(--input-h);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    list-style: none;
+    pointer-events: auto;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix::marker {
+    content: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select input {
+    width: 100%;
+    height: var(--jw-phone-input-h);
+    padding: 12px 14px 12px calc(var(--jw-phone-prefix-w) + 14px) !important;
+    border: 1px solid rgba(23,53,44,.25);
+    border-radius: 4px;
+    background: rgba(255,255,255,.65);
+    color: var(--jw-green);
+    font-size: 16px;
+    line-height: 1.5;
+    box-sizing: border-box;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select input:focus {
+    border-color: #9e662f;
+    background: #fffdf7;
+    box-shadow: 0 0 0 3px rgba(158,102,47,.12);
+    outline: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details-disclosure .list-menu--disclosure {
+    min-width: 260px;
+    max-width: 100%;
+    pointer-events: auto;
+  }
+
+  @media screen and (min-width: 1025px) {
+    .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details-disclosure .list-menu--disclosure {
+      left: 0 !important;
+      right: auto !important;
+      bottom: auto !important;
+      top: calc(100% + 2px) !important;
+      transform: none !important;
+      min-height: 0 !important;
+      max-height: 280px !important;
+      overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details-disclosure .list-menu--disclosure::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .form-item_phone_select details-disclosure .jky-overlay {
+    pointer-events: auto;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .list-menu--disclosure .phone_select_search_wrapper {
+    padding: 8px;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .list-menu--disclosure .phone_select_search_wrapper input {
+    width: 100%;
+    height: auto;
+    padding: 8px 12px !important;
+    border: 1px solid rgba(23, 53, 44, .2) !important;
+    border-bottom: 1px solid rgba(23, 53, 44, .2) !important;
+    border-radius: 4px !important;
+    background: #fff !important;
+    color: #333 !important;
+    font-size: 14px !important;
+    line-height: 1.5;
+    box-shadow: none !important;
+    outline: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .list-menu--disclosure .phone_select_search_wrapper input:focus {
+    border-color: #9e662f !important;
+    box-shadow: 0 0 0 3px rgba(158,102,47,.12) !important;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix_flag {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    margin-right: 6px;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix_country {
+    font-size: 16px;
+    line-height: 1;
+    color: var(--jw-green);
+    font-weight: 400;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .select-arror {
+    display: flex;
+    width: 14px;
+    font-size: 14px;
+    margin-left: 6px;
+    color: var(--jw-green);
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix_code {
+    font-size: 16px;
+    line-height: 1;
+    color: var(--jw-green);
+    font-weight: 400;
+    padding-left: 6px;
+  }
+
+  .jw-section-{{ section.id }} .jw-phone-field-{{ section.id }} .phone_select_prefix_code::before {
+    content: "+";
+  }
+
+  .jw-section-{{ section.id }} [data-jw-custom] small {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .jw-section-{{ section.id }} [data-jw-custom] textarea[aria-invalid="true"] + small {
+    color: #8c1029;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input,
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} select,
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} textarea {
+    width: 100%;
+    padding: 8px 2px 9px;
+    border: 0;
+    border-bottom: 1px solid rgba(23, 53, 44, .22);
+    border-radius: 0;
+    outline: none;
+    color: var(--jw-green);
+    background: transparent;
+    font-size: 17px;
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} input:focus,
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} select:focus,
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} textarea:focus {
+    border-color: var(--jw-orange);
+    box-shadow: 0 2px 0 -1px var(--jw-orange);
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} textarea {
+    min-height: 58px;
+    resize: vertical;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-fieldset-{{ section.id }} {
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-fieldset-{{ section.id }} legend {
+    display: flex;
+    width: 100%;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+    color: rgba(23, 53, 44, .74);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-count-{{ section.id }} {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: rgba(23, 53, 44, .55);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-grid-{{ section.id }} {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} .jw-gift-option-{{ section.id }} {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border: 1px solid rgba(23, 53, 44, .17);
+    color: rgba(23, 53, 44, .76);
+    background: rgba(23, 53, 44, .025);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.25;
+    text-transform: none;
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} .jw-gift-option-{{ section.id }}:has(input:checked) {
+    border-color: rgba(167, 13, 43, .48);
+    background: rgba(167, 13, 43, .055);
+  }
+
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} .jw-gift-option-{{ section.id }} input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    margin: 0;
+    padding: 0;
+    border: initial;
+    box-shadow: none;
+    accent-color: var(--jw-red);
+  }
+
+  .jw-section-{{ section.id }} .jw-gift-option-{{ section.id }} input:disabled + span { opacity: .42; }
+
+  .jw-section-{{ section.id }} .jw-consents-{{ section.id }} {
+    display: grid;
+    gap: 9px;
+    margin-top: 14px;
+  }
+
+  .jw-section-{{ section.id }} .jw-consent-row-{{ section.id }} {
+    display: grid;
+    grid-template-columns: 17px 1fr;
+    align-items: start;
+    gap: 9px;
+    color: rgba(23, 53, 44, .76);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.45;
+    text-transform: none;
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-consent-row-{{ section.id }} input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--jw-red);
+  }
+
+  .jw-section-{{ section.id }} .jw-consent-row-{{ section.id }} a {
+    color: #8a351d;
+    font-weight: 400;
+    text-underline-offset: 2px;
+  }
+
+  .jw-section-{{ section.id }} .jw-inline-link-{{ section.id }} {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    border-radius: 0;
+    color: #8a351d;
+    background: transparent;
+    font: inherit;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-form-footer-{{ section.id }} {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+    margin: 0;
+    padding: 16px var(--jw-sheet-padding-inline) 18px;
+    border-top: 1px solid rgba(139, 108, 55, .2);
+    background: rgba(255, 249, 234, .98);
+    box-shadow: 0 -10px 24px rgba(74, 51, 25, .06);
+  }
+
+  .jw-section-{{ section.id }} .jw-success-layer-{{ section.id }} {
+    align-items: end;
+    overflow-y: auto;
+    background: linear-gradient(to top, rgba(2, 12, 9, .88), rgba(2, 12, 9, .06) 72%);
+    backdrop-filter: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-success-card-{{ section.id }} {
+    width: min(1020px, 100%);
+    padding: 36px 24px max(56px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-sparkle-{{ section.id }} {
+    color: var(--jw-gold);
+    font-size: 20px;
+    letter-spacing: .35em;
+  }
+
+  .jw-section-{{ section.id }} .jw-success-card-{{ section.id }} h3 {
+    margin: 8px 0 10px;
+    color: #fff !important;
+    font-size: clamp(34px, 7vw, 48px);
+    font-weight: 500;
+    line-height: .95;
+    letter-spacing: normal;
+    -webkit-text-fill-color: #fff;
+  }
+
+  .jw-section-{{ section.id }} .jw-success-card-{{ section.id }} h3 span {
+    color: #ffd194 !important;
+    white-space: nowrap;
+    -webkit-text-fill-color: #ffd194;
+  }
+
+  .jw-section-{{ section.id }} .jw-success-card-{{ section.id }} p {
+    margin: 0 0 20px;
+    color: rgba(255, 255, 255, .8);
+    font-weight: 400;
+  }
+
+  .jw-section-{{ section.id }} .jw-offer-banner-{{ section.id }} {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 20px;
+    margin: 24px 0 18px;
+    padding: 18px 20px;
+    border: 1px solid rgba(230, 195, 111, .72);
+    color: var(--jw-green);
+    background: rgba(255, 249, 233, .96);
+    text-align: left;
+    text-shadow: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-offer-eyebrow-{{ section.id }} {
+    display: block;
+    margin-bottom: 4px;
+    color: #9e662f;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-offer-copy-{{ section.id }} h4 {
+    margin: 0;
+    font-size: clamp(22px, 2.6vw, 24px);
+    font-weight: 500;
+  }
+
+  .jw-section-{{ section.id }} .jw-offer-copy-{{ section.id }} p {
+    margin: 8px 0 0;
+    color: rgba(23, 53, 44, .68);
+    font-size: 13px;
+  }
+
+  .jw-section-{{ section.id }} .jw-offer-copy-{{ section.id }} p strong {
+    color: var(--jw-green);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} {
+    min-width: 142px;
+    padding: 10px 14px;
+    border: 1px dashed rgba(158, 102, 47, .66);
+    text-align: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} span,
+  .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} strong {
+    display: block;
+  }
+
+  .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} span {
+    margin-bottom: 3px;
+    color: rgba(23, 53, 44, .62);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} strong {
+    color: var(--jw-red);
+    font-size: 23px;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .jw-section-{{ section.id }} .jw-shop-link-{{ section.id }} {
+    display: inline-flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 20px;
+    border: 1px solid #8f0a24;
+    color: #fff8e8;
+    background: var(--jw-red);
+    font-size: 16px;
+    font-weight: 400;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .jw-section-{{ section.id }} .jw-shop-link-{{ section.id }}:hover {
+    color: #fff;
+    background: #8f0a24;
+  }
+
+  .jw-section-{{ section.id }} .jw-secondary-button-{{ section.id }} {
+    min-height: 46px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 255, 255, .55);
+    border-radius: 0;
+    color: #fff;
+    background: rgba(4, 24, 18, .38);
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-progress-{{ section.id }} {
+    position: absolute;
+    right: 0;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 3;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .jw-section-{{ section.id }} .jw-progress-{{ section.id }} span {
+    width: 58px;
+    height: 3px;
+    background: rgba(255, 255, 255, .28);
+  }
+
+  .jw-section-{{ section.id }} .jw-progress-{{ section.id }}[data-step="1"] span:nth-child(1),
+  .jw-section-{{ section.id }} .jw-progress-{{ section.id }}[data-step="2"] span:nth-child(-n+2),
+  .jw-section-{{ section.id }} .jw-progress-{{ section.id }}[data-step="3"] span { background: var(--jw-orange); }
+
+  .jw-section-{{ section.id }} .jw-sr-only-{{ section.id }} {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-modal-{{ section.id }} {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    display: grid;
+    padding: 24px;
+    place-items: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-backdrop-{{ section.id }} {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: rgba(2, 12, 9, .78);
+    backdrop-filter: blur(7px);
+    cursor: pointer;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} {
+    position: relative;
+    width: min(1320px, 100%);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    padding: clamp(30px, 5vw, 52px);
+    border: 1px solid rgba(139, 108, 55, .42);
+    color: var(--jw-green);
+    background: var(--jw-paper);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .42);
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-close-{{ section.id }} {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-eyebrow-{{ section.id }} {
+    margin: 0 0 8px;
+    color: #9e662f;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: uppercase;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h2 {
+    max-width: 1100px;
+    margin: 0 48px 10px 0;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-lead-{{ section.id }} {
+    margin: 0 0 16px;
+    color: #9e662f;
+    font-size: 19px;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} section {
+    padding: 20px 0;
+    border-top: 1px solid rgba(23, 53, 44, .16);
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h3,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h4 {
+    margin: 0 0 9px;
+    font-weight: 500;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h3 { font-size: 25px; }
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h4 { font-size: 19px; }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} p,
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} li {
+    color: rgba(23, 53, 44, .78);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} p { margin: 0 0 12px; }
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} p a {
+    color: #8a351d;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} ul { margin: 0; padding-left: 22px; }
+
+  .jw-section-{{ section.id }} .jw-rules-signoff-{{ section.id }} {
+    color: var(--jw-red) !important;
+    font-size: 20px !important;
+  }
+
+  .jw-section-{{ section.id }} .jw-rules-official-link-{{ section.id }} {
+    display: inline-block;
+    color: #8a351d;
+    font-size: 16px;
+    font-weight: 400;
+    text-underline-offset: 3px;
+  }
+
+  @media (min-width: 750px) {
+    .jw-section-{{ section.id }} { font-size: 16px; }
+
+    .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} {
+      max-height: 80vh;
+      max-height: 80dvh;
+    }
+
+    .jw-section-{{ section.id }} .jw-kicker-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-eyebrow-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} > label,
+    .jw-section-{{ section.id }} .jw-gift-fieldset-{{ section.id }} legend,
+    .jw-section-{{ section.id }} .jw-gift-count-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-consent-row-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-counter-{{ section.id }} > span:last-child {
+      font-size: 12px;
+    }
+
+    .jw-section-{{ section.id }} .jw-gift-button-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-secondary-button-{{ section.id }},
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} .jw-gift-option-{{ section.id }} {
+      font-size: 16px;
+    }
+  }
+
+  @media (max-width: 749px) {
+    .jw-section-{{ section.id }} { padding: 16px 0; }
+
+    .jw-section-{{ section.id }} .jw-banner-{{ section.id }} {
+      width: calc(100% - 32px);
+      min-height: 720px;
+      background-image:
+        linear-gradient(to bottom, rgba(2, 12, 9, .48), rgba(2, 12, 9, .2) 48%, rgba(2, 12, 9, .62)),
+        var(--jw-mobile-image, var(--jw-desktop-image, linear-gradient(155deg, #26170f, #0b1712)));
+      background-position: center, center;
+      background-size: cover, cover;
+      background-repeat: no-repeat;
+    }
+
+    .jw-section-{{ section.id }} .jw-banner__content-{{ section.id }} {
+      width: 100%;
+      align-items: flex-start;
+      padding: 120px 20px 26px;
+      align-self: stretch;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    .jw-section-{{ section.id }} .jw-kicker-{{ section.id }} { font-size: 9px; }
+
+    .jw-section-{{ section.id }} .jw-title-{{ section.id }} {
+      max-width: 340px;
+      margin-bottom: 12px;
+      font-size: clamp(44px, 15vw, 64px);
+    }
+
+    .jw-section-{{ section.id }} .jw-banner-period-{{ section.id }} {
+      gap: 8px;
+      margin: 0 0 11px;
+      font-size: 19px;
+    }
+
+    .jw-section-{{ section.id }} .jw-subtitle-{{ section.id }} {
+      max-width: 320px;
+      font-size: 15px;
+    }
+
+    .jw-section-{{ section.id }} .jw-actions-{{ section.id }} {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .jw-section-{{ section.id }} .jw-counter-{{ section.id }} {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .jw-section-{{ section.id }} .jw-layer-{{ section.id }} { padding: 16px; }
+    .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} {
+      --jw-sheet-padding-inline: 22px;
+      --jw-sheet-padding-bottom: 24px;
+      max-height: calc(100dvh - 32px);
+      padding: 0;
+    }
+
+    .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }} { padding: 30px 22px 18px; }
+
+    .jw-section-{{ section.id }} .jw-fields-{{ section.id }} { grid-template-columns: 1fr; }
+    .jw-section-{{ section.id }} .jw-field-wide-{{ section.id }} { grid-column: auto; }
+    .jw-section-{{ section.id }} .jw-gift-grid-{{ section.id }} { grid-template-columns: 1fr; }
+    .jw-section-{{ section.id }} .jw-form-footer-{{ section.id }} {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .jw-section-{{ section.id }} .jw-form-footer-{{ section.id }} .jw-gift-button-{{ section.id }} { width: 100%; }
+
+    .jw-section-{{ section.id }} .jw-played-status-{{ section.id }} {
+      align-self: flex-start;
+      font-size: 12px;
+    }
+
+    .jw-section-{{ section.id }} .jw-success-layer-{{ section.id }} {
+      align-items: end;
+      overflow-y: auto;
+    }
+
+    .jw-section-{{ section.id }} .jw-success-card-{{ section.id }} {
+      padding-right: 0;
+      padding-left: 0;
+    }
+
+    .jw-section-{{ section.id }} .jw-offer-banner-{{ section.id }} {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .jw-section-{{ section.id }} .jw-coupon-{{ section.id }} { width: 100%; }
+    .jw-section-{{ section.id }} .jw-shop-link-{{ section.id }} { width: 100%; }
+
+    .jw-section-{{ section.id }} .jw-rules-modal-{{ section.id }} { padding: 16px; }
+    .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} {
+      max-height: calc(100dvh - 32px);
+      padding: 34px 22px 28px;
+    }
+    .jw-section-{{ section.id }} .jw-rules-panel-{{ section.id }} h2 {
+      margin-right: 34px;
+      font-size: 36px;
+    }
+    .jw-section-{{ section.id }} .jw-giveaway-period-{{ section.id }} {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 3px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .jw-section-{{ section.id }} *,
+    .jw-section-{{ section.id }} *::before,
+    .jw-section-{{ section.id }} *::after { scroll-behavior: auto !important; transition: none !important; }
+  }
+
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} { --jw-sheet-padding-inline: 32px; }
+  .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }} { padding: 26px var(--jw-sheet-padding-inline) 14px; }
+  .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} h3 { margin-bottom: 8px; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; }
+  .jw-section-{{ section.id }} .jw-form-intro-{{ section.id }} { margin-bottom: 10px; line-height: 1.35; }
+  .jw-section-{{ section.id }} .jw-giveaway-period-{{ section.id }} { margin: 0 0 14px; }
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} { gap: 12px 16px; }
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} label { gap: 5px; }
+  .jw-section-{{ section.id }} .jw-gift-grid-{{ section.id }} { gap: 6px; margin-top: 7px; }
+  .jw-section-{{ section.id }} .jw-fields-{{ section.id }} .jw-gift-option-{{ section.id }} { padding: 6px 9px; min-height: 36px; }
+  .jw-section-{{ section.id }} .jw-consents-{{ section.id }} { margin-top: 10px; gap: 7px; }
+  .jw-section-{{ section.id }} .jw-consent-row-{{ section.id }} { line-height: 1.4; }
+  .jw-section-{{ section.id }} .jw-form-footer-{{ section.id }} { padding: 12px var(--jw-sheet-padding-inline); }
+  @media (max-width: 749px) {
+    .jw-section-{{ section.id }} .jw-sheet-{{ section.id }} { --jw-sheet-padding-inline: 20px; }
+    .jw-section-{{ section.id }} .jw-form-scroll-{{ section.id }} { padding: 24px 20px 14px; }
+  }
+{% endstyle %}
+
+<section
+  id="JackeryWish2026-{{ section.id }}"
+  class="jky-christmas-wish jw-section-{{ section.id }}"
+  data-jw-root
+  data-section-id="{{ section.id }}"
+  data-collection-end="{{ collection_end_seconds }}"
+  data-count-poll-seconds="{{ count_poll_seconds | escape }}"
+  data-start-time="{{ section.settings.start_time }}"
+  data-form-time="{{ section.settings.timeline_form_time }}"
+  data-end-time="{{ section.settings.timeline_end_time }}"
+  data-campaign-url="{{ offer_url | escape }}"
+  data-storage-key="{{ section.settings.storage_key | escape }}"
+  data-subscription-api="{{ section.settings.subscription_api_url | escape }}"
+  data-country="{{ section.settings.subscription_country | escape }}"
+  data-language="{{ section.settings.subscription_language | escape }}"
+  data-subscription-tags="{{ section.settings.subscription_tags | escape }}"
+  data-form-type="{{ section.settings.form_type | escape }}"
+  data-form-tags="{{ section.settings.form_tags | escape }}"
+  data-shop-id="{{ shop.id }}"
+  data-has-video="{{ has_video }}"
+>
+  <div
+    class="jw-banner-{{ section.id }}"
+    style="{% if desktop_image_url != blank %}--jw-desktop-image: url('{{ desktop_image_url | escape }}');{% endif %}{% if mobile_image_url != blank %}--jw-mobile-image: url('{{ mobile_image_url | escape }}');{% endif %}"
+  >
+    <div class="jw-banner__content-{{ section.id }}" data-jw-entry-banner {% if campaign_ended %}hidden{% endif %} {{ banner_block.shopify_attributes }}>
+      <p class="jw-kicker-{{ section.id }}">{{ kicker | escape }}</p>
+      <h2 class="jw-title-{{ section.id }}">
+        {{ heading_line_1 | escape }}
+      </h2>
+      <p class="jw-banner-period-{{ section.id }}">{{ giveaway_period | escape }}</p>
+      <p class="jw-subtitle-{{ section.id }}">{{ subtitle | escape }}</p>
+      <p class="jw-played-status-{{ section.id }}" data-jw-played-status hidden>
+        <span class="jw-played-status__icon-{{ section.id }}" aria-hidden="true">✓</span>
+        <span class="jw-played-status__text-{{ section.id }}">{{ played_status_text | escape }}</span>
+      </p>
+
+      <div class="jw-actions-{{ section.id }}">
+        <button
+          class="jw-gift-button-{{ section.id }}"
+          type="button"
+          data-jw-open
+          data-default-label="{{ button_label | escape }}"
+          data-played-label="{{ played_button_label | escape }}"
+        >
+          <span data-jw-open-label>{{ button_label | escape }}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <div class="jw-counter-{{ section.id }}" aria-label="Live wish count">
+          <span class="jw-counter__dot-{{ section.id }}" aria-hidden="true"></span>
+          <strong data-jw-count></strong>
+          <span>{{ counter_label | escape }}</span>
+        </div>
+      </div>
+      <button class="jw-rules-link-{{ section.id }}" type="button" data-jw-rules-open>
+        {{ rules_link_label | escape }}
+      </button>
+    </div>
+    <div class="jw-results-{{ section.id }}" data-jw-results {% unless campaign_ended %}hidden{% endunless %} {{ results_block.shopify_attributes }}>
+      <p class="jw-results-eyebrow-{{ section.id }}">{{ results_block.settings.eyebrow | default: 'The Christmas wishes are in' | escape }}</p>
+      <h2 class="jw-results-heading-{{ section.id }}">{{ results_block.settings.heading | default: 'Meet our Christmas wish winners.' | escape }}</h2>
+      {% if winners_count > 0 %}
+        <p>{{ results_block.settings.description | default: 'Congratulations to our 20 lucky winners! Please check your inbox for your gift redemption coupon.' | escape }}</p>
+        <div class="jw-winners-window-{{ section.id }}" tabindex="0" role="region" aria-label="Christmas giveaway winners" data-jw-winners-window>
+          <div class="jw-winners-track-{{ section.id }}" {% if winners_count > 3 %}data-jw-auto-scroll{% if winners_count <= 6 %} data-jw-mobile-scroll-only{% endif %}{% endif %}>
+            {% for copy in (1..2) %}
+              {% if copy == 1 or winners_count > 3 %}
+              <ol class="jw-winners-list-{{ section.id }}" {% if copy == 2 %}aria-hidden="true" inert{% endif %}>
+                {% for winner in winner_blocks %}
+                  {% if winner.settings.display_name != blank %}
+                    <li class="jw-winner-{{ section.id }}" {% if copy == 1 %}{{ winner.shopify_attributes }}{% endif %}>
+                      <span class="jw-winner-icon-{{ section.id }}" aria-hidden="true">✦</span>
+                      <div class="jw-winner-copy-{{ section.id }}">
+                        <span class="jw-winner-name-{{ section.id }}" title="{{ winner.settings.display_name | escape }}">{{ winner.settings.display_name | escape }}</span>
+                        {% if winner.settings.gift != blank %}
+                          <span class="jw-winner-gift-{{ section.id }}" title="{{ winner.settings.gift | escape }}">
+                            <svg class="jw-winner-gift-icon-{{ section.id }}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                              <path d="M4 11v10h16V11M12 7v14"/>
+                              <rect x="3" y="7" width="18" height="4" rx="1"/>
+                              <path d="M12 7H7.5A2.5 2.5 0 1 1 10 4.5L12 7Zm0 0h4.5A2.5 2.5 0 1 0 14 4.5L12 7Z"/>
+                            </svg>
+                            <span class="jw-winner-gift-text-{{ section.id }}">{{ winner.settings.gift | escape }}</span>
+                          </span>
+                        {% endif %}
+                      </div>
+                    </li>
+                  {% endif %}
+                {% endfor %}
+              </ol>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <p class="jw-results-pending-{{ section.id }}">{{ results_block.settings.pending_text | default: 'Entries are now closed. Our 20 lucky winners will be announced here soon. Stay tuned!' | escape }}</p>
+      {% endif %}
+      <div class="jw-results-actions-{{ section.id }}">
+        <button class="jw-rules-link-{{ section.id }}" type="button" data-jw-rules-open>{{ rules_link_label | escape }}</button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="jw-modal-{{ section.id }}"
+    data-jw-modal
+    role="dialog"
+    aria-modal="true"
+    aria-label="{{ section.settings.modal_label | escape }}"
+    hidden
+  >
+    <button class="jw-close-{{ section.id }}" type="button" data-jw-close aria-label="Close Christmas wish activity">×</button>
+
+    <div class="jw-film-{{ section.id }}" aria-hidden="true">
+      <video data-jw-film muted playsinline preload="auto">
+        {% if has_video %}
+          <source src="{{ film_url | escape }}" type="video/mp4">
+        {% endif %}
+      </video>
+    </div>
+
+    <div class="jw-loading-{{ section.id }}" data-jw-loading role="status" aria-live="polite" hidden>
+      <span class="jw-loading__spinner-{{ section.id }}" data-jw-spinner aria-hidden="true"></span>
+      <p
+        data-jw-loading-text
+        data-loading-text="{{ section.settings.loading_text | escape }}"
+        data-error-text="{{ section.settings.video_error_text | escape }}"
+        data-missing-video-text="{{ section.settings.missing_video_text | escape }}"
+      >{{ section.settings.loading_text | escape }}</p>
+      <button class="jw-secondary-button-{{ section.id }}" type="button" data-jw-retry hidden>
+        {{ section.settings.retry_label | escape }}
+      </button>
+    </div>
+
+    <div class="jw-progress-{{ section.id }}" data-jw-progress data-step="1" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+
+    <div class="jw-layer-{{ section.id }} jw-form-layer-{{ section.id }}" data-jw-form-layer hidden>
+      <form class="jw-sheet-{{ section.id }}" data-jw-form>
+        <input type="hidden" name="privacy_notice_version" value="{{ privacy_notice_version | escape }}">
+        <div class="jw-form-scroll-{{ section.id }}">
+        <p class="jw-eyebrow-{{ section.id }}">{{ form_eyebrow | escape }}</p>
+        <h3>{{ form_heading | escape }}</h3>
+        <p class="jw-form-intro-{{ section.id }}">{{ form_intro | escape }}</p>
+        <p class="jw-giveaway-period-{{ section.id }}">
+          <span>Wishlist period</span>
+          <strong>{{ giveaway_period | escape }}</strong>
+        </p>
+
+        <div class="jw-fields-{{ section.id }}">
+          <label>
+            <span>Email</span>
+            <input name="email" type="email" autocomplete="email" required placeholder="alex@example.com">
+          </label>
+
+          <label class="jw-phone-field-{{ section.id }}">
+            <span>Phone number <span class="jw-optional-label-{{ section.id }}" data-jw-phone-status>(optional)</span></span>
+            {% render "jky-formField-phoneSelect", id: section.id, required: false, error_text: 'Enter a valid phone number.', value: 'phone' %}
+          </label>
+
+          <fieldset class="jw-gift-fieldset-{{ section.id }} jw-field-wide-{{ section.id }}">
+            <legend>
+              <span>Choose up to three Christmas wishes</span>
+              <span class="jw-gift-count-{{ section.id }}" data-jw-gift-count aria-live="polite">0 / 3 selected</span>
+            </legend>
+            <div class="jw-gift-grid-{{ section.id }}">
+              {% for gift_option in wish_gift_options %}
+                <label class="jw-gift-option-{{ section.id }}">
+                  <input type="checkbox" name="gifts[]" value="{{ gift_option | escape }}" data-jw-gift>
+                  <span>{{ gift_option | escape }}</span>
+                </label>
+                
+              {% endfor %}
+              <label class="jw-gift-option-{{ section.id }}">
+                <input type="checkbox" name="gifts[]" value="custom" data-jw-gift>
+                <span>Something else—my own wish</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <label class="jw-field-wide-{{ section.id }}" data-jw-custom>
+            <span id="JackeryWishCustomLabel-{{ section.id }}">Write your own wish <span class="jw-optional-label-{{ section.id }}">(optional)</span></span>
+            <textarea name="custom_wish" aria-labelledby="JackeryWishCustomLabel-{{ section.id }}" aria-describedby="JackeryWishWordCount-{{ section.id }}" placeholder="Tell Santa what would make your Christmas… Please note that the gift value is limited to $300."></textarea>
+            <small id="JackeryWishWordCount-{{ section.id }}">0 / 20 words</small>
+          </label>
+        </div>
+
+        <div class="jw-consents-{{ section.id }}">
+          <label class="jw-consent-row-{{ section.id }}">
+            <input
+              type="checkbox"
+              name="privacy_acknowledgement"
+              value="accepted"
+              required
+              checked
+            >
+            <span>
+              I agree to Jackery's
+              {% if terms_url != blank %}
+                <a href="{{ terms_url | escape }}" target="_blank" rel="noopener">Terms of Service</a>
+              {% else %}
+                Terms of Service
+              {% endif %}
+              and
+              {% if privacy_policy_url != blank %}
+                <a href="{{ privacy_policy_url | escape }}" target="_blank" rel="noopener">Privacy Policy</a>
+              {% else %}
+                Privacy Policy
+              {% endif %}
+              and the <button class="jw-inline-link-{{ section.id }}" type="button" data-jw-rules-open>{{ rules_link_label | escape }}</button>.
+            </span>
+          </label>
+
+          <label class="jw-consent-row-{{ section.id }}">
+            <input type="checkbox" name="marketing_consent" value="yes">
+            <span>
+              (Optional) I agree to receive marketing emails from Jackery, including product updates, special offers, promotions, and exclusive deals. I can unsubscribe at any time by clicking the “Unsubscribe” link in any email.
+            </span>
+          </label>
+
+          <label class="jw-consent-row-{{ section.id }}">
+            <input type="checkbox" name="sms_consent" value="yes">
+            <span>(Optional) {{ sms_consent_text | escape }}</span>
+          </label>
+        </div>
+        </div>
+
+        <div class="jw-form-footer-{{ section.id }}">
+          <button class="jw-gift-button-{{ section.id }}" type="submit" disabled>
+            {{ submit_label | escape }} <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="jw-layer-{{ section.id }} jw-success-layer-{{ section.id }}" data-jw-success hidden>
+      <div class="jw-success-card-{{ section.id }}">
+        <div class="jw-sparkle-{{ section.id }}" aria-hidden="true">✦ ✦ ✦</div>
+        <h3>{{ completion_block.settings.success_heading | default: 'Your wish has been sent to Santa.' | escape }}</h3>
+        <p>{{ success_text | escape }}</p>
+
+        <div class="jw-offer-banner-{{ section.id }}">
+          <div class="jw-offer-copy-{{ section.id }}">
+            <span class="jw-offer-eyebrow-{{ section.id }}">{{ offer_eyebrow | escape }}</span>
+            <h4>{{ offer_heading | escape }}</h4>
+            <p class="hidden">
+              <strong data-jw-success-count>0</strong>
+              {{ offer_count_label | escape }}
+            </p>
+          </div>
+          <div class="jw-coupon-{{ section.id }}" aria-label="Discount code {{ discount_code | escape }}">
+            <span>{{ discount_label | escape }}</span>
+            <strong>{{ discount_code | escape }}</strong>
+            {% if completion_block.settings.coupon_expiry_text != blank %}
+              <span>{{ completion_block.settings.coupon_expiry_text | escape }}</span>
+            {% endif %}
+          </div>
+          <a class="jw-shop-link-{{ section.id }}" href="{{ offer_url | escape }}">
+            {{ offer_button_label | escape }} <span aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <p><button class="jw-rules-link-{{ section.id }}" type="button" data-jw-rules-open>{{ rules_link_label | escape }}</button></p>
+      </div>
+    </div>
+
+    <p class="jw-sr-only-{{ section.id }}" data-jw-status role="status"></p>
+  </div>
+
+  <div
+    class="jw-rules-modal-{{ section.id }}"
+    data-jw-rules-modal
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="JackeryWishRulesTitle-{{ section.id }}"
+    hidden
+  >
+    <button class="jw-rules-backdrop-{{ section.id }}" type="button" data-jw-rules-close aria-label="Close official rules"></button>
+    <article class="jw-rules-panel-{{ section.id }}">
+      <button class="jw-rules-close-{{ section.id }}" type="button" data-jw-rules-close aria-label="Close official rules">×</button>
+      <p class="jw-rules-eyebrow-{{ section.id }}">{{ rules_link_label | escape }}</p>
+      <h2 id="JackeryWishRulesTitle-{{ section.id }}">🎄 Jackery Christmas Wishlist — Official Rules</h2>
+      <p class="jw-rules-lead-{{ section.id }}"><strong>NO PURCHASE NECESSARY TO PARTICIPATE OR BE SELECTED.</strong> A purchase will not increase your chances of being selected.</p>
+      <p>This holiday season, we want to know what you'd love to find under the tree. Share your Christmas wishes with Jackery and help us choose the gifts we offer in the future. As a thank-you, 20 wishers will receive a Christmas surprise from Jackery, completely free.</p>
+
+      <section>
+        <h3>1. Sponsor</h3>
+        <p>Jackery Inc., 5310 Bunche Drive, Fremont CA 94538, USA</p>
+      </section>
+
+      <section>
+        <h3>2. Eligibility</h3>
+        <p>Open to legal residents of the 48 contiguous United States and the District of Columbia who are 18 years of age or older at the time of participation. Because Jackery only ships to physical addresses within the contiguous United States, residents of Alaska, Hawaii, Puerto Rico, Guam, the U.S. Virgin Islands, American Samoa, the Northern Mariana Islands, and the Marshall Islands, as well as military addresses (APO/FPO/DPO), are not eligible. Employees of Jackery, its affiliates, and their immediate family members are not eligible. Void where prohibited. For more details, see our {% if rules_shipping_url != blank %}<a href="{{ rules_shipping_url | escape }}" target="_blank" rel="noopener">Shipping Policy</a>{% else %}Shipping Policy{% endif %}.</p>
+      </section>
+
+      <section>
+        <h3>3. Wishlist Period</h3>
+        <p>December 1, 2026, 12:00 AM PT – December 17, 2026, 11:59 PM PT.</p>
+      </section>
+
+      <section>
+        <h3>4. How to Make a Wish</h3>
+        <p>Visit <a href="{{ rules_entry_url | escape }}" target="_blank" rel="noopener">the wishlist page</a>, enter your email address, choose up to three gifts from our wishlist, and, if you'd like, tell us any other wish of your own. Then agree to these Official Rules. Limit one wish per person and email address. Additional submissions will not increase your chances of being selected.</p>
+      </section>
+
+      <section>
+        <h3>5. How We Use Your Wishes</h3>
+        <p>Your wishes help us understand which gifts our community wants most, and may inform our future product and promotion planning. We use your email address to run the Christmas Wishlist, send your thank-you code, and contact you if you're selected. Subscribing to marketing emails is optional and does not affect your eligibility or chances of being selected. See our <a href="{{ privacy_policy_url | escape }}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+      </section>
+
+      <section>
+        <h3>6. Selection</h3>
+        <p>On or about December 18, 2026, Jackery will randomly select 20 wishers from all eligible participants to receive a Christmas surprise. Chances of being selected depend on the number of eligible participants.</p>
+      </section>
+
+      <section>
+        <h3>7. Your Christmas Surprise</h3>
+        <p>Each selected wisher will receive one gift chosen by Jackery, delivered as a 100% OFF Gift Redemption Coupon for that gift. Gifts are selected at Jackery's sole discretion and may differ from the gifts you chose on your wishlist. Your wishes help us plan future gifts and are not guaranteed to be fulfilled.</p>
+        <p>Approximate retail value: up to $300 per gift. The coupon covers the product cost, standard shipping, and applicable sales tax. Coupons are non-transferable and cannot be exchanged for cash.</p>
+      </section>
+
+      <section>
+        <h3>8. Notification and Redemption</h3>
+        <p>Selected wishers will be notified by email on December 18, 2026, and their partially masked email addresses (e.g., a***@gmail.com) will be posted on this page. To claim your gift, apply the coupon at checkout on <a href="{{ rules_checkout_url | escape }}" target="_blank" rel="noopener">jackery.com</a> and provide your shipping details. Coupons must be redeemed by March 31st, 2027; unredeemed coupons will be forfeited.</p>
+        <h4>🎁 Hoping for delivery before Christmas?</h4>
+        <p>Estimated delivery time is 3–5 business days, and actual times may vary by location. We recommend redeeming your coupon as soon as you receive it. Delivery before December 25 is not guaranteed.</p>
+      </section>
+
+      <section>
+        <h3>9. A Special Thank-You for Every Wisher</h3>
+        <p>Everyone who makes a wish will receive the code <strong>JACKERYWISH5</strong> for 5% off orders of $1,500 or more, valid until March 31st, 2027. {% if rules_coupon_terms_url != blank %}<a href="{{ rules_coupon_terms_url | escape }}" target="_blank" rel="noopener">Limit one use per customer. Cannot be combined with other stackable coupons.</a>{% else %}Limit one use per customer. Cannot be combined with other stackable coupons.{% endif %}</p>
+      </section>
+
+      <section>
+        <h3>10. General Terms</h3>
+        <p>Jackery reserves the right to modify, suspend, or cancel the Christmas Wishlist in the event of fraud, technical failure, or other circumstances beyond its control. By participating, you agree to these Official Rules, Jackery's <a href="{{ terms_url | escape }}" target="_blank" rel="noopener">Terms of Service</a>, and Jackery's decisions, which are final.</p>
+      </section>
+
+      <p class="jw-rules-signoff-{{ section.id }}">Make your wish. Celebrate Christmas with Jackery! 🎄</p>
+      {% if activity_rules_url != blank %}
+        <a class="jw-rules-official-link-{{ section.id }}" href="{{ activity_rules_url | escape }}" target="_blank" rel="noopener">
+          View the full official rules →
+        </a>
+      {% endif %}
+      {% if privacy_choices_url != blank %}
+        <a class="jw-rules-official-link-{{ section.id }}" href="{{ privacy_choices_url | escape }}" target="_blank" rel="noopener">
+          Your Privacy Choices / Do Not Sell or Share →
+        </a>
+      {% endif %}
+    </article>
+  </div>
+</section>
+
+<script>
+  (() => {
+    const sectionId = {{ section.id | json }};
+    const root = document.getElementById('JackeryWish2026-' + sectionId);
+    const wish = root?.querySelector('textarea[name="custom_wish"]');
+    const counter = document.getElementById('JackeryWishWordCount-' + sectionId);
+    if (!wish?.form || !counter) return;
+
+    const maxWords = 20;
+    const updateWordCount = () => {
+      const wordCount = (wish.value.match(/\S+/g) || []).length;
+      const overLimit = wordCount > maxWords;
+      const error = overLimit ? 'Please use 20 words or fewer.' : '';
+      wish.setCustomValidity(error);
+      wish.setAttribute('aria-invalid', String(overLimit));
+      counter.textContent = wordCount + ' / ' + maxWords + ' words' + (error ? ' · ' + error : '');
+      return !overLimit;
+    };
+
+    wish.addEventListener('input', updateWordCount);
+    wish.form.addEventListener('submit', (event) => {
+      if (updateWordCount()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      wish.reportValidity();
+    }, true);
+    updateWordCount();
+  })();
+</script>
+<script src="{{ 'section-v5-promo-jackery-christmas-wish.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+
+{% schema %}
+{
+  "name": "Jackery Christmas wish",
+  "tag": "section",
+  "class": "section-jackery-christmas-wish",
+  "settings": [
+    {
+      "type": "color",
+      "id": "section_background_color",
+      "label": "Section background color",
+      "info": "Used when the gradient background is empty. Leave empty for a transparent background."
+    },
+    {
+      "type": "color_background",
+      "id": "section_background_gradient",
+      "label": "Section background gradient",
+      "info": "Choose gradient colors and direction. Overrides the solid background color when set."
+    },
+    {
+      "type": "text",
+      "id": "collection_end",
+      "label": "Collection ends at",
+      "info": "Format: YYYY/MM/DD hh:mm:ss, interpreted in the store timezone (e.g. 2026/12/18 00:00:00). Leave blank to keep collection open.",
+      "default": "2026/12/18 00:00:00"
+    },
+    {
+      "type": "image_picker",
+      "id": "desktop_image",
+      "label": "Desktop banner image",
+      "info": "Upload or select an image from Shopify Content > Files."
+    },
+    {
+      "type": "image_picker",
+      "id": "mobile_image",
+      "label": "Mobile banner image",
+      "info": "Optional. The desktop image is used when this is empty."
+    },
+    {
+      "type": "video",
+      "id": "video",
+      "label": "Christmas wish video",
+      "info": "Upload or select a Shopify-hosted video. No theme asset filename is required."
+    },
+    {
+      "type": "text",
+      "id": "modal_label",
+      "label": "Modal accessibility label",
+      "default": "Jackery Christmas wish activity"
+    },
+    {
+      "type": "text",
+      "id": "loading_text",
+      "label": "Video loading text",
+      "default": "Loading a little Christmas magic…"
+    },
+    {
+      "type": "text",
+      "id": "video_error_text",
+      "label": "Video error text",
+      "default": "The Christmas film could not be loaded."
+    },
+    {
+      "type": "text",
+      "id": "missing_video_text",
+      "label": "Missing video text",
+      "default": "Please select the Christmas wish video in the Theme Editor."
+    },
+    {
+      "type": "text",
+      "id": "retry_label",
+      "label": "Retry button label",
+      "default": "Try again"
+    },
+    {
+      "type": "header",
+      "content": "Marketing subscription API"
+    },
+    {
+      "type": "text",
+      "id": "form_type",
+      "label": "Form type",
+      "info": "Form type identifier sent to the general form submit API.",
+      "default": "CHRISTMAS_WISH_LIST"
+    },
+    {
+      "type": "text",
+      "id": "form_tags",
+      "label": "Form tags",
+      "info": "Tags sent to the general form submit API.",
+      "default": "christmas_wish_list"
+    },
+    {
+      "type": "text",
+      "id": "storage_key",
+      "label": "Played-state storage key",
+      "info": "Change this value for a new campaign so previous participation does not carry over.",
+      "default": "jackery-christmas-wish-2026"
+    },
+    {
+      "type": "text",
+      "id": "start_time",
+      "label": "Video start time",
+      "info": "Seconds to skip at the beginning. The supplied trimmed film starts at 0.",
+      "default": "0"
+    },
+    {
+      "type": "text",
+      "id": "timeline_form_time",
+      "label": "Form pause time",
+      "info": "Absolute seconds in the selected video, for example 1.65",
+      "default": "1.65"
+    },
+    {
+      "type": "text",
+      "id": "timeline_end_time",
+      "label": "Success time",
+      "info": "Absolute seconds in the selected video, for example 10.15",
+      "default": "10.15"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "results_step",
+      "name": "4 · Winners banner",
+      "limit": 1,
+      "settings": [
+        { "type": "image_picker", "id": "card_background", "label": "Winner card background", "info": "Upload or select a paper card PNG from Shopify Files. A wide image around 3:1 works best. Leave blank to use the built-in paper texture." },
+        { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "The Christmas wishes are in" },
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Meet our Christmas wish winners." },
+        { "type": "textarea", "id": "description", "label": "Winners description", "default": "Congratulations to our 20 lucky winners! Please check your inbox for your gift redemption coupon." },
+        { "type": "textarea", "id": "pending_text", "label": "No winners published yet", "default": "Entries are now closed. Our 20 lucky winners will be announced here soon. Stay tuned!" }
+      ]
+    },
+    {
+      "type": "winner",
+      "name": "Winner",
+      "limit": 20,
+      "settings": [
+        { "type": "text", "id": "display_name", "label": "Public display name or masked email", "info": "Use a public display name or masked email such as al***@example.com." },
+        { "type": "text", "id": "gift", "label": "Gift (optional)" }
+      ]
+    },
+    {
+      "type": "banner_step",
+      "name": "1 · Banner step",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "kicker",
+          "label": "Kicker",
+          "default": "A Christmas wish for every explorer"
+        },
+        {
+          "type": "text",
+          "id": "heading_line_1",
+          "label": "Banner heading",
+          "default": "Make a wish."
+        },
+        {
+          "type": "textarea",
+          "id": "subtitle",
+          "label": "Subtitle",
+          "default": "Choose one gift, write one wish, and let Santa carry it into the season."
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "Banner button label",
+          "default": "Make my wish"
+        },
+        {
+          "type": "range",
+          "id": "count_poll_seconds",
+          "label": "Counter refresh interval (seconds)",
+          "min": 10,
+          "max": 120,
+          "step": 10,
+          "default": 60,
+          "info": "How often the live wish count refreshes from the server, in seconds. Polling runs only before the collection end date."
+        },
+        {
+          "type": "text",
+          "id": "counter_label",
+          "label": "Counter label",
+          "default": "Wishes received · live"
+        },
+        {
+          "type": "text",
+          "id": "rules_link_label",
+          "label": "Rules link label",
+          "default": "Official Rules"
+        },
+        {
+          "type": "text",
+          "id": "played_status_text",
+          "label": "Already participated message",
+          "info": "Text shown in the banner after a visitor submits their Christmas wish, next to the checkmark.",
+          "default": "Your Christmas wish is hanging with Santa."
+        },
+        {
+          "type": "text",
+          "id": "played_button_label",
+          "label": "Played banner button label",
+          "default": "Shop the holiday event"
+        }
+      ]
+    },
+    {
+      "type": "form_step",
+      "name": "2 · Form step",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "form_eyebrow",
+          "label": "Form eyebrow",
+          "default": "Dear Santa"
+        },
+        {
+          "type": "text",
+          "id": "form_heading",
+          "label": "Form heading",
+          "default": "What are you wishing for?"
+        },
+        {
+          "type": "textarea",
+          "id": "form_intro",
+          "label": "Form introduction",
+          "default": "Choose up to three gifts from our list, or write a wish that's truly yours."
+        },
+        {
+          "type": "text",
+          "id": "giveaway_period",
+          "label": "Wishlist period displayed on form",
+          "default": "December 1 – December 17, 2026"
+        },
+        {
+          "type": "textarea",
+          "id": "sms_consent_text",
+          "label": "Optional SMS marketing consent",
+          "default": "I agree to receive recurring marketing text messages from Jackery. Consent is not a condition of purchase. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help."
+        },
+        {
+          "type": "url",
+          "id": "terms_url",
+          "label": "Terms of Service URL",
+          "default": "/"
+        },
+        {
+          "type": "text",
+          "id": "privacy_notice_version",
+          "label": "Privacy notice version",
+          "info": "Store this value with the entry and consent records in your backend.",
+          "default": "2026-11-16"
+        },
+        {
+          "type": "url",
+          "id": "privacy_policy_url",
+          "label": "Privacy Policy URL",
+          "default": "/"
+        },
+        {
+          "type": "url",
+          "id": "privacy_choices_url",
+          "label": "Privacy Choices URL",
+          "default": "/"
+        },
+        {
+          "type": "url",
+          "id": "activity_rules_url",
+          "label": "Activity Rules URL",
+          "info": "Replace the homepage fallback with the final promotion or sweepstakes rules before launch.",
+          "default": "/"
+        },
+        {
+          "type": "url",
+          "id": "rules_shipping_url",
+          "label": "Rules shipping policy link"
+        },
+        {
+          "type": "url",
+          "id": "rules_entry_url",
+          "label": "Rules wishlist page link",
+          "info": "Uses the current page when left blank."
+        },
+        {
+          "type": "url",
+          "id": "rules_checkout_url",
+          "label": "Rules gift redemption link",
+          "info": "Uses the storefront homepage when left blank."
+        },
+        {
+          "type": "url",
+          "id": "rules_coupon_terms_url",
+          "label": "Rules coupon terms link",
+          "info": "Leave blank to display the coupon terms as plain text."
+        },
+        {
+          "type": "text",
+          "id": "submit_label",
+          "label": "Submit button label",
+          "default": "Hang my wish"
+        }
+      ]
+    },
+    {
+      "type": "completion_step",
+      "name": "3 · Completion step",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "success_heading",
+          "label": "Submission confirmation heading",
+          "default": "Your wish has been sent to Santa."
+        },
+        {
+          "type": "textarea",
+          "id": "success_text",
+          "label": "Success message",
+          "default": "If your wish is selected, we’ll notify you by email."
+        },
+        {
+          "type": "text",
+          "id": "offer_eyebrow",
+          "label": "Offer eyebrow",
+          "default": "A special thank-you for everyone"
+        },
+        {
+          "type": "text",
+          "id": "offer_heading",
+          "label": "Offer heading",
+          "default": "Enjoy 5% off orders of $1,500 or more."
+        },
+        {
+          "type": "text",
+          "id": "offer_count_label",
+          "label": "Offer participant-count label",
+          "default": "explorers have made a Christmas wish."
+        },
+        {
+          "type": "text",
+          "id": "discount_label",
+          "label": "Discount label",
+          "default": "Use code"
+        },
+        {
+          "type": "text",
+          "id": "discount_code",
+          "label": "Discount code",
+          "info": "Create and activate the matching discount in Shopify before launch.",
+          "default": "JACKERYWISH5"
+        },
+        {
+          "type": "text",
+          "id": "coupon_expiry_text",
+          "label": "5% coupon expiry text",
+          "info": "Set the matching expiry on the Shopify discount. Leave blank to hide.",
+          "default": "Valid until March 31st, 2027."
+        },
+        {
+          "type": "text",
+          "id": "offer_button_label",
+          "label": "Offer button label",
+          "default": "Shop the holiday event"
+        },
+        {
+          "type": "url",
+          "id": "offer_url",
+          "label": "Offer activity page URL",
+          "info": "The default relative path returns to the store homepage.",
+          "default": "/"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "V5 Promotion - Jackery Christmas wish",
+      "category": "Promotion",
+      "blocks": [
+        { "type": "banner_step" },
+        { "type": "form_step" },
+        { "type": "completion_step" },
+        { "type": "results_step" }
+      ]
+    }
+  ]
+}
+{% endschema %}

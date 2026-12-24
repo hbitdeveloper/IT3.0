@@ -1,0 +1,726 @@
+{%- comment -%}
+  V5-PDP 多行条目列表 block（承接 Figma 设计稿）
+
+  Figma: https://www.figma.com/design/yP0FiweNOax8pFm1Y0S3MK/Untitled?node-id=1-43
+  node: 1:43（Frame 2147239786，624 × 223）
+
+  结构（对齐设计稿）：
+    容器  bg #F5F5F3 / padding 8px 16px / 纵向排列 / 行间距 10px
+    行    [24×24 左侧图标] +8px+ [文案 … 24px … 右侧操作图标]
+    文案  14px / 行高 1.45 / #565655 / 最多 2 行，超出省略
+    分隔  1px #E6E6E6（相邻行之间；首行前、末行后不渲染）
+    操作  由「类型」决定，只有两种：弹窗 → 圆底加号；链接 → 箭头
+
+  右侧图标（row_N_type）：
+    弹窗 popup   右侧圆底加号，点击弹出 jds-dialog，内容为 row_N_detail 富文本
+    链接 link    右侧箭头，点击跳转 row_N_link
+    分期聚合 installment  配置左侧图标和文案，点击打开公共分期概览，不使用本行富文本弹窗。
+    Paidy 分期 paidy  该行直接渲染 Paidy 分期插件内容（._paidy-promotional-messaging），
+                      不渲染文案 / 右侧图标，也不是可点击的按钮或链接。
+                      左侧图标仍然可配：配了就用它顶掉插件自带的 Logo。
+    · 类型对应的内容（弹窗内容 / 跳转链接）未配置时不渲染右侧图标，整行退化为纯文本。
+    · 整块只渲染一个 jds-dialog；点击时把该行的 <template> 内容克隆进去，并同步弹窗标题。
+    · 弹窗标题 = row_N_popup_title，未配置则回退到该行文案；
+
+  Paidy 分期：
+    · 沿用主题既有的 _paidy-promotional-messaging 插件占位节点（同 mian-product-new / main-product
+      的 poidy block），初始金额取传入的 paidy_price（商品价格，单位：分）。
+    · 全局开关走 settings.open_poidy：该开关未在 config/settings_schema.json 声明，
+      取值可能为空，未显式关闭时按开启处理，避免配置了该类型的行渲染成空白。
+    · 整块存在该类型的行时只加载一次 poidy.js；**切换 variant 的金额同步交给 poidy.js**
+      （它写占位节点的 data-amount 并调 pm:refresh）。
+      块级脚本也监听同一个事件，但**只做显隐重判**，不碰金额（两边都写会互相覆盖）。
+      ⚠ 事件由 document.dispatchEvent(CustomEvent) 派发且不带 bubbles，
+        只有挂在 document 上的监听收得到。
+      ⚠ poidy.js 只取页面「第一个」 ._paidy-promotional-messaging 且要求页面存在
+      <variant-fields>，本块有多个 Paidy 行时第二行起需要它自己覆盖。
+    · 插件内容是异步渲染的外部内容，高度变化用 ResizeObserver 回写 --v5-mr-row-h，
+      否则被折叠的该行展开时会被 max-height 裁切。
+
+  Paidy Logo 的隐藏（行类型=paydy 且配了左侧图标时）：
+    插件给 Logo 写了内联 style="display:inline-block !important"。按 CSS 层叠规则
+    「内联 !important」优先于「样式表 !important」，display 这一条属性用 CSS 改不动，
+    只能两条腿走路：
+      1. CSS 兜底：用 visibility / 尺寸把它压成不可见（不碰 display，所以不会冲突）。
+      2. 脚本兜底：直接改写该元素 style 属性里的同名声明
+         （el.style.setProperty('display','none','important')），
+         并用 MutationObserver 在插件重渲染后补一次。
+
+  左侧图标：
+    只支持自定义图片（row_N_icon_image）。未配置时不渲染图标节点，文案自动顶到左边。
+    Paidy 分期行配了图标时，插件自带的 Logo 会被隐藏（见下方「Paidy Logo」一节）。
+
+  View more：
+    列表末尾固定追加一行「查看更多」。
+      · 折叠态：PC 只显示前 pc_visible_rows 行（默认 4），
+                MB 只显示前 mb_visible_rows 行（默认 2），
+                被折叠的行由 data-v5-mr-over-{pc,mb} + CSS 媒体查询收起。
+      · 点击该行展开全部行，文案切换为 view_less_text，再点收起。
+      · 可折叠行数不足时该行不渲染；PC 端无需折叠时该行仅在 MB 显示。
+      · 展开/收起有高度过渡：折叠行用 max-height + opacity 动画
+        （display:none 无法过渡）。每行的内容高度由脚本写入 --v5-mr-row-h，
+        scrollHeight 不受 max-height 裁剪影响，折叠态下也能测得。
+        ⚠ 折叠态必须让 .row 的 padding 保持展开态的值，否则量到的高度会偏小、
+          展开后行被横切（详见样式区注释）。
+      · 折叠行加 visibility:hidden（延迟到动画结束），
+        避免其中的按钮/链接留在 Tab 焦点顺序里。
+
+  其他：
+    · 文案为空的行不渲染，也不会产生多余分隔线；渲染顺序按配置索引递增。
+    · 弹窗用全局 jds-dialog（@jackery/design-system），仅 open="true" 时可见。
+    · 交互脚本走 lazy-load-asset-group 懒加载。
+
+  Accepts:
+    block: {Object} section block 对象
+    paidy_price: {Number} 商品价格（单位：分）。「类型 = Paidy 分期」的行用它初始化插件金额；
+                 由调用方（v5-main-product 的 multi_row 分支）显式传入，
+                 因为 render 不会继承父作用域变量。
+{%- endcomment -%}
+
+{%- capture style -%}
+  {% render 'spacing-padding', settings: block.settings %}
+{%- endcapture -%}
+
+{%- liquid
+  # 可配置行数上限（与 section schema 中的 row_1..row_N 保持一致）
+  assign total_rows = 9
+
+  assign bg_color = block.settings.bg_color | default: '#F5F5F3'
+  assign text_color = block.settings.text_color | default: '#565655'
+  assign accent_color = block.settings.accent_color | default: '#FD5000'
+  assign divider_color = block.settings.divider_color | default: '#E6E6E6'
+
+  # View more
+  assign pc_visible_rows = block.settings.pc_visible_rows | default: 4
+  assign mb_visible_rows = block.settings.mb_visible_rows | default: 2
+  assign view_more_text = block.settings.view_more_text | default: 'View more'
+  assign view_less_text = block.settings.view_less_text | default: 'View less'
+  assign view_more_color = block.settings.view_more_color | default: '#FD5000'
+
+  # ── Paidy 分期 ──
+  # settings.open_poidy 未在 settings_schema.json 中声明，取值可能是 nil。
+  # 注意 Liquid 里 blank == false 成立，不能判「paidy_enabled == blank」来识别未设置，
+  # 那会把显式关闭误判成未设置再重新打开。这里只对显式 false 生效。
+  assign paidy_enabled = true
+  if settings.open_poidy == false
+    assign paidy_enabled = false
+  endif
+
+  assign multi_row_root_id = 'v5-app-pdp-multi-row-' | append: block.id
+  assign multi_row_list_id = multi_row_root_id | append: '-list'
+
+  # ── 统计有文案的行数（渲染前先算，用于决定折叠与是否渲染 view more）──
+  assign visible_row_count = 0
+  # ── 统计配置了弹窗内容的行数（决定是否渲染 jds-dialog）──
+  assign popup_row_count = 0
+  # ── 统计 Paidy 分期行数（决定是否加载 poidy.js）──
+  assign paidy_row_count = 0
+  assign installment_row_count = 0
+
+  for i in (1..total_rows)
+    assign text_key = 'row_' | append: i | append: '_text'
+    assign type_key = 'row_' | append: i | append: '_type'
+    assign detail_key = 'row_' | append: i | append: '_detail'
+
+    assign row_type_probe = block.settings[type_key] | default: 'popup'
+    # 分期聚合入口要求同时配置左侧图标和文案，未配置完整时不占用展示行数。
+    if row_type_probe == 'installment'
+      assign icon_key = 'row_' | append: i | append: '_icon_image'
+      if block.settings[icon_key] == blank
+        continue
+      endif
+    endif
+    # Paidy 行没有文案也能渲染（内容由插件自己注入）
+    assign row_is_paidy_probe = false
+    if row_type_probe == 'paidy' and paidy_enabled
+      assign row_is_paidy_probe = true
+    endif
+
+    if block.settings[text_key] != blank or row_is_paidy_probe
+      assign visible_row_count = visible_row_count | plus: 1
+
+      if row_is_paidy_probe
+        assign paidy_row_count = paidy_row_count | plus: 1
+      elsif row_type_probe == 'installment'
+        assign installment_row_count = installment_row_count | plus: 1
+      elsif row_type_probe == 'popup'
+        if block.settings[detail_key] != blank
+          assign popup_row_count = popup_row_count | plus: 1
+        endif
+      endif
+    endif
+  endfor
+
+  # 折叠阈值取两端更小值：只要任一断点有被折叠的行，初始就处于折叠态
+  assign collapse_threshold = pc_visible_rows
+  if mb_visible_rows < collapse_threshold
+    assign collapse_threshold = mb_visible_rows
+  endif
+
+  assign show_view_more = false
+  if visible_row_count > collapse_threshold
+    assign show_view_more = true
+  endif
+
+  # 某端本就不需要折叠时，view more 行在该端不显示
+  assign vm_hide_pc = false
+  if visible_row_count <= pc_visible_rows
+    assign vm_hide_pc = true
+  endif
+  assign vm_hide_mb = false
+  if visible_row_count <= mb_visible_rows
+    assign vm_hide_mb = true
+  endif
+
+  assign vm_hide_attrs = ''
+  if vm_hide_pc
+    assign vm_hide_attrs = vm_hide_attrs | append: ' data-v5-mr-vm-hide-pc'
+  endif
+  if vm_hide_mb
+    assign vm_hide_attrs = vm_hide_attrs | append: ' data-v5-mr-vm-hide-mb'
+  endif
+
+  assign is_collapsed = show_view_more
+-%}
+
+{%- if visible_row_count > 0 -%}
+  {% style %}
+    #{{ multi_row_root_id }} {
+      --v5-mr-bg: {{ bg_color }};
+      --v5-mr-text: {{ text_color }};
+      --v5-mr-accent: {{ accent_color }};
+      --v5-mr-divider: {{ divider_color }};
+      --v5-mr-vm-color: {{ view_more_color }};
+      --v5-mr-dialog-width: 40rem;
+      --v5-mr-dur: 0.32s;
+      --v5-mr-ease: cubic-bezier(0.4, 0, 0.2, 1);
+      /* 透明度过渡：整块统一在这里调。
+         fade-delay 只在「展开」方向生效 —— 让高度先撑开一点，内容再淡入，
+         否则内容会在行还只有几像素高时就淡完了（被 overflow 裁掉，看着像没有渐变）。
+         收起方向由下面 .is-collapsed 规则把 delay 重置为 0，淡出与收起同步进行。 */
+      --v5-mr-fade-dur: 0.3s;
+      --v5-mr-fade-delay: 0.08s;
+      --paidy-font-size: 0.875rem;
+    }
+    @media screen and (max-width: 1023.98px) {
+      #{{ multi_row_root_id }} {
+        --v5-mr-dialog-width: 100vw;
+        --paidy-font-size: 0.75rem;
+      }
+    }
+    #{{ multi_row_root_id }} ._paidy-promotional-messaging div div {
+      padding:0px !important;
+      margin-top: -1px !important;
+      margin-bottom: -1px !important;
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list {
+      background-color: var(--v5-mr-bg);
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__divider {
+      background-color: var(--v5-mr-divider);
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__trailing {
+      color: var(--v5-mr-accent);
+      transition: opacity 0.2s ease;
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__text {
+      color: var(--v5-mr-text);
+    }
+    /* ── Paidy 分期插件 ──
+       插件会往 ._paidy-promotional-messaging 里注入自有内容（可能是 iframe），
+       这里只保证容器占满整行；min-height 避免插件未就绪时行高被算成 0。 */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__paidy {
+      display: block;
+      width: 100%;
+      color: var(--v5-mr-text);
+    }
+    /* 响应式字号：data-font-size 只能是具体 px（插件会把它写成内联样式），写 CSS 变量
+       会被解析失败导致整块不渲染，所以这里退回「13px 属性 + CSS 覆盖」的组合。
+       注意：插件内容若在 iframe 内，以下规则进不去，最终以 data-font-size 为准。 */
+    #{{ multi_row_root_id }} ._paidy-promotional-messaging,
+    #{{ multi_row_root_id }} ._paidy-promotional-messaging * {
+      font-size: var(--paidy-font-size) !important;
+    }
+    /* ── 隐藏 Paidy 自带 Logo（该行配了左侧图标时）──
+       Logo 带内联 display:inline-block !important，内联 !important 压过样式表的
+       !important，所以这里不碰 display，改用 visibility + 尺寸把它归零；
+       脚本随后会再补一条内联 display:none，两条一起确保生效。
+       只命中图片类元素：万一插件把宣传语也渲染成图，收窄这里的 img / svg 即可，
+       不要扩大成 [class*="logo"]，那可能把装着文案的容器一起隐藏掉。 */
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] img,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] svg,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] picture {
+      visibility: hidden !important;
+      width: 0 !important;
+      height: 0 !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      max-width: 0 !important;
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+    /* 例外：可交互元素里的图标是「了解更多」这类功能按钮，不是品牌 Logo，必须保留。
+       用写在后面的同优先级规则恢复（内联 !important 的尺寸仍会压过上面的归零，
+       所以这里只需把尺寸放开，实际尺寸由插件自己的内联样式决定）。
+       判定与脚本的 V5_MR_PAIDY_LOGO_EXCLUDE 保持一致。 */
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] a img,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] a svg,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] button img,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] button svg,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] [role="button"] img,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] [role="button"] svg,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] [class*="upsell" i] img,
+    #{{ multi_row_root_id }} [data-v5-mr-paidy-hide-logo] [class*="upsell" i] svg {
+      visibility: visible !important;
+      width: auto !important;
+      height: auto !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      max-width: none !important;
+      max-height: none !important;
+      margin: revert !important;
+      padding: revert !important;
+      border: revert !important;
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__vm-chevron {
+      transition: transform 0.25s ease;
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__vm-plus-bar {
+      transition: opacity 0.2s ease;
+    }
+    /* view more 行展开态：下箭头翻转、加号去掉竖线 */
+    #{{ multi_row_root_id }}:not(.is-collapsed) .v5-app-pdp-multi-row__vm-plus-bar {
+      opacity: 0;
+    }
+    #{{ multi_row_root_id }}:not(.is-collapsed) .v5-app-pdp-multi-row__vm-chevron {
+      transform: rotate(180deg);
+    }
+    #{{ multi_row_root_id }} button.v5-app-pdp-multi-row__row:hover .v5-app-pdp-multi-row__trailing,
+    #{{ multi_row_root_id }} a.v5-app-pdp-multi-row__row:hover .v5-app-pdp-multi-row__trailing,
+    #{{ multi_row_root_id }} button.v5-app-pdp-multi-row__row:focus-visible .v5-app-pdp-multi-row__trailing {
+      opacity: 0.7;
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__row:focus-visible {
+      outline: 2px solid var(--v5-mr-accent);
+      outline-offset: 2px;
+    }
+    /* ── View more 行 ── */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__view-more {
+      color: var(--v5-mr-vm-color);
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__view-more .v5-app-pdp-multi-row__text {
+      color: var(--v5-mr-vm-color);
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__view-more .v5-app-pdp-multi-row__row:focus-visible {
+      outline-color: var(--v5-mr-vm-color);
+    }
+
+    /* ── 弹窗（jds-dialog）——宽高沿用 v5-app-pdp-benefit-items / core-params 的既有规格 ── */
+    #{{ multi_row_root_id }} jds-dialog::part(dialog-container) {
+      min-width: unset;
+    }
+    #{{ multi_row_root_id }} jds-dialog.v5-app-pdp-multi-row__dialog::part(dialog-container) {
+      min-height: unset;
+    }
+    #{{ multi_row_root_id }} jds-dialog::part(dialog-content) {
+      padding-left: 2rem;
+      padding-right: 2rem;
+      margin-bottom: 2.5rem;
+      margin-right: 0;
+    }
+    #{{ multi_row_root_id }} jds-dialog.v5-app-pdp-multi-row__dialog {
+      height: fit-content;
+      --jds-dialog-min-height: unset;
+      --jds-dialog-max-height: min(39.75rem, 80vh);
+    }
+    @media screen and (max-width: 1023.98px) {
+      #{{ multi_row_root_id }} jds-dialog::part(dialog-content) {
+        padding-left: 1rem;
+        padding-right: 1rem;
+      }
+      #{{ multi_row_root_id }} jds-dialog.v5-app-pdp-multi-row__dialog {
+        --jds-dialog-max-height: 32.3125rem;
+      }
+    }
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__dialog-body img {
+      max-width: 100%;
+      height: auto;
+    }
+    /* ── 行间距 ──
+       不用 flex gap：gap 是容器属性、不随子项一起收起。
+       间距改由「行元素自身的 padding」承担 —— padding 属于行盒内部，
+       这段留白因此跟着行一起成为可点区域；而 margin 落在盒子外，点了没反应。
+       几何上与 margin-top 完全等价：同样只是把内容相对上一个元素往下推。
+
+       有分隔线时，那 20px 被分隔线切成上下两半：
+         上段（分隔线上方）→ 上面那行的 padding-bottom
+         下段（分隔线下方）→ 下面那行的 padding-top
+       这样除 1px 线本身外，纵向再没有点不到的缝。
+
+       ⚠ 折叠态「不要」去动 .row 的 padding（这里以前踩过坑）：
+       行高由脚本按 scrollHeight 写进 --v5-mr-row-h，而脚本可能在折叠态下量高度，
+       一旦这里把 padding 归零，量到的就比展开态少 10~20px，展开后会被 max-height 横切。
+       折叠行本身 max-height:0 + overflow:hidden 已经把它压成 0 高，子元素的 padding
+       会被裁掉、不参与排版，所以这里什么都不用做。 */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > .v5-app-pdp-multi-row__item:not(:first-child) > .v5-app-pdp-multi-row__row {
+      padding-top: 0.625rem;
+    }
+
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > .v5-app-pdp-multi-row__item > .v5-app-pdp-multi-row__row {
+      padding-bottom: 0.625rem;
+    }
+
+    /* ── 折叠行：展开 / 收起过渡 ──
+       display:none 无法过渡，改用 max-height + opacity + margin-top。
+       --v5-mr-row-h 由脚本按 scrollHeight 写入（兜底值只用于脚本未执行时）。
+       min-height:0 是必需的：flex 子项默认 min-height:auto（=内容高度）会顶住 max-height。
+       ⚠ opacity 必须与 max-height 走同一个 easing：早先它写的是 ease（起步快），
+       结果行还在慢慢长高时内容已经淡完了，肉眼看不出透明度变化。 */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-over-pc],
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-over-mb] {
+      min-height: 0;
+      overflow: hidden;
+      max-height: var(--v5-mr-row-h, 30rem);
+      transition:
+        max-height var(--v5-mr-dur) var(--v5-mr-ease),
+        margin-top var(--v5-mr-dur) var(--v5-mr-ease),
+        opacity var(--v5-mr-fade-dur) var(--v5-mr-ease) var(--v5-mr-fade-delay),
+        visibility 0s linear;
+    }
+
+    /* Paidy 分期行：插件在「价格未达分期门槛」时不出内容（清空 / 藏起来 / 留个空壳
+       都有可能），该行会以一个 min-height 的空白撑在那里。脚本判定为空后给行打上
+       data-v5-mr-paidy-empty，并把它上方那条分隔线、以及失去意义的 view more
+       行打上 data-v5-mr-hidden —— 一律不参与布局与折叠计数。
+
+       ⚠ 这条「空行」不能用 display:none 收起。插件是异步的：我们收起这一行之后，
+         它仍可能往占位节点里写内容。display:none 让整棵子树的布局宽度变成 0，
+         插件若按量到的尺寸排版（很多插件都会），写出来的就是一份「按 0 宽排版」的
+         内容 —— 等这一行被放回来（金额回到门槛以上），看到的就是错乱的样式。
+       所以这里只收高度、不动布局：
+         max-height:0 + overflow:hidden  → 不占位（height 由内容撑，这里压成 0）
+         min-height:0                    → flex 子项默认 min-height:auto 会顶住 max-height
+         pointer-events:none             → 不占位就不该被点到
+       宽度仍按容器算，插件量宽量高都拿得到正确值。
+
+       ⚠ 这里刻意**不写** visibility:hidden。脚本判「插件到底有没有内容」靠的是
+         渲染结果（见 isPaidyWidgetEmpty），而 visibility 会继承：一旦在这一层藏起来，
+         插件写进来的内容也会被判成「没有」，这一行就再也放不回来了。
+         收高度已经足够让它在视觉上消失，overflow:hidden 也会裁掉里面的内容。 */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-paidy-empty] {
+      max-height: 0;
+      min-height: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* 分隔线 / view more 这类「结构节点」的隐藏：里面没有第三方内容，
+       用 display:none 最干净 —— 不占位、不被命中、也不参与折叠。 */
+    #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-hidden] {
+      display: none;
+    }
+
+    /* 整块的每一行都被判空（例如只配了一行 Paidy 且未达门槛）→ 整块收起 */
+    #{{ multi_row_root_id }}[data-v5-mr-empty] {
+      display: none;
+    }
+
+    /* PC：折叠第 pc_visible_rows 行起；view more 行在 PC 无需折叠时不显示 */
+    @media screen and (min-width: 1024px) {
+      #{{ multi_row_root_id }}.is-collapsed [data-v5-mr-over-pc] {
+        max-height: 0;
+        margin-top: 0;
+        opacity: 0;
+        /* visibility 延迟到动画结束再切换，展开时则立即可见 */
+        visibility: hidden;
+        transition-delay: 0s, 0s, 0s, var(--v5-mr-dur);
+      }
+      #{{ multi_row_root_id }} [data-v5-mr-vm-hide-pc] {
+        display: none;
+      }
+    }
+
+    /* MB：折叠第 mb_visible_rows 行起 */
+    @media screen and (max-width: 1023.98px) {
+      #{{ multi_row_root_id }}.is-collapsed [data-v5-mr-over-mb] {
+        max-height: 0;
+        margin-top: 0;
+        opacity: 0;
+        visibility: hidden;
+        transition-delay: 0s, 0s, 0s, var(--v5-mr-dur);
+      }
+      #{{ multi_row_root_id }} [data-v5-mr-vm-hide-mb] {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-over-pc],
+      #{{ multi_row_root_id }} .v5-app-pdp-multi-row__list > [data-v5-mr-over-mb],
+      #{{ multi_row_root_id }} .v5-app-pdp-multi-row__vm-chevron,
+      #{{ multi_row_root_id }} .v5-app-pdp-multi-row__vm-plus-bar {
+        transition: none;
+      }
+    }
+  {% endstyle %}
+
+  <div
+    {{ block.shopify_attributes }}
+    class="v5-app-pdp-multi-row-wrapper w-full section-padding"
+    style="{{ style }}"
+  >
+    <v5-app-pdp-multi-row
+      id="{{ multi_row_root_id }}"
+      class="v5-app-pdp-multi-row block w-full{% if is_collapsed %} is-collapsed{% endif %}"
+      data-v5-mr-popup-show-title="{{ popup_show_title }}"
+      data-v5-mr-pc-rows="{{ pc_visible_rows }}"
+      data-v5-mr-mb-rows="{{ mb_visible_rows }}"
+      {% if installment_row_count > 0 %}
+        data-installment-product-id="{{ installment_product.id }}"
+        data-installment-variant-id="{{ installment_product.selected_or_first_available_variant.id }}"
+        data-installment-amount="{{ installment_product.selected_or_first_available_variant.price }}"
+        data-installment-product-url="{{ installment_product.url | escape }}"
+      {% endif %}
+    >
+      {%- if installment_row_count > 0 -%}
+        <template data-v5-mr-installment-variants>{% render 'installment-variants-json', installment_product: installment_product %}</template>
+      {%- endif -%}
+      <div
+        id="{{ multi_row_list_id }}"
+        class="v5-app-pdp-multi-row__list flex w-full flex-col px-3 pt-2 lg:px-4"
+        data-v5-mr-list
+      >
+        {%- assign is_first_render = true -%}
+        {%- assign visible_index = 0 -%}
+
+        {%- for i in (1..total_rows) -%}
+          {%- liquid
+            assign text_key = 'row_' | append: i | append: '_text'
+            assign type_key = 'row_' | append: i | append: '_type'
+            assign icon_image_key = 'row_' | append: i | append: '_icon_image'
+            assign popup_title_key = 'row_' | append: i | append: '_popup_title'
+            assign detail_key = 'row_' | append: i | append: '_detail'
+            assign link_key = 'row_' | append: i | append: '_link'
+
+            assign row_text = block.settings[text_key]
+            assign row_type = block.settings[type_key] | default: 'popup'
+            assign row_icon_image = block.settings[icon_image_key]
+            assign row_popup_title = block.settings[popup_title_key]
+            assign row_detail = block.settings[detail_key]
+            assign row_link = block.settings[link_key]
+
+            # 右侧图标由类型决定：弹窗=圆底加号，链接=箭头。
+            # 对应内容未配置时不渲染图标，整行退化为纯文本。
+            # Paidy 分期行直接渲染插件内容，不参与这套图标逻辑。
+            assign trailing_icon = 'none'
+            assign is_popup = false
+            assign is_link = false
+            assign is_paidy = false
+            assign is_installment = false
+            if row_type == 'paidy'
+              if paidy_enabled
+                assign is_paidy = true
+              endif
+            elsif row_type == 'installment'
+              if row_icon_image == blank
+                continue
+              endif
+              assign trailing_icon = 'plus'
+              assign is_installment = true
+            elsif row_type == 'link'
+              if row_link != blank
+                assign trailing_icon = 'arrow'
+                assign is_link = true
+              endif
+            else
+              if row_detail != blank
+                assign trailing_icon = 'plus'
+                assign is_popup = true
+              endif
+            endif
+
+            # 左侧图标：只认配置的图片，未配置则不渲染。
+            # Paidy 行同样支持：配了就用它顶掉插件自带的 Logo（见下方 CSS / 脚本）。
+            assign has_leading_icon = false
+            if row_icon_image != blank
+              assign has_leading_icon = true
+            endif
+
+            # 弹窗标题
+            assign popup_title = row_popup_title | strip | strip_newlines | escape
+          -%}
+
+          {%- comment -%} Paidy 行没有文案也要渲染；其余行维持「无文案不渲染」 {%- endcomment -%}
+          {%- if row_text != blank or is_paidy -%}
+            {%- assign visible_index = visible_index | plus: 1 -%}
+            {%- assign overflow_attrs = '' -%}
+            {%- if visible_index > pc_visible_rows -%}
+              {%- assign overflow_attrs = overflow_attrs | append: ' data-v5-mr-over-pc' -%}
+            {%- endif -%}
+            {%- if visible_index > mb_visible_rows -%}
+              {%- assign overflow_attrs = overflow_attrs | append: ' data-v5-mr-over-mb' -%}
+            {%- endif -%}
+
+            {%- if is_first_render -%}
+              {%- assign is_first_render = false -%}
+            {%- else -%}
+              <div class="v5-app-pdp-multi-row__divider h-px w-full shrink-0" aria-hidden="true"{{ overflow_attrs }}></div>
+            {%- endif -%}
+
+            <div
+              class="v5-app-pdp-multi-row__item"
+              data-v5-mr-item
+              {% if is_paidy %} data-v5-mr-paidy-item{% endif %}
+              {% if is_popup %} data-v5-mr-popup-title="{{ popup_title }}"{% endif %}
+              {{ overflow_attrs }}
+            >
+              {%- capture row_inner -%}
+                {%- if has_leading_icon -%}
+                  <span class="v5-app-pdp-multi-row__icon flex w-5 h-5 lg:w-6 lg:h-6 shrink-0 items-center justify-center">
+                    {{ row_icon_image
+                      | image_url: width: 48
+                      | image_tag: class: 'w-5 h-5 lg:w-6 lg:h-6 object-contain', loading: 'lazy', alt: 'icon'
+                    }}
+                  </span>
+                {%- endif -%}
+
+                {%- if is_paidy -%}
+                  {%- comment -%}
+                    Paidy 分期插件：与主题既有 poidy block 完全一致的占位节点，
+                    data-amount 沿用服务端格式化后的金额（等价于 price | money）。
+                    配了左侧图标时打上 data-v5-mr-paidy-hide-logo，由脚本把插件自带
+                    Logo 隐藏掉（它带内联 display:inline-block !important，样式表改不动）。
+                  {%- endcomment -%}
+                  <span
+                    class="v5-app-pdp-multi-row__paidy block w-full min-w-0 flex-1 min-h-5 lg:min-h-6"
+                    data-v5-mr-paidy{% if has_leading_icon %} data-v5-mr-paidy-hide-logo{% endif %}
+                  >
+                    <span
+                      class="_paidy-promotional-messaging !py-0 !mb-0"
+                      data-amount="{{ paidy_price | money }}"
+                      data-alignment="start"
+                      data-font-size="13px"
+                      data-6-pay-enabled
+                      data-12-pay-enabled
+                    ></span>
+                  </span>
+                {%- else -%}
+                <span class="flex min-w-0 flex-1 items-center gap-x-6 min-h-5 lg:min-h-6">
+                  <span class="v5-app-pdp-multi-row__text min-w-0 flex-1 line-clamp-2 text-xs lg:text-sm un-ja-text font-medium">{{ row_text | escape | newline_to_br }}</span>
+
+                  {%- if trailing_icon == 'plus' -%}
+                    <span class="v5-app-pdp-multi-row__trailing flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
+                      <svg class="h-full w-full" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="9" cy="9" r="8.27585" stroke="currentColor" stroke-width="1.4"></circle>
+                        <line x1="9.21485" y1="5.44189" x2="9.21485" y2="12.5562" stroke="currentColor" stroke-width="1.4"></line>
+                        <line x1="12.5573" y1="9.21702" x2="5.44293" y2="9.21702" stroke="currentColor" stroke-width="1.4"></line>
+                      </svg>
+                    </span>
+                  {%- elsif trailing_icon == 'arrow' -%}
+                    <span class="v5-app-pdp-multi-row__trailing flex h-3.5 w-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+                      <svg class="h-full w-full" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M13.8887 7.21814L7.9248 13.182L6.93457 12.1918L11.207 7.91931H-0.875V6.51892H11.209L6.93457 2.24451L7.9248 1.25525L13.8887 7.21814Z" fill="currentColor"></path>
+                      </svg>
+                    </span>
+                  {%- endif -%}
+                </span>
+                {%- endif -%}
+              {%- endcapture -%}
+
+              {%- assign row_content_class = 'v5-app-pdp-multi-row__row flex w-full items-center gap-x-2 text-left' -%}
+
+              {%- if is_installment -%}
+                <button
+                  type="button"
+                  class="{{ row_content_class }} appearance-none border-0 bg-transparent p-0 m-0 cursor-pointer"
+                  data-v5-mr-installment-trigger
+                  aria-haspopup="dialog"
+                >{{ row_inner }}</button>
+              {%- elsif is_popup -%}
+                <button
+                  type="button"
+                  class="{{ row_content_class }} appearance-none border-0 bg-transparent p-0 m-0 cursor-pointer"
+                  data-v5-mr-popup-trigger
+                  aria-haspopup="dialog"
+                >{{ row_inner }}</button>
+              {%- elsif is_link -%}
+                <a
+                  class="{{ row_content_class }} underline-offset-4 hover:underline"
+                  href="{{ row_link }}"
+                >{{ row_inner }}</a>
+              {%- else -%}
+                <div class="{{ row_content_class }}">{{ row_inner }}</div>
+              {%- endif -%}
+
+              {%- comment -%} 弹窗内容以 <template> 承载：不参与布局，克隆前也不会加载其中的图片 {%- endcomment -%}
+              {%- if is_popup -%}
+                <template data-v5-mr-popup>{{ row_detail }}</template>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+
+        {%- if show_view_more -%}
+          <div class="v5-app-pdp-multi-row__divider h-px w-full shrink-0" aria-hidden="true"{{ vm_hide_attrs }}></div>
+
+          <div class="v5-app-pdp-multi-row__item v5-app-pdp-multi-row__view-more"{{ vm_hide_attrs }}>
+            <button
+              type="button"
+              class="v5-app-pdp-multi-row__row flex w-full items-center gap-x-2 text-left appearance-none border-0 bg-transparent p-0 m-0 cursor-pointer"
+              data-v5-mr-view-more
+              aria-expanded="{% if is_collapsed %}false{% else %}true{% endif %}"
+              aria-controls="{{ multi_row_list_id }}"
+            >
+              <span class="flex min-w-0 flex-1 items-center gap-x-6">
+                <span class="v5-app-pdp-multi-row__text min-w-0 flex-1 text-xs lg:text-sm un-ja-text font-medium">
+                  <span data-v5-mr-vm-label-more{% unless is_collapsed %} class="hidden"{% endunless %}>{{ view_more_text }}</span>
+                  <span data-v5-mr-vm-label-less{% if is_collapsed %} class="hidden"{% endif %}>{{ view_less_text }}</span>
+                </span>
+
+                <span class="v5-app-pdp-multi-row__vm-trailing flex h-3.5 w-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+                  <svg class="v5-app-pdp-multi-row__vm-chevron h-full w-full" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.78186 10.9541L0.817993 4.99023L1.80823 4L6.78186 8.97363L11.7555 4L12.7448 4.99023L6.78186 10.9541Z" fill="currentColor"></path>
+                  </svg>
+                </span>
+              </span>
+            </button>
+          </div>
+        {%- endif -%}
+      </div>
+
+      {%- comment -%} 弹窗：整块复用一个实例，点击行时填充内容 {%- endcomment -%}
+      {%- if popup_row_count > 0 -%}
+        <jds-dialog
+          class="v5-app-pdp-multi-row__dialog"
+          size="extra"
+          showclose=""
+          closeicon="close"
+          disablebodyscroll=""
+          style="--jds-dialog-index:20000;--jds-dialog-width:var(--v5-mr-dialog-width)"
+          data-v5-mr-dialog
+        >
+          <div class="v5-app-pdp-multi-row__dialog-body jds-rte" data-v5-mr-dialog-body></div>
+        </jds-dialog>
+      {%- endif -%}
+    </v5-app-pdp-multi-row>
+  </div>
+
+  {%- comment -%}
+    Paidy 分期插件脚本：沿用主题既有的 theme/assets/poidy.js，整块只加载一次。
+    换 variant 的金额同步也由它负责（监听 variantChangeEvent → 写 data-amount →
+    _paidy('pm:refresh')）；块级脚本监听同一事件但只做分期的显隐重判，不重复写金额。
+    ⚠ 它只取页面第一个 ._paidy-promotional-messaging，且要求页面存在 <variant-fields>
+    （v5-main-product 的 v5-app-pdp-variant-picker 会渲染该元素）。
+  {%- endcomment -%}
+  {%- if paidy_row_count > 0 -%}
+    <script src="{{ 'poidy.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+  {%- endif -%}
+
+  {% render 'lazy-load-asset-group',
+    script: 'snippet-v5-app-pdp-multi-row.js',
+    strategy: 'idle',
+    delay: 1800,
+  %}
+{%- endif -%}

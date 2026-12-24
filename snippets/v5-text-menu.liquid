@@ -7,6 +7,10 @@
             assign menu_link = first_lv1.url
         endunless
     endif
+    if settings.menu_heading contains 'Christmas Celebration'
+        assign has_submenu = false
+        assign menu_link = routes.root_url | append: 'pages/deals'
+    endif
 -%}
 
 <jky-text-menu {% if shopify_attributes != blank %}{{ shopify_attributes }}{% endif %} class="lg:block hidden h-full">
@@ -31,9 +35,24 @@
         {%- endif -%}
 
         {%- if has_submenu == true  -%}
-            <span style="--left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};{% if settings.fk_color != blank %}color: {{settings.fk_color}};{% endif %}" class="transition-medium-ease color-text-main-secondery v5-header-main__menu-name underline-animate relative h-full flex items-center font-semibold text-base">{{ settings.menu_heading | default: settings.menu_list.title }}</span>
+            <button type="button" style="
+                --left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};
+                {% if settings.fk_color != blank %}
+                    color: {{settings.fk_color}};
+                {% endif %}" 
+                aria-expanded="false" class="jky-ipad-text transition-medium-ease color-text-main-secondery v5-header-main__menu-name underline-animate relative h-full flex items-center font-semibold text-base">
+                {{ settings.menu_heading | default: settings.menu_list.title }}
+            </button>
         {%- else -%}
-            <a style="--left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};{% if settings.fk_color != blank %}color: {{settings.fk_color}};{% endif %}" href="{{ menu_link }}" class="transition-medium-ease color-text-main v5-header-main__menu-name underline-animate relative h-full flex items-center font-semibold text-base">{{ settings.menu_heading | default: settings.menu_list.title }}</a>
+            <a style="
+                --left: 0;--right: 0;--color-text-main: {{ section.settings.text_color | default: '#242f20' }};
+                {% if settings.fk_color != blank %}
+                    color: {{settings.fk_color}};
+                {% endif %}" 
+                href="{{ menu_link }}" 
+                class="jky-ipad-text transition-medium-ease color-text-main v5-header-main__menu-name underline-animate relative h-full flex items-center font-semibold text-base">
+                {{ settings.menu_heading | default: settings.menu_list.title }}
+            </a>
         {%- endif -%}
 
         {%- if has_submenu == true  -%}
@@ -43,10 +62,15 @@
                         <div class="masonry-columns" style="column-count: 4;column-gap:1rem;column-fill: balance;">
                             {%- for link in settings.menu_list.links -%}
                                 <div class="menu-masonry-item v5-menu-animate pl-5" style="break-inside: avoid;width: 100%;margin-bottom: 5rem;padding-left: 20px;--index: {{ forloop.index }}">
-                                    <div class="color-text-weak font-normal text-sm mb-6">{{ link.title }}</div>
+                                    {%- if link.url != blank and link.url != '#' -%}
+                                        <a href="{{ link.url }}" class="block w-fit color-text-weak font-normal text-sm mb-6">{{ link.title }}</a>
+                                    {%- else -%}
+                                        <div class="color-text-weak font-normal text-sm mb-6">{{ link.title }}</div>
+                                    {%- endif -%}
                                     <div class="flex flex-col gap-y-10">
                                         {%- for childlink in link.links -%}
                                             <a href="{{ childlink.url }}" style="word-break: break-all;max-width: fit-content;" class="color-text-main-secondery v5-text-menu-link text-xl font-medium cursor-pointer relative transition-medium-ease"
+                                             aria-label="{{ childlink.title }}"
                                              data-ga-event="5.0_top_nav_user_clicks"
                                              data-ga-action="click"
                                              data-ga-params-module="{{ settings.handle.title | strip_html | escape }}"

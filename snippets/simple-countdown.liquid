@@ -1,0 +1,67 @@
+{%- doc -%}
+  简单倒计时横幅：时钟图标 + 「Ends in DD:HH:MM:SS」
+
+  - 同一页面可多次引用：每个实例由 <simple-countdown> 独立计时，互不影响
+  - 仅在有效时间窗口内渲染（当前时间 ≥ 开始时间 且 < 结束时间），窗口外不输出任何 HTML
+  - 样式全部由 Tailwind 实现，最小倒计时单位为秒
+
+  @param {string} end_time - 倒计时结束时间，格式 YYYY/MM/DD hh:mm:ss（必填，为空或格式非法则不渲染）
+  @param {string} [begin_time] - 倒计时开始时间，格式 YYYY/MM/DD hh:mm:ss（不传表示不做开始时间限制）
+  @param {string} [text_color] - 文本色，支持纯色与渐变，默认取 var(--jds-color-primary)
+  @param {string} [bg_color] - 背景色，支持纯色与渐变，默认取设计稿的 var(--jds-color-orange-100)
+  @param {string} [class] - 附加类名
+
+  @example
+  {% render 'simple-countdown', begin_time: '2026/12/01 00:00:00', end_time: '2026/12/31 23:59:59' %}
+{%- enddoc -%}
+
+{%- liquid
+  assign countdown_end_time = end_time | default: ''
+  assign countdown_begin_time = begin_time | default: ''
+  assign text_color = text_color | default: 'var(--jds-color-primary)'
+  assign countdown_bg_color = bg_color | default: 'var(--jds-color-orange-100, #fff7ec)'
+  assign countdown_class = class | default: ''
+
+  # 时间戳换算：date 过滤器不认 "YYYY/MM/DD hh:mm:ss"，需先把斜杠换成短横线
+  assign now_ts = 'now' | date: '%s' | plus: 0
+  assign begin_ts = 0
+  if countdown_begin_time != blank
+    assign begin_ts = countdown_begin_time | replace: '/', '-' | date: '%s' | plus: 0
+  endif
+  assign end_ts = 0
+  if countdown_end_time != blank
+    assign end_ts = countdown_end_time | replace: '/', '-' | date: '%s' | plus: 0
+  endif
+
+  # 仅在有效窗口内渲染；时间格式非法时 date 会回退成当前时间，因而不会满足 end_ts > now_ts
+  assign in_valid_window = false
+  if end_ts > now_ts and begin_ts <= now_ts
+    assign in_valid_window = true
+  endif
+-%}
+
+{%- if in_valid_window -%}
+  {%- liquid
+    # 首帧文案由服务端算好，避免 JS 接管前闪出占位数字
+    assign remain_sec = end_ts | minus: now_ts
+    assign remain_days = remain_sec | divided_by: 86400 | prepend: '00' | slice: -2, 2
+    assign remain_hours = remain_sec | modulo: 86400 | divided_by: 3600 | prepend: '00' | slice: -2, 2
+    assign remain_minutes = remain_sec | modulo: 3600 | divided_by: 60 | prepend: '00' | slice: -2, 2
+    assign remain_seconds = remain_sec | modulo: 60 | prepend: '00' | slice: -2, 2
+    assign initial_text = remain_days | append: ':' | append: remain_hours | append: ':' | append: remain_minutes | append: ':' | append: remain_seconds
+  -%}
+
+  <simple-countdown
+    class="flex min-h-7 w-full items-center gap-x-1 px-2.5 py-1 mb-2 text-[{{ text_color }}] {{ countdown_class }}"
+    style="background: {{ countdown_bg_color }};"
+    end-timestamp="{{ end_ts }}"
+    server-timestamp="{{ now_ts }}"
+  >
+    <span class="flex h-4 w-4 shrink-0">
+      {%- render 'v5-icon-clock', size: 16 -%}
+    </span>
+    <p class="text-sm font-semibold leading-[1.4] tracking-normal">{{ 'productCoupon.ends_in' | t }} <span data-countdown-text>{{ initial_text }}</span></p>
+  </simple-countdown>
+
+  <script src="{{ 'simple-countdown.js' | asset_url }}" defer></script>
+{%- endif -%}
