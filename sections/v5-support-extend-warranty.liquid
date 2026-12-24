@@ -8,10 +8,10 @@
 {%- assign highlight_text = '<em style="color:' | append: section.settings.highlight_color | append: '">' -%}
 {%- assign support_shop_cr = settings.shop_cr | default: localization.country.iso_code | default: 'US' -%}
 
-<div class="v5-extend-warranty-main section-padding" id="v5-extend-warranty-main-{{ section.id }}" style="{{ style }}">
+<div class="v5-extend-warranty-main section-padding" id="v5-extend-warranty-main-{{ section.id }}" style="{{ style }}" role="region" aria-labelledby="ew-title-{{ section.id }}">
   <div class="main-container">
     {% if section.settings.application_title != blank %}
-      <h2 class="page-title">{{ section.settings.application_title }}</h2>
+      <h2 id="ew-title-{{ section.id }}" class="page-title">{{ section.settings.application_title }}</h2>
     {% endif %}
 
     <div class="tips">
@@ -89,11 +89,21 @@
 
       <div class="p-r-content">
         <label>
-          <span class="must-field">{{ section.settings.main_channel_label }}</span>
-          <select name="main_purchase_channel" class="js-main-channel" data-required="true">
+          <span class="must-field tips-popup">
+            {{ section.settings.main_channel_label }}
+            {% if section.settings.main_channel_label_tip != blank %}
+              <span class="tips-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M10 0C4.486 0 0 4.486 0 10s4.486 10 10 10 10-4.486 10-10S15.514 0 10 0zm0 15a1 1 0 110-2 1 1 0 010 2zm1-4H9V5h2v6z"></path>
+                </svg>
+              </span>
+              <span class="tips-info">{{ section.settings.main_channel_label_tip }}</span>
+            {% endif %}
+          </span>
+          <select name="main_purchase_channel" class="js-main-channel" data-required="true" aria-required="true" aria-describedby="err-main-channel">
             <option value="">{{ section.settings.select_placeholder }}</option>
           </select>
-          <span class="field-error"></span>
+          <span id="err-main-channel" role="alert" class="field-error"></span>
         </label>
 
         <label class="js-sub-channel-wrap {% if support_shop_cr == 'JP' %} is-hidden{% endif %}">
@@ -102,10 +112,10 @@
           {% else %}
             <span>{{ section.settings.sub_channel_label }}</span>
           {% endif %}
-          <select name="purchase_channel" class="js-sub-channel">
+          <select name="purchase_channel" class="js-sub-channel" aria-describedby="err-sub-channel">
             <option value="">{{ section.settings.select_placeholder }}</option>
           </select>
-          <span class="field-error"></span>
+          <span id="err-sub-channel" role="alert" class="field-error"></span>
         </label>
 
         <label class="full js-country-wrap {% if support_shop_cr == 'JP' %} is-hidden{% endif %}">
@@ -127,10 +137,15 @@
                     autocomplete="off"
                     placeholder="{{ section.settings.country_placeholder }}"
                     {% if section.settings.country_required %}data-required="true"{% endif %}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="country-list-{{ section.id }}"
+                    aria-describedby="err-country"
             >
-            <ul class="country-autocomplete-list js-country-list" hidden></ul>
+            <ul id="country-list-{{ section.id }}" class="country-autocomplete-list js-country-list" role="listbox" hidden></ul>
           </div>
-          <span class="field-error"></span>
+          <span id="err-country" role="alert" class="field-error"></span>
         </label>
       </div>
 
@@ -138,27 +153,28 @@
       <div class="p-r-content">
         <label>
           <span class="must-field"><span class="js-first-name-label-text">{{ section.settings.first_name_label }}</span></span>
-          <input type="text" name="first_name" maxlength="32" placeholder="{{ section.settings.first_name_placeholder }}" data-required="true">
-          <span class="field-error"></span>
+          <input type="text" name="first_name" maxlength="32" placeholder="{{ section.settings.first_name_placeholder }}" data-required="true" aria-required="true" aria-describedby="err-first-name">
+          <span id="err-first-name" role="alert" class="field-error"></span>
         </label>
 
         <label class="js-last-name-wrap{% if support_shop_cr == 'JP' %} is-hidden{% endif %}">
           <span class="must-field">{{ section.settings.last_name_label }}</span>
-          <input type="text" name="last_name" maxlength="32" placeholder="{{ section.settings.last_name_placeholder }}" data-required="true">
-          <span class="field-error"></span>
+          <input type="text" name="last_name" maxlength="32" placeholder="{{ section.settings.last_name_placeholder }}" data-required="true" aria-required="true" aria-describedby="err-last-name">
+          <span id="err-last-name" role="alert" class="field-error"></span>
         </label>
 
         <label>
           <span class="must-field">{{ section.settings.email_label }}</span>
-          <input type="email" name="email" maxlength="50" placeholder="{{ section.settings.email_placeholder }}" data-required="true" data-type="email">
+          <input type="email" name="email" maxlength="50" placeholder="{{ section.settings.email_placeholder }}" data-required="true" data-type="email" aria-required="true" aria-describedby="err-email">
+          <span id="err-email" role="alert" class="field-error"></span>
+        </label>
+
+        <label style="--input-h: 2.75rem;">
+          <span class="js-phone-label-text">{{ section.settings.phone_label }}</span>
+          {% render "jky-formField-phoneSelect", id: section.id, required: false, error_text: section.settings.invalid_phone_text, value: 'phone' %}
           <span class="field-error"></span>
         </label>
 
-        <label>
-          <span class="js-phone-label-text">{{ section.settings.phone_label }}</span>
-          <input type="tel" name="phone" maxlength="20" placeholder="{{ section.settings.phone_placeholder }}" data-type="phone">
-          <span class="field-error"></span>
-        </label>
         <label></label>
         <label class="tips-agree_sms y-checkbox js-agree-sms-wrap{% if support_shop_cr == 'JP' %} is-hidden{% endif %}">
           <input type="checkbox" name="accept_sms_toggle" value="1">
@@ -180,8 +196,8 @@
               <span class="tips-info">{{ section.settings.order_id_tip }}</span>
             {% endif %}
           </span>
-          <input type="text" name="out_order_sn" maxlength="40" placeholder="{{ section.settings.order_id_placeholder }}">
-          <span class="field-error"></span>
+          <input type="text" name="out_order_sn" maxlength="40" placeholder="{{ section.settings.order_id_placeholder }}" aria-describedby="err-order-id">
+          <span id="err-order-id" role="alert" class="field-error"></span>
         </label>
 
         <label class="js-serial-wrap">
@@ -196,8 +212,8 @@
               <span class="tips-info">{{ section.settings.serial_number_tip }}</span>
             {% endif %}
           </span>
-          <input type="text" name="serial_number" maxlength="20" placeholder="{{ section.settings.serial_number_placeholder }}">
-          <span class="field-error"></span>
+          <input type="text" name="serial_number" maxlength="20" placeholder="{{ section.settings.serial_number_placeholder }}" aria-describedby="err-serial">
+          <span id="err-serial" role="alert" class="field-error"></span>
         </label>
 
         <label class="full js-product-name-wrap is-hidden">
@@ -212,22 +228,22 @@
               <span class="tips-info">{{ section.settings.product_name_tip }}</span>
             {% endif %}
           </span>
-          <textarea name="product_name" maxlength="200" placeholder="{{ section.settings.product_name_placeholder }}" data-required="true"></textarea>
-          <span class="char-count">0/200</span>
-          <span class="field-error"></span>
+          <textarea name="product_name" maxlength="200" placeholder="{{ section.settings.product_name_placeholder }}" data-required="true" aria-required="true" aria-describedby="err-product-name char-product-name"></textarea>
+          <span id="char-product-name" class="char-count" aria-live="polite">0/200</span>
+          <span id="err-product-name" role="alert" class="field-error"></span>
         </label>
 
         <label class="full js-purchase-date-wrap is-hidden">
           <span class="must-field">{{ section.settings.purchase_date_label }}</span>
           <div class="date-input-wrap">
-            <input type="date" name="user_buy_at_visible">
+            <input type="date" name="user_buy_at_visible" aria-required="true" aria-describedby="err-purchase-date">
             <span class="date-input-icon" aria-hidden="true">
               <svg viewBox="0 0 20 20" fill="currentColor">
                 <path d="M14 2a1 1 0 0 1 1 1v1h1.5A2.5 2.5 0 0 1 19 6.5v9A2.5 2.5 0 0 1 16.5 18h-13A2.5 2.5 0 0 1 1 15.5v-9A2.5 2.5 0 0 1 3.5 4H5V3a1 1 0 1 1 2 0v1h6V3a1 1 0 0 1 1-1Zm2.5 7h-13a.5.5 0 0 0-.5.5v6a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-6a.5.5 0 0 0-.5-.5ZM5 6H3.5a.5.5 0 0 0-.5.5V7h14v-.5a.5.5 0 0 0-.5-.5H15v1a1 1 0 1 1-2 0V6H7v1a1 1 0 1 1-2 0V6Z"></path>
               </svg>
             </span>
           </div>
-          <span class="field-error"></span>
+          <span id="err-purchase-date" role="alert" class="field-error"></span>
         </label>
 
         <div class="label full js-upload-wrap is-hidden">
@@ -248,7 +264,7 @@
           <div class="tickets">
             <ul class="upload-list js-upload-list" aria-live="polite"></ul>
             <div class="upload-input js-upload-trigger">
-              <input type="file" class="js-upload-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp">
+              <input type="file" class="js-upload-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" aria-label="{{ section.settings.upload_label | escape }}" aria-describedby="err-upload">
               <span class="upload-spinner" aria-hidden="true"></span>
             </div>
             {% if section.settings.upload_help != blank %}
@@ -260,9 +276,9 @@
 
         <label class="full">
           <span>{{ section.settings.remark_label }}</span>
-          <textarea name="remark" maxlength="2000" placeholder="{{ section.settings.remark_placeholder }}"></textarea>
-          <span class="char-count">0/2000</span>
-          <span class="field-error"></span>
+          <textarea name="remark" maxlength="2000" placeholder="{{ section.settings.remark_placeholder }}" aria-describedby="err-remark"></textarea>
+          <span id="char-remark" class="char-count" aria-live="polite">0/2000</span>
+          <span id="err-remark" role="alert" class="field-error"></span>
         </label>
       </div>
 
@@ -275,9 +291,9 @@
         <p class="explain mainColor js-warranty-points" hidden></p>
         <div class="consent-list">
           <label class="consent-item">
-            <input type="checkbox" name="privacy_consent" value="1" data-required="true">
+            <input type="checkbox" name="privacy_consent" value="1" data-required="true" aria-required="true" aria-describedby="err-privacy">
             {{ section.settings.privacy_text }}
-            <span class="field-error"></span>
+            <span id="err-privacy" role="alert" class="field-error"></span>
           </label>
           <label class="consent-item">
             <input type="checkbox" name="subscribe_consent" value="1">
@@ -294,7 +310,7 @@
   </div>
     </form>
 
-    <div class="confirm-panel js-ew-confirm" hidden>
+    <div class="confirm-panel js-ew-confirm" aria-live="polite" hidden>
       <p class="confirm-copy">{{ section.settings.confirm_all_fields }}</p>
       <ul class="confirm-list js-ew-confirm-list"></ul>
       <div class="button-row confirm-actions">
@@ -311,7 +327,7 @@
       <p class="success-copy js-ew-success-copy">{{ section.settings.success_copy }}</p>
     </div>
 
-    <div class="register-panel js-ew-register-panel" hidden>
+    <div class="register-panel js-ew-register-panel" role="status" aria-live="polite" hidden>
       <svg class="success-icon" viewBox="0 0 78 78" aria-hidden="true">
         <path fill="#52C41A" d="M39,0 C17.4593023,0 0,17.4683721 0,39 C0,60.5316279 17.4683721,78 39,78 C60.5316279,78 78,60.5406977 78,39 C78,17.4593023 60.5406977,0 39,0 Z M57.7290698,29.5583721 L37.3674419,49.92 L36.7144186,50.5730233 C34.9004651,52.3869767 31.9618605,52.3869767 30.147907,50.5730233 L21.6132558,42.0383721 C20.5248837,40.95 20.5248837,39.1904651 21.6132558,38.102093 C22.7016279,37.0137209 24.4611628,37.0137209 25.5495349,38.102093 L31.7895349,44.342093 C32.6965116,45.2490698 34.165814,45.2490698 35.0727907,44.342093 L53.7837209,25.622093 C54.872093,24.5337209 56.6316279,24.5337209 57.72,25.622093 C58.8083721,26.7104651 58.8083721,28.47 57.7290698,29.5583721 Z"></path>
       </svg>
@@ -323,7 +339,7 @@
 </div>
 
 
-<script src="{{ 'aws-sdk-2.1046.0.min.js' | asset_url }}" defer></script>
+<script src="{{ 'aws-sdk-2.1046.0.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 {%- assign support_country_options = shop.metafields.custom.support_country_options.value -%}
 <script id="SupportCountryOptions-{{ section.id }}" type="application/json">
   {%- if support_country_options != blank -%}
@@ -332,7 +348,7 @@
     []
   {%- endif -%}
 </script>
-<script src="{{ 'sections-v5-support-extend-warranty.js' | asset_url }}" defer></script>
+<script src="{{ 'sections-v5-support-extend-warranty.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
 {
@@ -353,6 +369,7 @@
     { "type": "text", "id": "channel_heading", "label": "Channel heading", "default": "Select purchase channel" },
     { "type": "text", "id": "channel_heading_tip", "label": "Channel heading tip", "default": "Choose the place where you bought the product." },
     { "type": "text", "id": "main_channel_label", "label": "Main channel label", "default": "Main purchase channel" },
+    { "type": "textarea", "id": "main_channel_label_tip", "label": "Main channel label tip"},
     { "type": "text", "id": "sub_channel_label", "label": "Sub channel label", "default": "Sub channel" },
     { "type": "text", "id": "select_placeholder", "label": "Select placeholder", "default": "Please select" },
     { "type": "text", "id": "country_label", "label": "Country label", "default": "Country / Region" },

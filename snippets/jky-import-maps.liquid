@@ -1,0 +1,18 @@
+{% comment %} jky-import-maps.liquid - 仅保留 product 页面最近浏览脚本
+    Import map 和 modulepreload 已在 common-head.liquid / theme-page-entry.liquid 的 head 中声明，
+    此处不再重复定义（避免 import map 重复导致解析错误）。{% endcomment %}
+
+{% if template == 'product' or template.name == 'product' or request.page_type == 'product' %}
+    {% comment %} 启用最近查看商品列表 {% endcomment %}
+    <script type="module">
+        import { RECENTLY_VIEWED_KEY } from "@jky/events";
+        import { readData, storeData } from "@jky/utilities";
+        const currentProductId = "{{ product.id }}";
+        const recentlyViewedData = readData(RECENTLY_VIEWED_KEY) || [];
+        const index = recentlyViewedData.indexOf(currentProductId);
+        index !== -1 && recentlyViewedData.splice(index, 1);
+        recentlyViewedData.push(currentProductId);
+        recentlyViewedData.length > 10 && recentlyViewedData.splice(0, recentlyViewedData.length - 10);
+        storeData(RECENTLY_VIEWED_KEY, recentlyViewedData, 60 * 24 * 7);
+    </script>
+{% endif %}

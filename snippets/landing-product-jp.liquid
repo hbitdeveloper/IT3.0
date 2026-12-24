@@ -937,411 +937,410 @@
 </div>
 
 {%- if need_style == true -%}
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        if (!customElements.get('jky-landing-collections-jp')) {
-            customElements.define('jky-landing-collections-jp', class JkyLandingCollections extends HTMLElement {
-                constructor() {
-                    super()
-                    this.getServerTime()
-                    this.init()
-                }
-                getServerTime() {
-                    if (window.JKY_getServerTime) {
-                        window.JKY_getServerTime().then(res => {
-                            const ts = Number(res?.data?.time);
-                            this.server_time = ts;
-                            document.querySelectorAll("jky-landing-product-jp").forEach(item => {
-                                item.server_time = ts;
-                                item.startServertime(ts);
-                                item.setAttribute("servertime", ts);
-                            });
+<script type="module">
+    if (!customElements.get('jky-landing-collections-jp')) {
+        customElements.define('jky-landing-collections-jp', class JkyLandingCollections extends HTMLElement {
+            constructor() {
+                super()
+                this.getServerTime()
+                this.init()
+            }
+            getServerTime() {
+                if (window.JKY_getServerTime) {
+                    window.JKY_getServerTime().then(res => {
+                        const ts = Number(res?.data?.time);
+                        this.server_time = ts;
+                        document.querySelectorAll("jky-landing-product-jp").forEach(item => {
+                            item.server_time = ts;
+                            item.startServertime(ts);
+                            item.setAttribute("servertime", ts);
                         });
-                    } else {
-                        const url = `${window?.pageInfo?.api}/osconsumerapi/v1/com/get-server-time?shopify_shop_id=${window?.pageInfo?.shopId}&cr=${window?.pageInfo?.cr}`
-                        fetch(url).then((response) => response.json()).then(res => {
-                            if(res.code === 200 && res?.data?.time) {
-                                const ts = res.data.time
-                                this.server_time = ts
-                                document.querySelectorAll("jky-landing-product-jp").forEach(item => {
-                                    item.server_time = ts
-                                    item.startServertime(ts)
-                                    item.setAttribute("servertime", ts)
-                                })
-                            }
-                        })
-                    }
-                }
-
-                init() {
-                    const that = this
-
-                    this.querySelectorAll(".landing-block--product-tab").forEach(tab => {
-                        tab.addEventListener("click", function () {
-                            const handle = this.getAttribute("data-handle");
-                            that.querySelectorAll(".landing-block--product-tab").forEach(el => el.classList.remove("active"));
-                            that.querySelectorAll("jky-landing-collectionitem-jp").forEach(el => el.classList.remove("active"));
-                            this.classList.add("active");
-                            const activeItems = that.querySelectorAll(`jky-landing-collectionitem-jp[target-handle="${handle}"]`);
-                            activeItems.forEach(el => el.classList.add("active"));
-                            activeItems.forEach(parent => {
-                                parent.querySelectorAll("jky-landing-product-jp").forEach((item, index) => {
-                                    item.handlePriceLoog();
-                                });
-                            });
-                        })
+                    });
+                } else {
+                    const url = `${window?.pageInfo?.api}/osconsumerapi/v1/com/get-server-time?shopify_shop_id=${window?.pageInfo?.shopId}&cr=${window?.pageInfo?.cr}`
+                    fetch(url).then((response) => response.json()).then(res => {
+                        if(res.code === 200 && res?.data?.time) {
+                            const ts = res.data.time
+                            this.server_time = ts
+                            document.querySelectorAll("jky-landing-product-jp").forEach(item => {
+                                item.server_time = ts
+                                item.startServertime(ts)
+                                item.setAttribute("servertime", ts)
+                            })
+                        }
                     })
                 }
-            })
-        }
+            }
 
-        if (!customElements.get('jky-landing-collectionitem-jp')) {
-            customElements.define('jky-landing-collectionitem-jp', class JkyLandingCollectionitem extends HTMLElement {
-                constructor() {
-                    super()
+            init() {
+                const that = this
+
+                this.querySelectorAll(".landing-block--product-tab").forEach(tab => {
+                    tab.addEventListener("click", function () {
+                        const handle = this.getAttribute("data-handle");
+                        that.querySelectorAll(".landing-block--product-tab").forEach(el => el.classList.remove("active"));
+                        that.querySelectorAll("jky-landing-collectionitem-jp").forEach(el => el.classList.remove("active"));
+                        this.classList.add("active");
+                        const activeItems = that.querySelectorAll(`jky-landing-collectionitem-jp[target-handle="${handle}"]`);
+                        activeItems.forEach(el => el.classList.add("active"));
+                        activeItems.forEach(parent => {
+                            parent.querySelectorAll("jky-landing-product-jp").forEach((item, index) => {
+                                item.handlePriceLoog();
+                            });
+                        });
+                    })
+                })
+            }
+        })
+    }
+
+    if (!customElements.get('jky-landing-collectionitem-jp')) {
+        customElements.define('jky-landing-collectionitem-jp', class JkyLandingCollectionitem extends HTMLElement {
+            constructor() {
+                super()
+            }
+        })
+    }
+
+    if (!customElements.get('jky-landing-product-jp')) {
+        customElements.define('jky-landing-product-jp', class JkyLandingProduct extends HTMLElement {
+            constructor() {
+                super()
+                this.act_start = this.getAttribute("data-start")
+                this.init()
+            }
+            init() {
+                this.handleActionTrigger()
+
+                // 商品售价商品活动售价
+                this.price = this.getAttribute("data-price")
+                // 促销活动开始时间
+                if(this.getAttribute("data-start")) {
+                    this.act_start = Number(this.getAttribute("data-start")) * 1000
                 }
-            })
-        }
-
-        if (!customElements.get('jky-landing-product-jp')) {
-            customElements.define('jky-landing-product-jp', class JkyLandingProduct extends HTMLElement {
-                constructor() {
-                    super()
-                    this.act_start = this.getAttribute("data-start")
-                    this.init()
+                // 促销活动结束时间
+                if(this.getAttribute("data-end")) {
+                    this.act_end = Number(this.getAttribute("data-end")) * 1000
                 }
-                init() {
-                    this.handleActionTrigger()
-
-                    // 商品售价商品活动售价
-                    this.price = this.getAttribute("data-price")
-                    // 促销活动开始时间
-                    if(this.getAttribute("data-start")) {
-                        this.act_start = Number(this.getAttribute("data-start")) * 1000
-                    }
-                    // 促销活动结束时间
-                    if(this.getAttribute("data-end")) {
-                        this.act_end = Number(this.getAttribute("data-end")) * 1000
-                    }
-                    // 商品售价
-                    if(this.getAttribute("data-actprice")) {
-                        this.act_price = this.getAttribute("data-actprice") || ''
-                    }
-
-                    // 折扣活动进行中
-                    this.has_act = this.getAttribute("has_act") === "true"
-                    // 是否有折扣活动（包含生效和过期和未开始）
-                    this.has_act_active = this.getAttribute("has_act_active") === "true"
-
-                    // 获取折扣显示信息
-                    if(this.querySelector('.landing-block--product-price [type="application/json"]')) {
-                        try {
-                            this.discount_config = JSON.parse(this.querySelector('.landing-block--product-price [type="application/json"]').textContent)
-                        } catch(e) {
-                            this.discount_config = null
-                        }
-
-                        try {
-                            this.day_num = Math.ceil((this.discount_config.act_time_end - this.discount_config.act_time) / 60 / 60 / 24)
-                        } catch(e) {
-                            console.info(e)
-                        }
-                    }
-                    this.discount_dom_price = this.querySelector(".p-discount")
-
-                    // 分期
-                    this.affirm_dom = this.querySelector(".landing-block--product-affirm")
-
-                    // 进度条
-                    this.available_progress = this.querySelector(".landing-block--product-progress")
-
-                    // 卡片显示样式（US or JP）
-                    this.style_us = this.getAttribute("card_style") === "cards_style_1"
-
-                    setTimeout(() => {
-                        this.handlePriceLoog()
-                    }, 200)
-                    this.handleAffirmDisplay(false)
-                    this.handleAmountDiscount(false)
+                // 商品售价
+                if(this.getAttribute("data-actprice")) {
+                    this.act_price = this.getAttribute("data-actprice") || ''
                 }
 
-                activeACT() { // 活动开启
-                    if(!this.has_act_active) return
-                    this.intervalId = setInterval(() => { this.updateACTTime() }, 1000);
+                // 折扣活动进行中
+                this.has_act = this.getAttribute("has_act") === "true"
+                // 是否有折扣活动（包含生效和过期和未开始）
+                this.has_act_active = this.getAttribute("has_act_active") === "true"
+
+                // 获取折扣显示信息
+                if(this.querySelector('.landing-block--product-price [type="application/json"]')) {
+                    try {
+                        this.discount_config = JSON.parse(this.querySelector('.landing-block--product-price [type="application/json"]').textContent)
+                    } catch(e) {
+                        this.discount_config = null
+                    }
+
+                    try {
+                        this.day_num = Math.ceil((this.discount_config.act_time_end - this.discount_config.act_time) / 60 / 60 / 24)
+                    } catch(e) {
+                        console.info(e)
+                    }
                 }
+                this.discount_dom_price = this.querySelector(".p-discount")
 
-                updateACTTime() { // 活动时间轮询
-                    this.timenow += 1000
+                // 分期
+                this.affirm_dom = this.querySelector(".landing-block--product-affirm")
 
-                    if(this.timenow > this.act_start && this.timenow < this.act_end) { // 活动进行中
-                        this.querySelector(".p-price").innerHTML = this.act_price || ''
-                        this.handleAmountDiscount(true)
-                        this.updateProgress(true)
-                    }
+                // 进度条
+                this.available_progress = this.querySelector(".landing-block--product-progress")
 
-                    if(this.timenow > this.act_end) { // 活动结束
-                        this.intervalId && clearInterval(this.intervalId); // 停止更新倒计时
-                        this.querySelector(".p-price").innerHTML = this.price || this.act_price || ''
-                        this.handleAmountDiscount(false)
-                        this.updateProgress(false)
-                    }
+                // 卡片显示样式（US or JP）
+                this.style_us = this.getAttribute("card_style") === "cards_style_1"
 
+                setTimeout(() => {
                     this.handlePriceLoog()
+                }, 200)
+                this.handleAffirmDisplay(false)
+                this.handleAmountDiscount(false)
+            }
+
+            activeACT() { // 活动开启
+                if(!this.has_act_active) return
+                this.intervalId = setInterval(() => { this.updateACTTime() }, 1000);
+            }
+
+            updateACTTime() { // 活动时间轮询
+                this.timenow += 1000
+
+                if(this.timenow > this.act_start && this.timenow < this.act_end) { // 活动进行中
+                    this.querySelector(".p-price").innerHTML = this.act_price || ''
+                    this.handleAmountDiscount(true)
+                    this.updateProgress(true)
                 }
 
-                getRankDay(now, start, end) { // 计算活动进度（第几天）
-                    if(now < start || now > end) return
-                    return Math.ceil((now - start) / (1000 * 60 * 60 * 24))
+                if(this.timenow > this.act_end) { // 活动结束
+                    this.intervalId && clearInterval(this.intervalId); // 停止更新倒计时
+                    this.querySelector(".p-price").innerHTML = this.price || this.act_price || ''
+                    this.handleAmountDiscount(false)
+                    this.updateProgress(false)
                 }
 
-                // 设置价格折扣显示 & 分期付款显示信息调整
-                handleAmountDiscount(active = false) { // true 活动中，false: 非活动时间
-                    if(!this.discount_config) return
+                this.handlePriceLoog()
+            }
 
-                    if(active) {
-                        this.querySelector(".p-origin-price").innerHTML = this.discount_config?.display_origin_act || ''
-                    } else {
-                        this.querySelector(".p-origin-price").innerHTML = this.discount_config?.display_origin || ''
-                    }
+            getRankDay(now, start, end) { // 计算活动进度（第几天）
+                if(now < start || now > end) return
+                return Math.ceil((now - start) / (1000 * 60 * 60 * 24))
+            }
 
+            // 设置价格折扣显示 & 分期付款显示信息调整
+            handleAmountDiscount(active = false) { // true 活动中，false: 非活动时间
+                if(!this.discount_config) return
 
-
-                    if(active && this.discount_config?.display_act_discount_num) {
-                        this.discount_dom_price && (this.discount_dom_price.innerHTML = this.discount_config?.display_act_discount_num || '')
-                    } else {
-                        this.discount_dom_price && (this.discount_dom_price.innerHTML = this.discount_config?.display_discount_num || '')
-                    }
-                    this.handleAffirmDisplay(active)
-                    this.updateUSStyle(active)
+                if(active) {
+                    this.querySelector(".p-origin-price").innerHTML = this.discount_config?.display_origin_act || ''
+                } else {
+                    this.querySelector(".p-origin-price").innerHTML = this.discount_config?.display_origin || ''
                 }
 
-                // 分期信息处理
-                handleAffirmDisplay(active = false) { // true 活动中，false: 非活动时间
-                    if(!this.affirm_dom) return
-                    if(active) {
-                        if(this.discount_config && this.discount_config.Installment_text && this.discount_config.price_act_num) {
-                            this.affirm_dom.querySelector("span").innerHTML = this.discount_config.Installment_text.replace("{Installment_per}", this.calcPerAffirm(this.discount_config.price_act_num))
-                            this.affirm_dom.classList.add("active")
-                            return
-                        }
-                        this.affirm_dom.classList.remove("active")
-                        return
-                    }
 
-                    if(this.discount_config && this.discount_config.Installment_text && this.discount_config.price_num) {
-                        this.affirm_dom.querySelector("span").innerHTML = this.discount_config.Installment_text.replace("{Installment_per}", this.calcPerAffirm(this.discount_config.price_num))
+
+                if(active && this.discount_config?.display_act_discount_num) {
+                    this.discount_dom_price && (this.discount_dom_price.innerHTML = this.discount_config?.display_act_discount_num || '')
+                } else {
+                    this.discount_dom_price && (this.discount_dom_price.innerHTML = this.discount_config?.display_discount_num || '')
+                }
+                this.handleAffirmDisplay(active)
+                this.updateUSStyle(active)
+            }
+
+            // 分期信息处理
+            handleAffirmDisplay(active = false) { // true 活动中，false: 非活动时间
+                if(!this.affirm_dom) return
+                if(active) {
+                    if(this.discount_config && this.discount_config.Installment_text && this.discount_config.price_act_num) {
+                        this.affirm_dom.querySelector("span").innerHTML = this.discount_config.Installment_text.replace("{Installment_per}", this.calcPerAffirm(this.discount_config.price_act_num))
                         this.affirm_dom.classList.add("active")
                         return
                     }
                     this.affirm_dom.classList.remove("active")
+                    return
                 }
 
-                calcPerAffirm(amount) { // 计算分期金额
-                    if(amount < 200) {
-                        return Math.ceil(amount / 4)
+                if(this.discount_config && this.discount_config.Installment_text && this.discount_config.price_num) {
+                    this.affirm_dom.querySelector("span").innerHTML = this.discount_config.Installment_text.replace("{Installment_per}", this.calcPerAffirm(this.discount_config.price_num))
+                    this.affirm_dom.classList.add("active")
+                    return
+                }
+                this.affirm_dom.classList.remove("active")
+            }
+
+            calcPerAffirm(amount) { // 计算分期金额
+                if(amount < 200) {
+                    return Math.ceil(amount / 4)
+                } else {
+                    return Math.ceil(amount * 1.1229 / 18)
+                }
+            }
+
+            handlePriceLoog() {
+                const bottom = this.querySelector(".landing-block--product-content--bottom");
+                if (!bottom || !bottom.offsetWidth) return;
+                const price = this.querySelector(".landing-block--product-price");
+                if (bottom.offsetWidth <= (price?.offsetWidth || 0) + 4) {
+                    this.querySelectorAll(".p-discount").forEach(el => {
+                        el.style.display = "none";
+                    });
+                }
+            }
+
+            handleActionTrigger() { // 卡片按钮事件处理
+                this.querySelectorAll("[btn-action]").forEach(btn => {
+                    btn.addEventListener("click", (event) => {
+                        event.preventDefault();
+
+                        if(!this.discount_config) return
+                        const actionType = btn.getAttribute("btn-action")
+                        switch (actionType) {
+                        case "addtocart":
+                            this.handleAddToCart(this.discount_config.id, 1, btn)
+                            break;
+                        case 'buyitnow':
+                            this.handleBuyItNow(this.discount_config.id, 1, btn)
+                            break;
+                        default:
+                            break;
+                        }
+                    })
+                })
+            }
+
+            handleAddToCart(id, quantity = 1, dom) { // 卡片按钮事件-加购
+                dom.classList.add("loading");
+                if (typeof id !== 'number' || isNaN(id)) {
+                    throw new TypeError('Theme Cart: Variant ID must be a number');
+                }
+                const cart = document.querySelector('cart-drawer,jky-cart');
+                const fetchJSON = (url, config) => {
+                    return fetch(url, config).then(function(response) {
+                        if (!response.ok) {
+                        throw response;
+                        }
+                        return response.json();
+                    });
+                }
+                const config = {
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/json;'
+                    },
+                    method: 'POST',
+                    body: JSON.stringify({
+                        items: [
+                            {
+                                id: id,
+                                quantity: quantity
+                            }
+                        ],
+                        ...(fixRefreshCartDom ? fixRefreshCartDom() : {})
+                    })
+                }
+
+                fetchJSON('/cart/add.js', config).then(response => {
+                    if(cart && cart.renderContents) {
+                        cart.renderContents(response);
                     } else {
-                        return Math.ceil(amount * 1.1229 / 18)
+                        window.location.href = '/cart';
                     }
-                }
-
-                handlePriceLoog() {
-                    const bottom = this.querySelector(".landing-block--product-content--bottom");
-                    if (!bottom || !bottom.offsetWidth) return;
-                    const price = this.querySelector(".landing-block--product-price");
-                    if (bottom.offsetWidth <= (price?.offsetWidth || 0) + 4) {
-                        this.querySelectorAll(".p-discount").forEach(el => {
-                            el.style.display = "none";
-                        });
+                    setTimeout(() => dom.classList.remove("loading"), 1000)
+                    if (cart && cart.classList.contains('is-empty')) {
+                        cart.classList.remove('is-empty');
                     }
-                }
-
-                handleActionTrigger() { // 卡片按钮事件处理
-                    this.querySelectorAll("[btn-action]").forEach(btn => {
-                        btn.addEventListener("click", (event) => {
-                            event.preventDefault();
-
-                            if(!this.discount_config) return
-                            const actionType = btn.getAttribute("btn-action")
-                            switch (actionType) {
-                            case "addtocart":
-                                this.handleAddToCart(this.discount_config.id, 1, btn)
-                                break;
-                            case 'buyitnow':
-                                this.handleBuyItNow(this.discount_config.id, 1, btn)
-                                break;
-                            default:
-                                break;
-                            }
-                        })
+                })
+                .catch((e) => {
+                    setTimeout(() => dom.classList.remove("loading"), 1000)
+                    if (cart && cart.classList.contains('is-empty')) {
+                        cart.classList.remove('is-empty');
+                    }
+                    e.json().then(errorData => {
+                        const message = errorData.message
+                        message && pushErrorMessage(message)
                     })
-                }
+                })
+            }
 
-                handleAddToCart(id, quantity = 1, dom) { // 卡片按钮事件-加购
-                    dom.classList.add("loading");
-                    if (typeof id !== 'number' || isNaN(id)) {
-                        throw new TypeError('Theme Cart: Variant ID must be a number');
+            async handleBuyItNow(id, quantity = 1, dom) { // 卡片事件 - 立即购买
+                dom.classList.add("btn--loading");
+                if (typeof id !== 'number' || isNaN(id)) {
+                    throw new TypeError('Theme Cart: Variant ID must be a number');
+                }
+                const params = [{ id, quantity, properties: {} }]
+                try {
+                    const checkoutUrl = await createCartAndCheckout(params)
+                    if (checkoutUrl) {
+                        window.location.href = checkoutUrl
                     }
-                    const cart = document.querySelector('cart-notification') || document.querySelector('cart-drawer');
-                    const fetchJSON = (url, config) => {
-                        return fetch(url, config).then(function(response) {
-                            if (!response.ok) {
-                            throw response;
-                            }
-                            return response.json();
-                        });
-                    }
-                    const config = {
-                        credentials: 'same-origin',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Content-Type': 'application/json;'
-                        },
-                        method: 'POST',
-                        body: JSON.stringify({
-                            items: [
-                                {
-                                    id: id,
-                                    quantity: quantity
-                                }
-                            ]
-                        })
-                    }
-
-                    fetchJSON('/cart/add.js', config).then(response => {
-                        if(cart && cart.renderContents) {
-                            cart.renderContents(response);
-                        } else {
-                            window.location.href = '/cart';
-                        }
-                        setTimeout(() => dom.classList.remove("loading"), 1000)
-                        if (cart && cart.classList.contains('is-empty')) {
-                            cart.classList.remove('is-empty');
-                        }
-                    })
-                    .catch((e) => {
-                        setTimeout(() => dom.classList.remove("loading"), 1000)
-                        if (cart && cart.classList.contains('is-empty')) {
-                            cart.classList.remove('is-empty');
-                        }
-                        e.json().then(errorData => {
-                            const message = errorData.message
-                            message && pushErrorMessage(message)
-                        })
-                    })
+                } catch (error) {
+                    let str =  `/cart/${id}:${quantity}`
+                    window.location.href = str
+                } finally{
+                    dom.classList.remove('btn--loading')
                 }
+            }
 
-                async handleBuyItNow(id, quantity = 1, dom) { // 卡片事件 - 立即购买
-                    dom.classList.add("btn--loading");
-                    if (typeof id !== 'number' || isNaN(id)) {
-                        throw new TypeError('Theme Cart: Variant ID must be a number');
-                    }
-                    const params = [{ id, quantity, properties: {} }]
-                    try {
-                        const checkoutUrl = await createCartAndCheckout(params)
-                        if (checkoutUrl) {
-                            window.location.href = checkoutUrl
-                        }
-                    } catch (error) {
-                        let str =  `/cart/${id}:${quantity}`
-                        window.location.href = str
-                    } finally{
-                        dom.classList.remove('btn--loading')
-                    }
+            updateProgress(active = false) { // 售卖进度更新
+                if(!this.available_progress) return
+                if(!active) {
+                    this.querySelector(".landing-block--product-progress").classList.remove("active")
                 }
+                if(!active || !this.discount_config?.has_act) return
+                if(!this.day_num || !this.timenow || !this.discount_config.init_num) return
+                const rank_day = this.getRankDay(this.timenow, this.discount_config.act_time * 1000, this.discount_config.act_time_end * 1000)
+                if(!rank_day || rank_day === this.rank_day) return
 
-                updateProgress(active = false) { // 售卖进度更新
-                    if(!this.available_progress) return
-                    if(!active) {
-                        this.querySelector(".landing-block--product-progress").classList.remove("active")
-                    }
-                    if(!active || !this.discount_config?.has_act) return
-                    if(!this.day_num || !this.timenow || !this.discount_config.init_num) return
-                    const rank_day = this.getRankDay(this.timenow, this.discount_config.act_time * 1000, this.discount_config.act_time_end * 1000)
-                    if(!rank_day || rank_day === this.rank_day) return
-
-                    let res = this.rank_day ? (100 - this.discount_config.init_num) / this.day_num * rank_day + this.discount_config.init_num + (Math.floor(Math.random() * 7 - 3)) : (100 - this.discount_config.init_num) / this.day_num * rank_day + this.discount_config.init_num
-                    res = res >= 99 ? 99 : res
-                    this.rank_day = rank_day
-                    if(this.discount_config.unavailable_sold_txt) {
-                        this.querySelector(".landing-block--product--sold").innerHTML = this.discount_config.unavailable_sold_txt.replace("{num}", Math.floor(res))
-                    }
-                    if(this.discount_config.available_sold_txt) {
-                        this.querySelector(".landing-block--product--unsold").innerHTML = this.discount_config.available_sold_txt.replace("{num}", Math.ceil(100 - res))
-                    }
-                    this.querySelector(".landing-block--product-progress .jk-seekbar-progress [role='progressbar']").style.width = `${res}%`
+                let res = this.rank_day ? (100 - this.discount_config.init_num) / this.day_num * rank_day + this.discount_config.init_num + (Math.floor(Math.random() * 7 - 3)) : (100 - this.discount_config.init_num) / this.day_num * rank_day + this.discount_config.init_num
+                res = res >= 99 ? 99 : res
+                this.rank_day = rank_day
+                if(this.discount_config.unavailable_sold_txt) {
+                    this.querySelector(".landing-block--product--sold").innerHTML = this.discount_config.unavailable_sold_txt.replace("{num}", Math.floor(res))
                 }
-
-                startServertime(time) { // 同步后端服务器时间
-                    if(!this.has_act_active) return
-                    if(this.act_start >= this.act_end) {
-                        console.error(`配置错误：活动开始时间不能晚于结束时间`)
-                        return
-                    }
-                    this.timenow = Number(time)
-                    this.timenow && this.activeACT()
+                if(this.discount_config.available_sold_txt) {
+                    this.querySelector(".landing-block--product--unsold").innerHTML = this.discount_config.available_sold_txt.replace("{num}", Math.ceil(100 - res))
                 }
+                this.querySelector(".landing-block--product-progress .jk-seekbar-progress [role='progressbar']").style.width = `${res}%`
+            }
 
-                updateUSStyle(active) { // 美站样式角标更新
-                    if(!this.querySelector(".p-discount")) return
-                    const discount_tag = this.querySelector(".landing-block--product-discount-tag--1")
-                    const discount_tag_span = this.querySelector(".landing-block--product-discount-tag--1 span")
+            startServertime(time) { // 同步后端服务器时间
+                if(!this.has_act_active) return
+                if(this.act_start >= this.act_end) {
+                    console.error(`配置错误：活动开始时间不能晚于结束时间`)
+                    return
                 }
-            })
-        }
+                this.timenow = Number(time)
+                this.timenow && this.activeACT()
+            }
 
-        if (!customElements.get('product-coupon')) {
-            customElements.define('product-coupon', class ProductCoupon extends HTMLElement {
-                constructor() {
-                    super()
-                    this.inited = false
-                    this.init()
-                }
-                init() {
-                    this.svg = this.querySelector("svg");
-                    if(!this.svg) return;
-                    this.svgLeft = this.svg.querySelector("#coupon-bg--left");
-                    if(!this.svgLeft) return;
-                    this.svgRight = this.svg.querySelector("#coupon-bg--right");
-                    if(!this.svgRight) return;
-                    this.svgLeftText = this.svg.querySelector("#coupon-bg--left-text");
-                    if(!this.svgLeftText) return;
-                    this.svgRightText = this.svg.querySelector("#coupon-bg--right-text");
-                    if(!this.svgRightText) return;
+            updateUSStyle(active) { // 美站样式角标更新
+                if(!this.querySelector(".p-discount")) return
+                const discount_tag = this.querySelector(".landing-block--product-discount-tag--1")
+                const discount_tag_span = this.querySelector(".landing-block--product-discount-tag--1 span")
+            }
+        })
+    }
 
-                    this.initProperties();
-                    !this.inited && this.initEvents();
-                    this.inited = true
-                }
+    if (!customElements.get('product-coupon')) {
+        customElements.define('product-coupon', class ProductCoupon extends HTMLElement {
+            constructor() {
+                super()
+                this.inited = false
+                this.init()
+            }
+            init() {
+                this.svg = this.querySelector("svg");
+                if(!this.svg) return;
+                this.svgLeft = this.svg.querySelector("#coupon-bg--left");
+                if(!this.svgLeft) return;
+                this.svgRight = this.svg.querySelector("#coupon-bg--right");
+                if(!this.svgRight) return;
+                this.svgLeftText = this.svg.querySelector("#coupon-bg--left-text");
+                if(!this.svgLeftText) return;
+                this.svgRightText = this.svg.querySelector("#coupon-bg--right-text");
+                if(!this.svgRightText) return;
 
-                initProperties() {
-                    let rate = 1
-                    const act_w = this.querySelector("svg").getBoundingClientRect().width
-                    const origin_w = this.querySelector("svg").getAttribute("width").replace("px", "") || act_w
-                    rate = act_w / origin_w
-                    if(!rate) return
+                this.initProperties();
+                !this.inited && this.initEvents();
+                this.inited = true
+            }
 
-                    this.svgRightText.setAttribute("x", `${Math.floor(this.svgLeft.getBoundingClientRect().width + this.svgRight.getBoundingClientRect().width / 2 - this.svgRightText.getBoundingClientRect().width / 2) /  rate}`)
+            initProperties() {
+                let rate = 1
+                const act_w = this.querySelector("svg").getBoundingClientRect().width
+                const origin_w = this.querySelector("svg").getAttribute("width").replace("px", "") || act_w
+                rate = act_w / origin_w
+                if(!rate) return
 
-                    this.svgLeftText.setAttribute("x", `${Math.floor(this.svgLeft.getBoundingClientRect().width / 2 - this.svgLeftText.getBoundingClientRect().width / 2) / rate}`)
-                }
+                this.svgRightText.setAttribute("x", `${Math.floor(this.svgLeft.getBoundingClientRect().width + this.svgRight.getBoundingClientRect().width / 2 - this.svgRightText.getBoundingClientRect().width / 2) /  rate}`)
 
-                initEvents() {
-                    this.svgRight.addEventListener("click", () => {
-                        copyString(this.getAttribute("data-code"));
-                        this.svgRightText.textContent = this.getAttribute("data-success");
-                        this.initProperties()
-                        pushSuccessMessage(this.getAttribute("data-success-tip"))
-                    })
+                this.svgLeftText.setAttribute("x", `${Math.floor(this.svgLeft.getBoundingClientRect().width / 2 - this.svgLeftText.getBoundingClientRect().width / 2) / rate}`)
+            }
 
-                    this.svgRightText.addEventListener("click", () => {
-                        copyString(this.getAttribute("data-code"));
-                        this.svgRightText.textContent = this.getAttribute("data-success");
-                        this.initProperties()
-                        pushSuccessMessage(this.getAttribute("data-success-tip"))
-                    })
-                }
-            })
-        }
-    })
+            initEvents() {
+                this.svgRight.addEventListener("click", () => {
+                    copyString(this.getAttribute("data-code"));
+                    this.svgRightText.textContent = this.getAttribute("data-success");
+                    this.initProperties()
+                    pushSuccessMessage(this.getAttribute("data-success-tip"))
+                })
+
+                this.svgRightText.addEventListener("click", () => {
+                    copyString(this.getAttribute("data-code"));
+                    this.svgRightText.textContent = this.getAttribute("data-success");
+                    this.initProperties()
+                    pushSuccessMessage(this.getAttribute("data-success-tip"))
+                })
+            }
+        })
+    }
 </script>
 {%- endif -%}

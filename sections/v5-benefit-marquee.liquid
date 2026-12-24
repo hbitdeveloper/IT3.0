@@ -1,0 +1,395 @@
+{% comment %} V5-权益跑马灯 Section 版 - 5.0 规范 Tailwind {% endcomment %}
+{%- liquid
+  assign marquee_mode = section.settings.enable_scroll
+  assign pc_speed = section.settings.scroll_speed_pc | default: 30
+  assign mb_speed = section.settings.scroll_speed_mb | default: 2
+  if pc_speed < 1
+    assign pc_speed = 1
+  endif
+  if mb_speed < 1
+    assign mb_speed = 1
+  endif
+-%}
+
+{%- capture style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+{% style %}
+  .v5-benefit-marquee-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--bm-bg-image-pc, none);
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: center;
+    pointer-events: none;
+    z-index: -1;
+  }
+  @media (max-width: 1023.98px) {
+    .v5-benefit-marquee-section::before {
+      background-image: var(--bm-bg-image-mb, var(--bm-bg-image-pc, none));
+    }
+  }
+  .bm-hide-scrollbar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .bm-hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .bm-marquee-anim {
+    animation: v5-bm-marquee linear infinite;
+    animation-duration: var(--bm-duration-pc, 40s);
+    animation-play-state: running;
+    animation-fill-mode: none;
+    -webkit-animation-play-state: running;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    -webkit-perspective: 1000;
+    perspective: 1000;
+    -webkit-transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+  @media (max-width: 1023.98px) {
+    .bm-marquee-anim {
+      animation-duration: var(--bm-duration-mb, 30s);
+    }
+  }
+
+  @keyframes v5-bm-marquee {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .v5-benefit-item,
+  .v5-benefit-item img {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  @media (max-width: 1023.98px) {
+    .v5-benefit-marquee__track-wrap { overflow: hidden !important; }
+    .v5-benefit-marquee__track {
+      display: grid !important;
+      grid-template-columns: 100%;
+      animation: none !important;
+      transform: none !important;
+      width: 100%;
+    }
+    .v5-benefit-marquee__group { display: contents !important; }
+    .v5-benefit-marquee__group:nth-child(2) { display: none !important; }
+    .v5-benefit-item {
+      grid-area: 1 / 1 / 2 / 2;
+      opacity: 0;
+      transition: opacity 0.6s ease-in-out;
+      pointer-events: none;
+      justify-content: center !important;
+      margin: 0 !important;
+      padding-left: 1rem !important;
+      padding-right: 1rem !important;
+      width: 100% !important;
+    }
+    .v5-benefit-item.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 2;
+    }
+  }
+{% endstyle %}
+
+{% liquid
+  assign max_w_class = ''
+  if section.settings.page_width == 'section-container'
+    assign max_w_class = 'lg:max-w-[75rem]'
+  elsif section.settings.page_width == 'section-container-lg'
+    assign max_w_class = 'lg:max-w-[82rem]'
+  endif
+%}
+
+<v5-bm-carousel
+  class="block v5-benefit-marquee-section section-padding relative z-0"
+  style="
+    background: {{ section.settings.bg_color | default: '#ffffff' }};
+    {{ style }}
+    
+    {%- if section.settings.bg_image != blank -%}
+      --bm-bg-image-pc: url('{{ section.settings.bg_image | image_url }}');
+    {%- endif -%}
+    {%- if section.settings.bg_image_mb != blank -%}
+      --bm-bg-image-mb: url('{{ section.settings.bg_image_mb | image_url }}');
+    {%- endif -%}
+  "
+  {% if section.settings.anchor != blank %}
+    anchor-target="{{ section.settings.anchor | escape }}"
+  {% endif %}
+  data-speed-mb="{{ mb_speed }}"
+>
+  <div
+    class="v5-benefit-marquee w-full"
+    id="v5-benefit-marquee-{{ section.id }}"
+    style="
+      color: {{ section.settings.icon_text_color | default: '#242424' }};
+      --bm-duration-pc: {% if marquee_mode %}{{ pc_speed | times: 4 }}{% else %}{{ pc_speed }}{% endif %}s;
+      --bm-duration-mb: {{ mb_speed }}s;
+    "
+  >
+    <div class="v5-benefit-marquee__wrap w-full mx-auto {{ max_w_class }}">
+      <div class="v5-benefit-marquee__track-wrap relative w-full overflow-hidden {% unless marquee_mode %}overflow-x-auto overflow-y-hidden text-center bm-hide-scrollbar{% endunless %}">
+        <div class="v5-benefit-marquee__track inline-flex items-stretch {% if marquee_mode %}bm-marquee-anim{% else %}flex-nowrap gap-6 lg:gap-10 lg:px-0 mx-auto{% endif %}">
+          {% assign loop_times = 1 %}
+          {% if marquee_mode %}{% assign loop_times = 8 %}{% endif %}
+          {% for i in (1..loop_times) %}
+            <div class="v5-benefit-marquee__group inline-flex items-center justify-center shrink-0 pr-[3rem]">
+              {% for block in section.blocks %}
+                {% liquid
+                  assign icon_url = ''
+                  if block.settings.icon != blank
+                    assign icon_url = block.settings.icon | image_url: width: 256
+                  endif
+                  assign txt_pc = block.settings.text_pc | default: block.settings.text_mb | default: ''
+                  assign txt_mb = block.settings.text_mb | default: txt_pc
+                %}
+                <div
+                  class="v5-benefit-item inline-flex items-center justify-center text-left shrink-0 min-w-0 box-border gap-[0.5rem] flex-none py-[0.5rem] px-0 {% unless forloop.last %}lg:pr-12{% endunless %}"
+                  {{ block.shopify_attributes }}
+                >
+                  {% if icon_url != blank %}
+                    <span class="v5-benefit-item__icon shrink-0 inline-flex items-center justify-center w-6 h-6 lg:w-[2rem] lg:h-[2rem] text-inherit" aria-hidden="true">
+                      <img src="{{ icon_url }}" alt="{{ icon_url.alt }}" class="w-full h-full block object-contain">
+                    </span>
+                  {% endif %}
+                  <span class="font-semibold leading-[1.4] break-words text-[0.875rem] text-inherit hidden lg:line-clamp-2">{{ txt_pc | escape }}</span>
+                  <span class="font-semibold leading-[1.15] break-words text-[0.875rem] text-inherit line-clamp-2 lg:hidden">{{ txt_mb | escape }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</v5-bm-carousel>
+
+
+<script type="module">
+  (function () {
+    if (!customElements.get('v5-bm-carousel')) {
+      customElements.define('v5-bm-carousel', class extends HTMLElement {
+        restartMarqueeTracks() {
+          const tracks = this.querySelectorAll('.bm-marquee-anim');
+          tracks.forEach(function (track) {
+            track.style.animation = 'none';
+            track.offsetHeight; // force reflow
+            track.style.animation = '';
+          });
+        }
+
+        scheduleRestart() {
+          if (this._restartRaf) cancelAnimationFrame(this._restartRaf);
+          this._restartRaf = requestAnimationFrame(() => {
+            this.restartMarqueeTracks();
+          });
+        }
+
+        connectedCallback() {
+          const group = this.querySelector('.v5-benefit-marquee__group, .v5-benefit-marquee-block__group');
+          if (!group) return;
+          const items = group.querySelectorAll('.v5-benefit-item, .v5-benefit-block-item');
+          if (items.length === 0) return;
+          
+          let idx = 0;
+          items[idx].classList.add('is-active');
+          
+          if (items.length > 1) {
+            const speedMb = (parseFloat(this.getAttribute('data-speed-mb')) || 3) * 1000;
+            this.interval = setInterval(() => {
+              if (window.innerWidth >= 1024) return;
+              items[idx].classList.remove('is-active');
+              idx = (idx + 1) % items.length;
+              items[idx].classList.add('is-active');
+            }, speedMb);
+          }
+
+          this.scheduleRestart();
+
+          this._visibilityHandler = () => {
+            if (document.visibilityState === 'visible') {
+              this.scheduleRestart();
+            }
+          };
+          document.addEventListener('visibilitychange', this._visibilityHandler);
+
+          this._pageshowHandler = (e) => {
+            if (e.persisted) {
+              this.scheduleRestart();
+            }
+          };
+          window.addEventListener('pageshow', this._pageshowHandler);
+        }
+        
+        disconnectedCallback() {
+          if (this.interval) clearInterval(this.interval);
+          if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
+          if (this._pageshowHandler) window.removeEventListener('pageshow', this._pageshowHandler);
+          if (this._restartRaf) cancelAnimationFrame(this._restartRaf);
+        }
+      });
+    }
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "V5-权益跑马灯(Section)",
+  "tag": "section",
+  "class": "section",
+  "settings": [
+    { "type": "header", "content": "基础" },
+    {
+      "type": "text",
+      "id": "anchor",
+      "label": "自定义锚点ID",
+      
+      "info": "锚点跳转用，推荐英文唯一值，禁止空格"
+    },
+    {
+      "type": "select",
+      "id": "page_width",
+      "label": "版心",
+      "options": [
+        { "value": "w-full", "label": "铺满 / 100%" },
+        { "value": "section-container", "label": "1200" },
+        { "value": "section-container-lg", "label": "大版心 1312" }
+      ],
+      "default": "section-container-lg"
+    },
+
+    { "type": "header", "content": "PC 边距 (0-180px)" },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 180,
+      "step": 4,
+      "unit": "px",
+      "label": "Top padding PC",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 180,
+      "step": 4,
+      "unit": "px",
+      "label": "Bottom padding PC",
+      "default": 0
+    },
+
+    { "type": "header", "content": "MB 边距 (0-120px)" },
+    {
+      "type": "select",
+      "id": "mb_padding_type",
+      "options": [
+        { "value": "default", "label": "默认" },
+        { "value": "custom", "label": "自定义" }
+      ],
+      "default": "default",
+      "label": "MB边距"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mb",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "label": "Top padding MB",
+      "default": 32,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mb",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "label": "Bottom padding MB",
+      "default": 32,
+      "visible_if": "{{ section.settings.mb_padding_type == 'custom' }}"
+    },
+
+    { "type": "header", "content": "颜色/样式" },
+    { "type": "color_background", "id": "bg_color", "label": "Section 背景色（纯色/渐变）", "default": "#ffffff" },
+    
+    { "type": "image_picker", "id": "bg_image", "label": "Section 背景图片 PC（优先级最高）", "info": "推荐尺寸: 1920*48" },
+    { "type": "image_picker", "id": "bg_image_mb", "label": "Section 背景图片 MB", "info": "推荐尺寸: 750*48。若不配置则默认复用 PC 背景图" },
+    { "type": "color", "id": "icon_text_color", "label": "Icon 文字颜色", "default": "#242424" },
+
+    { "type": "header", "content": "动效" },
+    {
+      "type": "checkbox",
+      "id": "enable_scroll",
+      "label": "PC端是否滚动展示（跑马灯）",
+      "info": "关闭为平铺展示（版心内单行居中，超出自动横向滚动）",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "scroll_speed_pc",
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "unit": "s",
+      "label": "PC 端滚动速度（越小越快）",
+      "info": "跑完 1 轮的秒数（1–100）",
+      "default": 30,
+      "visible_if": "{{ section.settings.enable_scroll }}"
+    },
+    {
+      "type": "range",
+      "id": "scroll_speed_mb",
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "unit": "s",
+      "label": "MB 端滚动速度（越小越快）",
+      "info": "一个block显示时间",
+      "default": 2,
+      "visible_if": "{{ section.settings.enable_scroll }}"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "benefit_item",
+      "name": "权益点",
+      "settings": [
+        { "type": "image_picker", "id": "icon", "label": "Icon" },
+        {
+          "type": "textarea",
+          "id": "text_pc",
+          "label": "PC 文案",
+          "default": "Safe and encrypted payment methods.",
+          "info": "居中展示，最多 2 行省略"
+        },
+        { "type": "textarea", "id": "text_mb", "label": "MB 文案", "default": "Safe and encrypted payment methods.", "info": "空则复用 PC 文案" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "V5-权益跑马灯(Section)",
+      "blocks": [
+        { "type": "benefit_item", "settings": { "text_pc": "Safe and encrypted payment methods.","text_mb": "Safe and encrypted payment methods." } },
+        { "type": "benefit_item", "settings": { "text_pc": "Hassle-free returns within 30 days.","text_mb": "Hassle-free returns within 30 days."  } },
+        { "type": "benefit_item", "settings": { "text_pc": "Free Shipping","text_mb": "Free Shipping"  } },
+        { "type": "benefit_item", "settings": { "text_pc": "Up to 5-year limited warranty.","text_mb": "Up to 5-year limited warranty."  } }
+      ]
+    }
+  ]
+}
+{% endschema %}

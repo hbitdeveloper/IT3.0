@@ -1,0 +1,3415 @@
+{{ 'home-energy-storage.css' | asset_url | stylesheet_tag }}
+<style> 
+.basic-capacity{
+  background-image: url("{{ section.settings.basic_bg_pc | image_url }}");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+@media screen and (max-width: 1023px) {
+  .basic-capacity{
+    background-image: url("{{ section.settings.basic_bg_mb | image_url }}");
+  }
+}
+</style>
+{%- if section.settings.is_popup_mode -%} 
+  <!-- 遮罩 -->
+  <div class="home-energy-popup-overlay hidden" data-home-energy-overlay></div>
+  <!-- 弹窗 -->
+  <div class="home-energy-popup-modal fixed inset-0 flex justify-center items-center py-20 hidden" data-home-energy-modal role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="home-energy-popup-dialog h-full" role="document">
+      <div class="home-energy-popup-header relative flex items-center justify-between gap-8 bg-white">
+        <div class="home-energy-popup-title flex-1 min-w-0 break-words font-semibold">
+          {{ section.settings.popup_title  }}
+        </div>
+        {% comment %} 关闭按钮 {% endcomment %}
+        {% render 'icon-jds-dialog-close', class: 'icon w-7 h-7 md:w-5 md:h-5 cursor-pointer shrink-0 z-20' %}
+      </div>
+      <div class="home-energy-popup-body">
+{%- endif -%}
+      <div class="home-energy-storage-section home-energy-section" data-section-id="{{ section.id }}">
+        <div class="fixed inset-0 flex justify-center items-center z-[9999999999] bg-black hidden bg-opacity-70 overflow-hidden" id="home-energy-loading-modal" role="status" aria-live="polite" aria-label="Loading">
+          <svg class="icon animate-spin [animation-duration:1.5s] h-12 w-12" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200" aria-hidden="true">
+            <path d="M843.307 742.24c0 3.217 2.607 5.824 5.824 5.824s5.824-2.607 5.824-5.824a5.823 5.823 0 0 0-5.824-5.824 5.823 5.823 0 0 0-5.824 5.824zM714.731 874.912c0 6.398 5.186 11.584 11.584 11.584s11.584-5.186 11.584-11.584-5.186-11.584-11.584-11.584-11.584 5.186-11.584 11.584zM541.419 943.2c0 9.614 7.794 17.408 17.408 17.408s17.408-7.794 17.408-17.408-7.794-17.408-17.408-17.408-17.408 7.794-17.408 17.408z m-186.56-9.152c0 12.795 10.373 23.168 23.168 23.168s23.168-10.373 23.168-23.168-10.373-23.168-23.168-23.168-23.168 10.373-23.168 23.168zM189.355 849.12c0 16.012 12.98 28.992 28.992 28.992s28.992-12.98 28.992-28.992-12.98-28.992-28.992-28.992-28.992 12.98-28.992 28.992zM74.731 704.736c0 19.228 15.588 34.816 34.816 34.816s34.816-15.588 34.816-34.816-15.588-34.816-34.816-34.816-34.816 15.588-34.816 34.816z m-43.008-177.28c0 22.41 18.166 40.576 40.576 40.576s40.576-18.166 40.576-40.576-18.166-40.576-40.576-40.576-40.576 18.166-40.576 40.576z m35.392-176.128c0 25.626 20.774 46.4 46.4 46.4s46.4-20.774 46.4-46.4c0-25.626-20.774-46.4-46.4-46.4-25.626 0-46.4 20.774-46.4 46.4z m106.176-142.016c0 28.843 23.381 52.224 52.224 52.224s52.224-23.381 52.224-52.224c0-28.843-23.381-52.224-52.224-52.224-28.843 0-52.224 23.381-52.224 52.224z m155.904-81.344c0 32.024 25.96 57.984 57.984 57.984s57.984-25.96 57.984-57.984-25.96-57.984-57.984-57.984-57.984 25.96-57.984 57.984z m175.104-5.056c0 35.24 28.568 63.808 63.808 63.808s63.808-28.568 63.808-63.808c0-35.24-28.568-63.808-63.808-63.808-35.24 0-63.808 28.568-63.808 63.808z m160.32 72.128c0 38.421 31.147 69.568 69.568 69.568s69.568-31.147 69.568-69.568-31.147-69.568-69.568-69.568-69.568 31.147-69.568 69.568z m113.92 135.488c0 41.638 33.754 75.392 75.392 75.392s75.392-33.754 75.392-75.392-33.754-75.392-75.392-75.392-75.392 33.754-75.392 75.392z m45.312 175.488c0 44.854 36.362 81.216 81.216 81.216s81.216-36.362 81.216-81.216c0-44.854-36.362-81.216-81.216-81.216-44.854 0-81.216 36.362-81.216 81.216z" fill="#bfbfbf"></path>
+          </svg>
+        </div>
+        {% comment %} 基础信息 {% endcomment %}
+        <div class="section-container home-energy-box">
+          <div class="home-energy-storage-subtitle home-energy-subTit text-xs lg:text-base mb-1 lg:mb-2.5 font-semibold"></div>
+          <div class="home-energy-storage-title home-energy-title mb-5 lg:mb-10 font-semibold"></div>
+
+          {%- if section.settings.is_open_solar_panels -%}
+          {% comment %} 是否已装太阳能？ {% endcomment %}
+          <div class="p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            <div class="flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.home_install_img,
+                  mb_img: section.settings.home_install_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div id="solar-install-title-{{ section.id }}" class="home-energy-common-title home-energy-solar-panels-title font-semibold text-base lg:text-2xl"></div>
+            </div>
+            <div class="is-install-solar-panels">
+              <div class="home-energy-install-solar" role="radiogroup" aria-labelledby="solar-install-title-{{ section.id }}">
+                <label class="home-energy-install-solar-option">
+                  <input
+                    class="home-energy-install-solar-input"
+                    type="radio"
+                    name="is-install-solar-panels-{{ section.id }}"
+                    value="not_installed"
+                  />
+                  <span class="home-energy-install-solar-radio" aria-hidden="true"></span>
+                  <span class="home-energy-install-solar-text solar-not-installed-text"></span>
+                </label>
+                <label class="home-energy-install-solar-option">
+                  <input
+                    class="home-energy-install-solar-input"
+                    type="radio"
+                    name="is-install-solar-panels-{{ section.id }}"
+                    value="installed"
+                  />
+                  <span class="home-energy-install-solar-radio" aria-hidden="true"></span>
+                  <span class="home-energy-install-solar-text solar-installed-text"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {% comment %} 太阳能板安装条件 {% endcomment %}
+          <div class="solar-panels-condition-box p-4 lg:p-8 bg-white mb-3 lg:mb-4" style="display: none;">
+            <div class="flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.solar_panels_install_img,
+                  mb_img: section.settings.solar_panels_install_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title solar-panels-condition-title font-semibold text-base lg:text-2xl"></div>
+            </div>
+
+            {% comment %} 可安装太阳能板的面积 {% endcomment %}
+            <div class="flex justify-between items-center gap-x-3 lg:gap-x-6 mt-6 lg:mt-8">
+              <div id="solar-install-area-title-{{ section.id }}" class="block solar-install-area-title font-semibold text-sm lg:text-xl font-semibold hyphens-auto"></div>
+              <span class="block solar-install-area-range-num font-semibold text-sm lg:text-xl font-semibold"></span>
+            </div>
+            <input class="home-energy-common-range w-full" type="range" step="1" id="solar-install-area-volume" name="solar-install-area-volume" min="0" max="100" aria-labelledby="solar-install-area-title-{{ section.id }}" />
+            <div class="flex justify-between items-center">
+              <span class="home-range-num solar-install-area-min text-sm font-normal"></span>
+              <span class="home-range-num solar-install-area-max text-sm font-normal"></span>
+            </div>
+
+            {% comment %} 家庭最大功率电器 {% endcomment %}
+            <div class="flex justify-between items-center gap-x-3 lg:gap-x-6 mt-6 lg:mt-8">
+              <div id="home-max-power-title-{{ section.id }}" class="block home-max-power-title font-semibold text-sm lg:text-xl font-semibold hyphens-auto"></div>
+              <span class="block home-max-power-range-num font-semibold text-sm lg:text-xl font-semibold"></span>
+            </div>
+            <input class="home-energy-common-range w-full" type="range" step="10" id="home-max-power-volume" name="home-max-power-volume" min="0" max="100" aria-labelledby="home-max-power-title-{{ section.id }}" />
+            <div class="flex justify-between items-center">
+              <span class="home-range-num home-max-power-min text-sm font-normal"></span>
+              <span class="home-range-num home-max-power-max text-sm font-normal"></span>
+            </div>
+            {% if section.settings.max_power_basic_note != blank %}
+              <div class="national-estimates-tips text-xs lg:text-sm font-normal">{{ section.settings.max_power_basic_note }}</div>
+            {% endif %}
+          </div>
+          {%- endif -%}
+
+          {% comment %} 家庭能源信息  {% endcomment %}
+          <div class="home-energy-basic-box p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            <div class="flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.home_energy_img,
+                  mb_img: section.settings.home_energy_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title home-energy-basic-title font-semibold text-base lg:text-2xl"></div>
+            </div>
+            <div class="flex flex-col lg:flex-row lg:justify-between gap-x-12 gap-y-4 mb-4 lg:mb-6">
+              <div class="flex-1">                
+                <label class="block basic-zonnepanelen-label text-sm lg:text-xl font-semibold mb-3 lg:mb-4" for="basic-zonnepanelen"></label>
+                <div class="home-energy-input-box">
+                  <input id="basic-zonnepanelen" type="number" />
+                  <span class="unit unit-sun-num"></span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <label class="block basic-paneel-label text-sm lg:text-xl font-semibold mb-3 lg:mb-4" for="basic-paneel"></label>
+                <div class="home-energy-input-box">
+                  <input id="basic-paneel" type="number" />
+                  <span class="unit">Wp</span>
+                </div>
+              </div>
+            </div>
+            <div class="basic-capacity">
+              <div>
+                <div class="installed-capacity text-xs lg:text-base font-semibold"></div>
+                <div class="installed-capacity-num font-semibold"></div>
+              </div>
+              <div class="separate"></div>
+              <div>
+                <div class="national-estimates text-xs lg:text-base font-semibold"></div>
+                <div class="national-estimates-num font-semibold"></div>
+                {% if section.settings.basic_note != blank %}
+                  <div class="national-estimates-tips text-xs lg:text-sm font-normal">{{ section.settings.basic_note }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          {% comment %} 家庭信息  {% endcomment %}
+          <div class="p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            <div class="flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.home_num_img,
+                  mb_img: section.settings.home_num_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title home-info-title font-semibold text-base lg:text-2xl"></div>
+            </div>
+            <div class="flex flex-col lg:flex-row lg:justify-between gap-x-12 gap-y-4 mb-4 lg:mb-6">
+              <div class="flex-1">
+                <label id="home-province-label-{{ section.id }}" class="block home-province-label text-sm lg:text-xl font-semibold mb-3 lg:mb-4" for="home-province"></label>
+                <div class="home-energy-input-box home-custom-select" data-target="home-province">
+                  <button type="button" class="home-custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="home-province-list-{{ section.id }}" aria-labelledby="home-province-label-{{ section.id }} home-province-text-{{ section.id }}">
+                    <span id="home-province-text-{{ section.id }}" class="home-custom-select-text home-prvince-text placeholder"></span>
+                    <svg class="home-custom-select-arrow" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6531" width="200" height="200">
+                      <path d="M562.5 771c-14.3 14.3-33.7 27.5-52 23.5-18.4 3.1-35.7-11.2-50-23.5L18.8 327.3c-22.4-22.4-22.4-59.2 0-81.6s59.2-22.4 81.6 0L511.5 668l412.1-422.3c22.4-22.4 59.2-22.4 81.6 0s22.4 59.2 0 81.6L562.5 771z" p-id="6532" fill="#000000"></path>
+                    </svg>
+                  </button>
+                  <ul id="home-province-list-{{ section.id }}" class="home-custom-select-list" role="listbox" aria-labelledby="home-province-label-{{ section.id }}"></ul>
+                  <select name="province" id="home-province" class="home-native-select" tabindex="-1" aria-hidden="true"></select>
+                </div>
+              </div>
+              <div class="flex-1">
+                <label id="home-num-label-{{ section.id }}" class="block home-num-label text-sm lg:text-xl font-semibold mb-3 lg:mb-4" for="home-num"></label>
+                <div class="home-energy-input-box home-custom-select" data-target="home-num">
+                  <button type="button" class="home-custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="home-num-list-{{ section.id }}" aria-labelledby="home-num-label-{{ section.id }} home-num-text-{{ section.id }}">
+                    <span id="home-num-text-{{ section.id }}" class="home-custom-select-text placeholder"></span>
+                    <svg class="home-custom-select-arrow" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6531" width="200" height="200">
+                      <path d="M562.5 771c-14.3 14.3-33.7 27.5-52 23.5-18.4 3.1-35.7-11.2-50-23.5L18.8 327.3c-22.4-22.4-22.4-59.2 0-81.6s59.2-22.4 81.6 0L511.5 668l412.1-422.3c22.4-22.4 59.2-22.4 81.6 0s22.4 59.2 0 81.6L562.5 771z" p-id="6532" fill="#000000"></path>
+                    </svg>
+                  </button>
+                  <ul id="home-num-list-{{ section.id }}" class="home-custom-select-list" role="listbox" aria-labelledby="home-num-label-{{ section.id }}"></ul>
+                  <select name="num" id="home-num" class="home-native-select" tabindex="-1" aria-hidden="true"></select>
+                </div>
+              </div>
+            </div>
+            <div class="w-full mt-4 lg:mt-8">
+              <label class="block text-xl font-semibold mb-4 rated-power-label" for="rated-power"></label>
+              <div class="home-energy-input-box">
+                <input id="rated-power" min="500" max="100000" type="number" />
+                <span class="unit unit-year"></span>
+              </div>
+            </div>
+            <div class="mt-3 lg:mt-4 home-num-tips text-xs lg:text-base font-normal"></div>
+          </div>
+
+          {% comment %} 从电网购买电力  {% endcomment %}
+          <div class="buy-ele-box p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            <div class="flex justify-start items-center">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.buy_ele_img,
+                  mb_img: section.settings.buy_ele_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div id="buy-ele-switch-label-{{ section.id }}" class="home-energy-common-title home-buy-ele-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+              <div class="home-energy-switch shrink-0">
+                <input type="checkbox" id="buy-ele-switch" aria-labelledby="buy-ele-switch-label-{{ section.id }}">
+                <span class="slider"></span>
+              </div>
+            </div>
+            <div class="buy-ele-flag flex justify-between items-center gap-x-3 lg:gap-x-6 mt-6 lg:mt-8">
+              <div id="buy-ele-title-{{ section.id }}" class="block buy-ele-title font-semibold text-sm lg:text-xl font-semibold hyphens-auto"></div>
+              <span class="block buy-ele-range-num font-semibold text-sm lg:text-xl font-semibold"></span> 
+            </div>
+            <input class="buy-ele-flag home-energy-common-range w-full" type="range" step="0.01" id="buy-ele-volume" name="volume" min="0" max="11" aria-labelledby="buy-ele-title-{{ section.id }}" />
+            <div class="buy-ele-flag flex justify-between items-center">
+              <span class="home-range-num buy-ele-min text-sm font-normal"></span>
+              <span class="home-range-num buy-ele-max text-sm font-normal"></span>
+            </div>
+          </div> 
+
+          {% comment %} 2027年预计上网电价  {% endcomment %}
+          <div class="expected-ele-box p-4 lg:p-8 bg-white {% if section.settings.is_popup_mode == true%}home-popup-switch{% endif %}">
+            <div class="flex justify-start items-center">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.expected_ele_img,
+                  mb_img: section.settings.expected_ele_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div id="expected-ele-switch-label-{{ section.id }}" class="home-energy-common-title home-expected-ele-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+              <div class="home-energy-switch shrink-0">
+                <input type="checkbox" id="expected-ele-switch" aria-labelledby="expected-ele-switch-label-{{ section.id }}">
+                <span class="slider"></span>
+              </div>
+            </div>
+            <div class="expected-ele-flag flex justify-between items-center gap-x-3 lg:gap-x-6 mt-6 lg:mt-8">
+              <div id="expected-ele-title-{{ section.id }}" class="block expected-ele-title font-semibold text-sm lg:text-xl font-semibold hyphens-auto"></div>
+              <span class="block expected-ele-range-num font-semibold text-sm lg:text-xl font-semibold"></span> 
+            </div>
+            <input class="expected-ele-flag home-energy-common-range w-full" type="range" step="0.01" id="expected-ele-volume" name="volume" min="0" max="11" aria-labelledby="expected-ele-title-{{ section.id }}" />
+            <div class="expected-ele-flag flex justify-between items-center">
+              <span class="home-range-num expected-ele-min text-sm font-normal"></span>
+              <span class="home-range-num expected-ele-max text-sm font-normal"></span>
+            </div>
+          </div>
+        </div>
+        
+        {% comment %} 计算结果 {% endcomment %}
+        <div class="section-container calculation-results-box hidden" role="region" aria-live="polite" aria-labelledby="calculation-results-title-{{ section.id }}">
+          <div class="home-energy-storage-subtitle calculation-results-subTit text-xs lg:text-base mb-1 lg:mb-2.5 font-semibold"></div>
+          <div id="calculation-results-title-{{ section.id }}" class="home-energy-storage-title calculation-results-title mb-6 lg:mb-10 font-semibold"></div>
+
+          <div class="calculation-box-1 p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            {% if section.settings.is_popup_mode == true %}
+            <div class=" flex justify-between items-center gap-2 lg:gap-4 mb-4 lg:mb-8"> 
+              <div class="flex justify-start items-center">
+                {%- render 'diff-end-img', 
+                    picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4', 
+                    pc_img: section.settings.home_chart_img,
+                    mb_img: section.settings.home_chart_img,
+                    class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                    pc_img_width: 40,
+                    mb_img_width: 24
+                -%}
+                <div class="home-energy-common-title calculation-chart-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+              </div> 
+              <div class="home-energy-share justify-center items-center gap-1 lg:gap-2 py-1.5 px-3 lg:py-2 lg:px-3 border border-solid cursor-pointer hidden"
+                data-share-type="{{ section.settings.share_type | default: 'facebook' }}" role="button" tabindex="0">
+                <svg class="w-4 h-4 lg:w-5 lg:h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M17.0834 10.6251C16.7501 10.6251 16.4584 10.9167 16.4584 11.2501V16.2501C16.4584 16.3751 16.3751 16.4584 16.2501 16.4584H3.75008C3.62508 16.4584 3.54175 16.3751 3.54175 16.2501V3.75008C3.54175 3.62508 3.62508 3.54175 3.75008 3.54175H8.75008C9.08341 3.54175 9.37508 3.25008 9.37508 2.91675C9.37508 2.58341 9.08341 2.29175 8.75008 2.29175H3.75008C2.95841 2.29175 2.29175 2.95841 2.29175 3.75008V16.2501C2.29175 17.0417 2.95841 17.7084 3.75008 17.7084H16.2501C17.0417 17.7084 17.7084 17.0417 17.7084 16.2501V11.2501C17.7084 10.9167 17.4167 10.6251 17.0834 10.6251Z" fill="#FD5000"/>
+                  <path d="M17.0835 2.29175H12.5002C12.1668 2.29175 11.8752 2.58341 11.8752 2.91675C11.8752 3.25008 12.1668 3.54175 12.5002 3.54175H15.5835L9.9585 9.12508C9.7085 9.37508 9.7085 9.75008 9.9585 10.0001C10.0835 10.1251 10.2502 10.1667 10.4168 10.1667C10.5835 10.1667 10.7502 10.1251 10.8752 10.0001L16.4585 4.41675V7.50008C16.4585 7.83341 16.7502 8.12508 17.0835 8.12508C17.4168 8.12508 17.7085 7.83341 17.7085 7.50008V2.91675C17.7085 2.58341 17.4168 2.29175 17.0835 2.29175Z" fill="#FD5000"/>
+                </svg>
+                <span class='font-semibold text-xs lg:text-base' style="color: #FD5000;">{{ section.settings.share_title }}</span>
+              </div>
+            </div>
+            {% endif %}
+            {% comment %} 顶部信息 {% endcomment %}
+            <div class="calculation-results-infos flex justify-start items-center lg:gap-x-8 
+              {% if section.settings.is_popup_mode == true %} calculation-popup-results-infos pt-4 pb-6 px-4 lg:pt-8 lg:pb-4 lg:px-8{% else %} mb-8 {% endif %}">
+              <div class=" {% if section.settings.is_popup_mode == true %} calculation-results-tip {% else %} calculation-results-tip1 {% endif %} ">
+                <div class="clacuation-header-tit flex justify-start items-center mb-4">
+                  <div class="calculation-results-tip-text calculation-results-tip-text1 {% if section.settings.is_popup_mode != true %}text-xs lg:text-base font-semibold{% endif %}"></div> 
+                  <div class="icon-tips annual_savings_note">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                      <path d="M7.2 5.6H8.8V4H7.2M8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM8 0C6.94943 0 5.90914 0.206926 4.93853 0.608964C3.96793 1.011 3.08601 1.60028 2.34315 2.34315C0.842855 3.84344 0 5.87827 0 8C0 10.1217 0.842855 12.1566 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94943 16 8 16C10.1217 16 12.1566 15.1571 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 6.94943 15.7931 5.90914 15.391 4.93853C14.989 3.96793 14.3997 3.08601 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608964C10.0909 0.206926 9.05058 0 8 0ZM7.2 12H8.8V7.2H7.2V12Z" fill="#A9AAAC"/>
+                    </svg>
+                    <div class="tips-content annual-savings-note"></div>
+                  </div>
+                </div>
+                <div class="calculation-results-tip-num calculation-results-tip1-num {% if section.settings.is_popup_mode != true %}font-bold{% else %}font-semibold{% endif %}"></div>
+              </div>
+              {% if section.settings.is_popup_mode == true %}
+              <div class="calculation-results-line"></div>
+              {% endif %}
+              <div class="calculation-results-tip">
+                <div class="clacuation-header-tit flex justify-start items-center mb-4">
+                  <div class="calculation-results-tip-text calculation-results-tip-text2"></div>
+                  <div class="icon-tips annual_power_generation_note">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                      <path d="M7.2 5.6H8.8V4H7.2M8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM8 0C6.94943 0 5.90914 0.206926 4.93853 0.608964C3.96793 1.011 3.08601 1.60028 2.34315 2.34315C0.842855 3.84344 0 5.87827 0 8C0 10.1217 0.842855 12.1566 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94943 16 8 16C10.1217 16 12.1566 15.1571 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 6.94943 15.7931 5.90914 15.391 4.93853C14.989 3.96793 14.3997 3.08601 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608964C10.0909 0.206926 9.05058 0 8 0ZM7.2 12H8.8V7.2H7.2V12Z" fill="#A9AAAC"/>
+                    </svg> 
+                    <div class="tips-content annual-power-generation-note"></div>
+                  </div>
+                </div>
+                <div class="calculation-results-tip-num calculation-results-tip2-num font-semibold"></div>
+              </div>
+              <div class="calculation-results-line battery-payback-result-separator"></div>
+              <div class="calculation-results-tip battery-payback-result">
+                <div class="clacuation-header-tit flex justify-start items-center mb-4">
+                  <div class="calculation-results-tip-text calculation-results-tip-text3"></div>
+                  <div class="icon-tips payback_period_note">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                      <path d="M7.2 5.6H8.8V4H7.2M8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM8 0C6.94943 0 5.90914 0.206926 4.93853 0.608964C3.96793 1.011 3.08601 1.60028 2.34315 2.34315C0.842855 3.84344 0 5.87827 0 8C0 10.1217 0.842855 12.1566 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94943 16 8 16C10.1217 16 12.1566 15.1571 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 6.94943 15.7931 5.90914 15.391 4.93853C14.989 3.96793 14.3997 3.08601 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608964C10.0909 0.206926 9.05058 0 8 0ZM7.2 12H8.8V7.2H7.2V12Z" fill="#A9AAAC"/>
+                    </svg> 
+                    <div class="tips-content payback-period-note"></div>
+                  </div>
+                </div>
+                <div class="calculation-results-tip-num calculation-results-tip3-num font-semibold"></div>
+              </div>
+              <div class="calculation-results-line"></div>
+              <div class="calculation-results-tip">
+                <div class="clacuation-header-tit flex justify-start items-center mb-4">
+                  <div class="calculation-results-tip-text calculation-results-tip-text4"></div>
+                  <div class="icon-tips self_consumption_ratio_note">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                      <path d="M7.2 5.6H8.8V4H7.2M8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM8 0C6.94943 0 5.90914 0.206926 4.93853 0.608964C3.96793 1.011 3.08601 1.60028 2.34315 2.34315C0.842855 3.84344 0 5.87827 0 8C0 10.1217 0.842855 12.1566 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94943 16 8 16C10.1217 16 12.1566 15.1571 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 6.94943 15.7931 5.90914 15.391 4.93853C14.989 3.96793 14.3997 3.08601 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608964C10.0909 0.206926 9.05058 0 8 0ZM7.2 12H8.8V7.2H7.2V12Z" fill="#A9AAAC"/>
+                    </svg> 
+                    <div class="tips-content self-consumption-ratio-note"></div>
+                  </div>
+                </div>
+                <div class="calculation-results-tip-num calculation-results-tip4-num font-semibold"></div>
+              </div>
+              {%- if section.settings.is_open_solar_panels -%}
+              {% comment %} 仅“未安装太阳能板”结果使用；具体显隐由 JS 根据单选值控制 {% endcomment %}
+              <div class="calculation-results-line installable-solar-panel-result"></div>
+              <div class="calculation-results-tip installable-solar-panel-result">
+                <div class="clacuation-header-tit flex justify-start items-center mb-4">
+                  <div class="calculation-results-tip-text calculation-results-tip-text5"></div>
+                  <div class="icon-tips installable_solar_panel_count_note">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                      <path d="M7.2 5.6H8.8V4H7.2M8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4ZM8 0C6.94943 0 5.90914 0.206926 4.93853 0.608964C3.96793 1.011 3.08601 1.60028 2.34315 2.34315C0.842855 3.84344 0 5.87827 0 8C0 10.1217 0.842855 12.1566 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94943 16 8 16C10.1217 16 12.1566 15.1571 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 6.94943 15.7931 5.90914 15.391 4.93853C14.989 3.96793 14.3997 3.08601 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608964C10.0909 0.206926 9.05058 0 8 0ZM7.2 12H8.8V7.2H7.2V12Z" fill="#A9AAAC"/>
+                    </svg>
+                    <div class="tips-content installable-solar-panel-count-note"></div>
+                  </div>
+                </div>
+                <div class="calculation-results-tip-num calculation-results-tip5-num font-semibold"></div>
+              </div>
+              {%- endif -%}
+              <div class="calculation-results-line solar-selection-result-divider"></div>
+            </div>
+            {% if section.settings.is_popup_mode == true %}
+              <div class="calculation-results-infos-line solar-installed-only-result hidden lg:block"></div>
+            {% endif %}
+            {% comment %} 图表 {% endcomment %}
+            {% if section.settings.is_popup_mode != true %}
+            <div class="calculation-results-chart-region flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.home_chart_img,
+                  mb_img: section.settings.home_chart_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title calculation-chart-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+            </div>
+            {% endif %}
+            <div class="calculation-results-chart-region chat-box flex justify-center items-center {% if section.settings.is_popup_mode == true %}chat-popup-box{% endif %}">
+              {% comment %} 饼图 {% endcomment %}
+              <div class="chat-box-pie flex justify-center items-center">
+                <div class="calculation-chat">
+                  <svg class="big-chat" viewBox="0 0 220 220">
+                    <defs>
+                      <linearGradient id="bigChatGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#FD5000" />
+                        <stop offset="100%" stop-color="#FFD166" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="110" cy="110" r="100" fill="none" stroke="url(#bigChatGradient)" stroke-width="20"></circle>
+                  </svg>
+                  <svg class="small-chat" viewBox="0 0 220 220">
+                    <circle cx="110" cy="110" r="81" fill="none" stroke="#C6C7C8" stroke-width="16" stroke-dasharray="382 509" stroke-dashoffset="0"></circle>
+                  </svg>
+                  {%- render 'diff-end-img',
+                      picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10',
+                      pc_img: section.settings.chart_img,
+                      mb_img: section.settings.chart_img,
+                      class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                      pc_img_width: 40,
+                      mb_img_width: 24
+                  -%}
+                </div>
+                {% comment %} 图形文案解释 {% endcomment %}
+                <div class="chat-title-num flex flex-col justify-center items-start gap-y-4 lg:gap-y-5">
+                  <div>
+                    <div class="flex justify-start items-center mb-2">
+                      <span class="w-4 h-4 mr-2 rounded-full jackery-battery-icon"></span>
+                      <span class="chat-title-text text-xs lg:text-base font-semibold jackery-battery-text"></span>
+                    </div>
+                    <div class="chat-num font-semibold jackery-battery-num mb-2"></div>
+                    <div class="chat-title-desc text-xs lg:text-sm"></div>
+                  </div>
+                  <div class="chat-line"></div>
+                  <div>
+                    <div class="flex justify-start items-center mb-2">
+                      <span class="w-4 h-4 mr-2 rounded-full no-jackery-battery-icon"></span>
+                      <span class="chat-title-text text-xs lg:text-base font-semibold no-jackery-battery-text"></span>
+                    </div>
+                    <div class="chat-num font-semibold no-jackery-battery-num mb-2"></div>
+                    <div class="chat-title-desc text-xs lg:text-sm"></div>
+                  </div>
+                </div>
+              </div>
+              {% comment %} 柱状图 {% endcomment %}
+              <div class="bar-chart-box flex flex-col justify-center items-start gap-y-6">
+                <div>
+                  <div class="bar-chart-title text-base font-normal bar-sun-tit"></div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery jackery-sun"></div>
+                    <div class="bar-jackery-value text-sm jackery-sun-value"></div>
+                  </div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery bar-jackery-no no-jackery-sun"></div>
+                    <div class="bar-jackery-value bar-jackery-no-value text-sm no-jackery-sun-value"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="bar-chart-title text-base font-normal bar-photovoltaics-tit"></div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery jackery-photovoltaics"></div>
+                    <div class="bar-jackery-value text-sm jackery-photovoltaics-value"></div>
+                  </div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery bar-jackery-no no-jackery-photovoltaics"></div>
+                    <div class="bar-jackery-value bar-jackery-no-value text-sm no-jackery-photovoltaics-value"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="bar-chart-title text-base font-normal bar-home-tit"></div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery jackery-home"></div>
+                    <div class="bar-jackery-value text-sm jackery-home-value"></div>
+                  </div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery bar-jackery-no no-jackery-home"></div>
+                    <div class="bar-jackery-value bar-jackery-no-value text-sm no-jackery-home-value"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="bar-chart-title text-base font-normal bar-co2-tit"></div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery jackery-co2"></div>
+                    <div class="bar-jackery-value text-sm jackery-co2-value"></div>
+                  </div>
+                  <div class="flex justify-start items-center">
+                    <div class="bar-jackery bar-jackery-no no-jackery-co2"></div>
+                    <div class="bar-jackery-value bar-jackery-no-value text-sm no-jackery-co2-value"></div>
+                  </div>
+                </div>
+              </div>
+            </div> 
+          </div>
+
+          {% comment %} 推荐产品 {% endcomment %}
+          <div class="calculation-box-2 p-4 lg:p-8 bg-white mb-3 lg:mb-4">
+            <div class="flex justify-start items-center mb-4">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.recommend_product_img,
+                  mb_img: section.settings.recommend_product_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title calculation-product-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+            </div>
+            <div class="recommend-product-box flex mb-6 lg:mb-4">
+              {%- assign recommend_product_country = settings.shop_cr | default: localization.country.iso_code | default: 'US' | upcase -%}
+              <div
+                class="recommend-product-img"
+                style="background-color: {% if recommend_product_country == 'US' %}#FFFFFF{% else %}#F5F5F5{% endif %};"
+              >
+                <img class="recommend-product-image" src="" alt="" />
+              </div>
+              <div class="recommend-product-info">
+                <div class="recommend-product-subtitle text-xs lg:text-base font-semibold text-black"></div>
+                <div class="recommend-product-title font-semibold text-black mb-4 lg:mb-5"></div>
+                <div class="recommend-product-specs"></div>
+                <div class="recommend-product-price-box">
+                  <div class="recommend-product-price-label text-black text-xs lg:text-base font-semibold mb-2"></div>
+                  <div class="recommend-product-price-row mb-2">
+                    <span class="recommend-product-price text-black font-semibold mr-2"></span>
+                    <span class="recommend-product-original-price text-base lg:text-xl font-normal"></span>
+                  </div>
+                  <div class="recommend-product-price-tip text-xs lg:text-sm font-normal mb-4 lg:mb-6"></div>
+                </div>
+                <div class="recommend-product-actions">
+                  <button class="recommend-product-add-cart" type="button"></button>
+                  <a class="recommend-product-more" href="" target="_blank" aria-label="Learn more"></a>
+                </div>
+              </div>
+            </div>
+            {% if section.settings.recommend_product_note != blank%}
+              <p class="recommend-product-tips text-sm font-normal">{{ section.settings.recommend_product_note }}</p>
+            {% endif %}
+          </div>
+
+          {% comment %} 更多产品推荐 {% endcomment %}
+          <div class="p-4 lg:p-8 bg-white mb-3 lg:mb-4 more-product-section">
+            <div class="more-product-header flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.recommend_more_product_img,
+                  mb_img: section.settings.recommend_more_product_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title more-product-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+            </div>
+            <div class="more-product-box swiper">
+              <div class="swiper-wrapper more-product-wrapper"></div>
+            </div>
+          </div>
+
+          {%- if section.settings.is_open_solar_panels -%}
+          {% comment %} 太阳能板产品推荐（仅未安装太阳能板流程展示） {% endcomment %}
+          <div class="p-4 lg:p-8 bg-white mb-3 lg:mb-4 solar-panel-product-section" style="display: none;">
+            <div class="solar-panel-product-header flex justify-start items-center mb-6 lg:mb-8">
+              {%- render 'diff-end-img',
+                  picture_class: 'shrink-0 w-6 h-6 lg:w-10 lg:h-10 mr-2 lg:mr-4',
+                  pc_img: section.settings.solar_panels_product_img,
+                  mb_img: section.settings.solar_panels_product_img,
+                  class: 'w-6 h-6 lg:w-10 lg:h-10 object-cover shrink-0',
+                  pc_img_width: 40,
+                  mb_img_width: 24
+              -%}
+              <div class="home-energy-common-title solar-panel-product-title font-semibold text-base lg:text-2xl flex-1 min-w-0"></div>
+            </div>
+            <div class="more-product-box solar-panel-product-box swiper">
+              <div class="swiper-wrapper solar-panel-product-wrapper"></div>
+            </div>
+          </div>
+          {%- endif -%}
+
+          {% comment %} tips {% endcomment %} 
+          <div class="{% if section.settings.is_popup_mode == true%}terms-condition-popup{% endif %} my-6 lg:my-20">
+            <div class="terms-condition font-bold text-sm lg:text-xl mb-4">{{ section.settings.terms_condition_title }}</div>
+            <div class="terms-condition font-normal text-sm lg:text-base">{{ section.settings.terms_condition_content }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="home-energy-storage-section home-energy-btn-section w-full bg-white">
+        <div class="section-container home-energy-box-btn flex justify-center lg:justify-end items-center">
+          <div class="home-energy-btn textbase lg:text-2xl text-white font-semibold" role="button" tabindex="0"></div>
+          <div class="calculation-again-btn textbase lg:text-xl text-white font-semibold hidden" role="button" tabindex="0"></div>
+        </div>
+      </div>
+{%- if section.settings.is_popup_mode -%}
+    </div><!-- /.home-energy-popup-body -->
+  </div><!-- /.home-energy-popup-dialog -->
+</div><!-- /.home-energy-popup-modal -->
+{%- endif -%}
+<script defer>
+
+  // 折扣角标配置（来自 section settings）
+  const discountConfig = {
+    showDiscountTag: {{ section.settings.show_discount_tag }},
+    displayStyle: "{{ section.settings.discount_tag_display_style | default: 'amount' }}",
+    amountTemplate: "{{ section.settings.discount_amount_display_style | default: '() OFF' }}",
+    percentTemplate: "{{ section.settings.discount_percent_display_style | default: '()% OFF' }}"
+  };
+  const isSolarPanelsModuleEnabled = {{ section.settings.is_open_solar_panels | json }};
+  const isPopupMode = {{ section.settings.is_popup_mode | json }};
+
+  // 站点语言（来自 Shopify，未取到时回退到浏览器语言，再回退 en）
+  const siteLocale = "{{ shop.locale }}" || (navigator.language || 'en');
+  const siteCountry = String(window.pageInfo?.cr || "{{ localization.country.iso_code | default: '' }}").toUpperCase();
+  const numberLocale = {
+    GB: 'en-GB',
+    UK: 'en-GB',
+    US: 'en-US',
+    FR: 'fr-FR',
+    DE: 'de-DE',
+    NL: 'nl-NL'
+  }[siteCountry] || siteLocale;
+
+  // 按不同站点设置千分位和小数分隔符（法国千分位使用窄空格 U+202F）。
+  const formatLocalizedNumber = (v, options = {}) => {
+    const n = Number(v);
+    if (Number.isNaN(n)) return v;
+
+    return new Intl.NumberFormat(numberLocale, options).format(n);
+  };
+
+  // 按站点 locale 格式化数字（小数点/千分位符号随市场变化），decimals 指定小数位
+  const formatNumber = (v, decimals = 2) => {
+    return formatLocalizedNumber(v, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  };
+
+  // 千分位格式化（整数，跟随站点 locale，通用处理各市场分隔符）
+  const formatThousands = (v) => formatLocalizedNumber(Math.round(Number(v)));
+
+  // 统一格式化计算器中的金额：测试市场使用 Intl 同时控制数字和货币符号，
+  // 正式市场继续沿用 Shopify money_format，只替换其中的金额占位符。
+  const formatLocalizedMoney = (v, options = {}) => {
+    const n = Number(v);
+    if (Number.isNaN(n)) return '';
+
+    const cents = Math.round(n * 100);
+    const defaultDecimals = cents % 100 === 0 ? 0 : 2;
+    const localizedPrice = formatLocalizedNumber(n, {
+      minimumFractionDigits: options.minimumFractionDigits ?? defaultDecimals,
+      maximumFractionDigits: options.maximumFractionDigits ?? defaultDecimals
+    });
+    const moneyFormat = window?.pageInfo?.currency?.money_format || `${unitMoneyText || ''}{{amount}}`;
+
+    return moneyFormat.replace(/\{\{\s*\w+\s*\}\}/, localizedPrice);
+  };
+
+  // 文案配置（初始化接口赋值，供计算结果渲染等函数复用）
+  let pageCopyList = {};
+
+  const subTit = document?.querySelector('.home-energy-subTit');
+  const title = document?.querySelector('.home-energy-title');
+  const basicTitle = document?.querySelector('.home-energy-basic-title');
+  const basicLaebl_1 = document?.querySelector('.basic-zonnepanelen-label');
+  const basic_input1 = document.getElementById('basic-zonnepanelen');
+  const unitSunNum = document?.querySelector('.unit-sun-num');
+  const basicLaebl_2 = document?.querySelector('.basic-paneel-label');
+  const basic_input2 = document.getElementById('basic-paneel');
+  // Solar panel installation status starts with neither option selected.
+  const solarPanelsTitle = document?.querySelector('.home-energy-solar-panels-title')
+  const solarNotInstalledText = document?.querySelector('.solar-not-installed-text');
+  const solarInstalledText = document?.querySelector('.solar-installed-text');
+  // 安装太阳能板条件
+  const solarPanelsConditionTitle = document?.querySelector('.solar-panels-condition-title');
+  const pleaseProvince = document?.querySelector('.home-prvince-text');
+  const ratedPowerLabel = document?.querySelector('.rated-power-label');
+  const installedCapacity = document?.querySelector('.installed-capacity');
+  const nationalEstimates = document?.querySelector('.national-estimates');
+  const homeInfoTitle = document?.querySelector('.home-info-title');
+  const homeProvinceLabel = document?.querySelector('.home-province-label');
+  const homeNumLabel = document?.querySelector('.home-num-label');
+  const homeNumTips = document?.querySelector('.home-num-tips');
+  const unitYear = document?.querySelector('.unit-year');
+  const homeBuyElegyTitle = document?.querySelector('.home-buy-ele-title');
+  const buyElegyTitle = document?.querySelector('.buy-ele-title');
+  const homeExpectedElegyTitle = document?.querySelector('.home-expected-ele-title');
+  const expectedElegyTitle = document?.querySelector('.expected-ele-title');
+  const solarInstallAreaTitle = document?.querySelector('.solar-install-area-title');
+  const homeMaxPowerTitle = document?.querySelector('.home-max-power-title');
+  const resultsSubTit = document?.querySelector('.calculation-results-subTit');
+  const resultsTitle = document?.querySelector('.calculation-results-title'); 
+  const tipText_1 = document?.querySelector('.calculation-results-tip-text1')
+  const tipText_2 = document?.querySelector('.calculation-results-tip-text2')
+  const tipText_3 = document?.querySelector('.calculation-results-tip-text3')
+  const tipText_4 = document?.querySelector('.calculation-results-tip-text4')
+  const tipText_5 = document?.querySelector('.calculation-results-tip-text5')
+
+  const annualSavingsNote = document?.querySelector('.annual_savings_note')
+  const annualSavingsNoteTips = document?.querySelector('.annual-savings-note')
+  const annualPowerGenerationNote = document?.querySelector('.annual_power_generation_note')
+  const annualPowerGenerationNoteTip = document?.querySelector('.annual-power-generation-note')
+  const paybackPeriodNote = document?.querySelector('.payback_period_note')
+  const paybackPeriodNoteTip = document?.querySelector('.payback-period-note')
+  const selfConsumptionRatioNote = document?.querySelector('.self_consumption_ratio_note')
+  const selfConsumptionRatioNoteTip = document?.querySelector('.self-consumption-ratio-note')
+  const installableSolarPanelCountNote = document?.querySelector('.installable_solar_panel_count_note')
+  const installableSolarPanelCountNoteTip = document?.querySelector('.installable-solar-panel-count-note')
+
+  const chartTitle = document?.querySelector('.calculation-chart-title')
+  const batteryText = document?.querySelector('.jackery-battery-text')
+  const noBatteryText = document?.querySelector('.no-jackery-battery-text')
+  const productTitle = document?.querySelector('.calculation-product-title')
+  const moreProductHeader = document?.querySelector('.more-product-header ')
+  const productMoreTitle = document?.querySelector('.more-product-title')
+  const solarPanelProductTitle = document?.querySelector('.solar-panel-product-title')
+  const barSuntit = document?.querySelector('.bar-sun-tit')
+  const barPhotovoltaicsTit = document?.querySelector('.bar-photovoltaics-tit')
+  const barHomeTit = document?.querySelector('.bar-home-tit')
+  const barco2Tit = document?.querySelector('.bar-co2-tit')
+  const recommendProSubtitle = document?.querySelector('.recommend-product-subtitle')
+  const recommendProductPriceLabel = document?.querySelector('.recommend-product-price-label')
+  const recommendProductPriceTip = document?.querySelector('.recommend-product-price-tip')
+  const addCartBtn = document.querySelector('.recommend-product-add-cart');
+  const moreLink = document.querySelector('.recommend-product-more');
+  const homeEnergyBtn = document.querySelector('.home-energy-btn');
+  const calcAgainBtn = document.querySelector('.calculation-again-btn');
+  const moreProductWrapper = document.querySelector('.more-product-wrapper');
+  const solarPanelProductWrapper = document.querySelector('.solar-panel-product-wrapper');
+
+  // 三个推荐模块只在初始化时绑定一次，重新计算时仅更新商品数据和卡片内容。
+  addCartBtn?.addEventListener('click', handleRecommendAddCartClick);
+  moreLink?.addEventListener('click', handleRecommendMoreClick);
+  moreProductWrapper?.addEventListener('click', handleMoreProductsClick);
+  solarPanelProductWrapper?.addEventListener('click', handleSolarPanelProductsClick);
+
+  // 保留现有点击逻辑，为使用 div 模拟的按钮补充 Enter/Space 键盘触发。
+  document.addEventListener('keydown', function (event) {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest(
+      '.home-energy-btn, .calculation-again-btn, .home-energy-share, .more-product-add-cart'
+    );
+    if (!control || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    control.click();
+  });
+
+
+  // 单位 年
+  let unitYearText = ''
+  // 单位 金额
+  let unitMoneyText = ''
+  // 单位 面积
+  let unitSquareMeterText = ''
+  // 单位 功率
+  let unitPowerText = ''
+  // 校验提示
+  let checkTips = ''
+  // 未选择「是否已装太阳能」时的提示
+  let solarInstalledTip = ''
+  // 接口提示报错
+  let apiTips = ''
+  // 不适用
+  let calculationError = ''
+  // 版本号
+  let calculationVrsion = 'V1.0'
+  
+  // 当前装机光伏总容量
+  let installedPvCapacity = 0
+  // 单块太阳能板安装面积
+  let solarPanelInstallArea = 0
+  // 单块太阳能板额定功率（W）
+  let solarPanelDefaultPower = 0
+
+  // 家庭人数 （人均用电量）
+  let familyList = []
+  const peopleSelect = document.getElementById('home-num');
+  const ratedPowerInput = document.getElementById('rated-power');
+  // 禁用在输入框上滚动鼠标滚轮改变数值（避免滑动页面时误改）
+  ratedPowerInput.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+  // 实时限制上界，失焦时完整校正到 [min, max]
+  ratedPowerInput.addEventListener('input', () => clampOnInput(ratedPowerInput));
+  ratedPowerInput.addEventListener('blur', function () {
+    clampInput(this);
+  });
+  peopleSelect.addEventListener('change', updateRatedPowerByPeople);
+
+  // 省份数据
+  let provinceDataList = []
+  const provinceSelect = document.getElementById('home-province');
+  const provinceSelectBox = document.querySelector('.home-custom-select[data-target="home-province"]');
+  const provinceSelectTrigger = provinceSelectBox?.querySelector('.home-custom-select-trigger');
+
+  function clearProvinceError() {
+    provinceSelectBox?.classList.remove('province-error');
+    provinceSelectTrigger?.removeAttribute('aria-invalid');
+  }
+
+  function showProvinceError() {
+    if (!provinceSelectBox) return;
+
+    provinceSelectBox.classList.add('province-error');
+    provinceSelectTrigger?.setAttribute('aria-invalid', 'true');
+    provinceSelectBox.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'center'
+    });
+
+    // preventScroll 避免 focus 覆盖上面的居中锚定位置。
+    requestAnimationFrame(() => provinceSelectTrigger?.focus({ preventScroll: true }));
+  }
+
+  provinceSelect.addEventListener('change', updateShortwaveRadiationAvg);
+  provinceSelect.addEventListener('change', clearProvinceError);
+  // 家庭年度光伏发电量
+  let pvGenAnnual = 0
+  // 日照系数
+  let sunlightCoefficient = 0
+  // 每 kWp 年发电量
+  let ysolar = 0
+  
+  // 购电价格
+  const buyRange = document.getElementById('buy-ele-volume');
+  // 购电价格默认值（防止默认不打开）
+  let buyPricreDefault = 0
+  const buyRangeNum = document.querySelector('.buy-ele-range-num');
+  // 滑动购电价格更新值
+  buyRange.addEventListener('input', function () {
+    buyRangeNum.textContent = formatLocalizedMoney(this.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+    buyPricreDefault = this.value
+    updateRangeProgress(this);
+  });
+
+  // 上网价格
+  const expectedRange = document.getElementById('expected-ele-volume');
+  let expectedPricreDefault = 0
+  const expectedRangeNum = document?.querySelector('.expected-ele-range-num');
+  // 滑动上网价格更新值
+  expectedRange.addEventListener('input', function () {
+    expectedRangeNum.textContent = formatLocalizedMoney(this.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+    expectedPricreDefault = this.value
+    updateRangeProgress(this);
+  });
+
+  // 可安装太阳能板的面积
+  const solarAreaRange = document.getElementById('solar-install-area-volume');
+  // 默认值（防止接口未初始化）
+  let solarAreaDefault = 0
+  const solarAreaRangeNum = document?.querySelector('.solar-install-area-range-num');
+  if (solarAreaRange) {
+    solarAreaRange.addEventListener('input', function () {
+      if (solarAreaRangeNum) solarAreaRangeNum.textContent = formatNumber(this.value, 0) + (unitSquareMeterText ? ' ' + unitSquareMeterText : '');
+      solarAreaDefault = this.value
+      updateRangeProgress(this);
+      if (isSolarNotInstalledMode()) updateShortwaveRadiationAvg();
+    });
+  }
+
+  // 家庭最大功率电器
+  const homeMaxPowerRange = document.getElementById('home-max-power-volume');
+  let homeMaxPowerDefault = 0
+  const homeMaxPowerRangeNum = document?.querySelector('.home-max-power-range-num');
+  if (homeMaxPowerRange) {
+    homeMaxPowerRange.addEventListener('input', function () {
+      if (homeMaxPowerRangeNum) homeMaxPowerRangeNum.textContent = formatNumber(this.value, 0) + (unitPowerText ? ' ' + unitPowerText : '');
+      homeMaxPowerDefault = this.value
+      updateRangeProgress(this);
+    });
+  }
+
+  // 是否已装太阳能板：切换「太阳能板安装条件」模块显隐
+  const solarInstallRadios = document.querySelectorAll('input[name="is-install-solar-panels-{{ section.id }}"]');
+  const solarInstallGroup = solarInstallRadios[0]?.closest('.home-energy-install-solar');
+  const solarConditionBox = document.querySelector('.solar-panels-condition-box');
+  const homeEnergyBasicBox = document.querySelector('.home-energy-basic-box');
+  // 只有模块已开启且用户明确选择 not_installed，才进入新增流程。
+  // 未开启模块或选择 installed 都返回 false，以保证继续使用原计算及推荐逻辑。
+  function isSolarNotInstalledMode() {
+    if (!isSolarPanelsModuleEnabled) return false;
+    const selected = document.querySelector('input[name="is-install-solar-panels-{{ section.id }}"]:checked');
+    return selected?.value === 'not_installed';
+  }
+  function toggleSolarCondition() {
+    const solarNotInstalled = isSolarNotInstalledMode();
+    if (solarConditionBox) solarConditionBox.style.display = solarNotInstalled ? '' : 'none';
+    if (homeEnergyBasicBox) homeEnergyBasicBox.style.display = solarNotInstalled ? 'none' : '';
+    updateShortwaveRadiationAvg();
+  }
+  solarInstallRadios.forEach(radio => {
+    radio.addEventListener('change', toggleSolarCondition);
+  });
+  toggleSolarCondition();
+
+  // Edirect = Min(家庭年度光伏发电量 × 无电池直接自用率, 家庭年度用电量） 也叫（直接使用的太阳能, 无电池年太阳能利用量）
+  let edirect = 0
+  //  年太阳能利用量 = Min(家庭年度光伏发电量 × 含电池目标自消费率, 家庭年度用电量)
+  let esolarUsedWithBattery = 0
+  // EbatteryOut =  EsolarUsedWithBattery − edirect 也叫（经过电池后使用的太阳能） 
+  let ebatteryOut = 0
+  // 含电池目标自消费率
+  let targetSelfConsumptionRate = 0
+  // 无电池直接自用率
+  let directSelfUseRate = 0
+  // 电池年度节省 = 家庭年用电量 × 购电价格 + 送回电网的太阳能 × 2027年上网价格
+  let annualBatterySavings = 0
+  // 售回电网电量 = 年光伏发电量Epv — 直接自用Edirect
+  let batteryInvestmentRecoveryPeriod = 0
+  // 无电池年度节省 = 直接自用光伏电量(edirect) × 购电价 + 售回电网电量 × 上网电价
+  let annualNoBatterySavings = 0
+  // 电池往返效率
+  let batteryEfficiency = 0
+  // 返回的太阳能
+  let returnSolar = 0
+  // 二氧化碳排放系数
+  let co2Emission = 0
+  // 年度等效满循环
+  let annualEquivalentFullCycle = 0
+  // 推荐容量
+  let targetBatteryCapacity = 0 
+  // 电池投资回收期
+  let yearBettery = 0
+
+  const baseUrl = window.pageInfo?.api || '';
+  const url = `${baseUrl}/osconsumerapi/v1/app-calc-config/config?cr=${window.pageInfo?.cr}`;
+
+  fetch(url, { method: 'GET', credentials: 'include' }).then(response => response.json()).then(data => {
+
+    if (data && data.code === 200 ) {
+      
+      const responseData = data && data.data ? data.data : {};
+      // 基础数据
+      const homeStorageBasic = responseData.homeStorageProfit
+      // 省份
+      provinceDataList = responseData.provinceList
+      // 人数
+      const familyBaseListData = responseData.familyBaseList
+      // 文案处理
+      pageCopyList = (Array.isArray(responseData.pageTextList) ? responseData.pageTextList : []).reduce((acc, item) => {
+        acc[item.textKey] = item.textValue;
+        return acc;
+      }, {});
+
+      unitYearText =  pageCopyList['unitYear']
+      unitMoneyText = pageCopyList['unitMoney']
+      unitSquareMeterText = pageCopyList['unitSquareMeter'] || ''
+      unitPowerText = 'W'
+      checkTips = pageCopyList['formSubmitTips']
+      solarInstalledTip = pageCopyList['solarInstalledTip']
+      apiTips = pageCopyList['netErrors']
+      calculationError = pageCopyList['calculationErrorTip']
+      calculationVrsion = pageCopyList['calculationVrsion']
+
+      subTit && (subTit.textContent = pageCopyList['heroTitle'])
+      title && (title.textContent = pageCopyList['heroSubtitle'])
+      basicTitle && (basicTitle.textContent = pageCopyList['homeSunTitle'])
+      basicLaebl_1 && (basicLaebl_1.textContent = pageCopyList['solarPanelsLabel'])
+      unitSunNum && (unitSunNum.textContent = pageCopyList['unitSunNum'])
+      basicLaebl_2 && (basicLaebl_2.textContent = pageCopyList['solarPanelsPowerLabel'])
+      // 是否已装太阳能板选项文案
+      solarPanelsTitle && (solarPanelsTitle.textContent = pageCopyList['solarInstalledTitle'])
+      solarNotInstalledText && (solarNotInstalledText.textContent = pageCopyList['solarNotInstalled'])
+      solarInstalledText && (solarInstalledText.textContent = pageCopyList['solarInstalled'])
+      // 太阳能板安装文案
+      solarPanelsConditionTitle && (solarPanelsConditionTitle.textContent = pageCopyList['solarInstallationConditions'])
+      // 太阳能板安装条件 - 滑动条标题
+      solarInstallAreaTitle && (solarInstallAreaTitle.textContent = pageCopyList['availableSolarInstallationArea'])
+      homeMaxPowerTitle && (homeMaxPowerTitle.textContent = pageCopyList['homeMaxPowerAppliance'])
+
+      pleaseProvince && (pleaseProvince.textContent = pageCopyList['defaultProvinceTips'])
+      ratedPowerLabel && (ratedPowerLabel.textContent = pageCopyList['ratedPowerLabel'])
+      installedCapacity && (installedCapacity.textContent = pageCopyList['totalPvCapacityLabel'])
+      nationalEstimates && (nationalEstimates.textContent = pageCopyList['nationalGenerationEstimateLabel'])
+      homeInfoTitle && (homeInfoTitle.textContent = pageCopyList['locationTitle'])
+      homeProvinceLabel && (homeProvinceLabel.textContent = pageCopyList['provinceLabel'])
+      homeNumLabel && (homeNumLabel.textContent = pageCopyList['peopleNumLabel'])
+      homeNumTips && (homeNumTips.textContent = pageCopyList['ratedPowerTip'])
+      unitYear && (unitYear.textContent = "kWh/" + unitYearText)
+      homeBuyElegyTitle && (homeBuyElegyTitle.textContent = pageCopyList['electricityBillTitle'])
+      buyElegyTitle && (buyElegyTitle.textContent = pageCopyList['gridPurchasePriceLabel'])
+      homeExpectedElegyTitle && (homeExpectedElegyTitle.textContent = pageCopyList['feedInTariffTitle'])
+      expectedElegyTitle && (expectedElegyTitle.textContent = pageCopyList['feedInTariffLabel'])
+      resultsSubTit && (resultsSubTit.textContent = pageCopyList['resultBadge'])
+      tipText_1 && (tipText_1.textContent = pageCopyList['annualSavings'])
+      tipText_2 && (tipText_2.textContent = pageCopyList['localAnnualGeneration'])
+      tipText_3 && (tipText_3.textContent = pageCopyList['batteryPaybackPeriod'])
+      tipText_4 && (tipText_4.textContent = pageCopyList['selfConsumptionRatio'])
+      tipText_5 && (tipText_5.textContent = pageCopyList['installableSolarPanelCount'])
+
+      if( pageCopyList['annualSavingTip'] != '' ) {
+        annualSavingsNoteTips && (annualSavingsNoteTips.textContent = pageCopyList['annualSavingTip'])
+      }else{
+        annualSavingsNote.style.display = 'none'
+      }
+
+      if( pageCopyList['localAnnualGenerationTip'] != '' ) {
+        annualPowerGenerationNoteTip && (annualPowerGenerationNoteTip.textContent = pageCopyList['localAnnualGenerationTip'])
+      }else{
+        annualPowerGenerationNote.style.display = 'none'
+      }
+
+      if( pageCopyList['batteryPaybackPeriodTip'] != '' ) {
+        paybackPeriodNoteTip && (paybackPeriodNoteTip.textContent = pageCopyList['batteryPaybackPeriodTip'])
+      }else{
+        paybackPeriodNote.style.display = 'none'
+      }
+
+      if( pageCopyList['selfConsumptionRatioTip'] != '' ) {
+        selfConsumptionRatioNoteTip && (selfConsumptionRatioNoteTip.textContent = pageCopyList['selfConsumptionRatioTip'])
+      }else{
+        selfConsumptionRatioNote.style.display = 'none'
+      }
+
+      if (pageCopyList['installableSolarPanelCountTip']) {
+        installableSolarPanelCountNoteTip && (installableSolarPanelCountNoteTip.textContent = pageCopyList['installableSolarPanelCountTip'])
+      } else if (installableSolarPanelCountNote) {
+        installableSolarPanelCountNote.style.display = 'none'
+      }
+
+      chartTitle && (chartTitle.textContent = pageCopyList['personalizedResults'])
+      batteryText && (batteryText.textContent = pageCopyList['jackeryBatterySolution'])
+      noBatteryText && (noBatteryText.textContent = pageCopyList['solarWithoutBattery'])
+      recommendProSubtitle && (recommendProSubtitle.textContent = pageCopyList['recommendProSubtitle'])
+      recommendProductPriceLabel && (recommendProductPriceLabel.textContent = pageCopyList['referenceInvestment'])
+      recommendProductPriceTip && (recommendProductPriceTip.textContent = pageCopyList['taxIncludedPromoPrice'])
+      addCartBtn && (addCartBtn.textContent = pageCopyList['addCart'])
+      moreLink && (moreLink.textContent = pageCopyList['learMoare'])
+      homeEnergyBtn && (homeEnergyBtn.textContent = pageCopyList['viewCalculationResults'])
+      calcAgainBtn && (calcAgainBtn.textContent = pageCopyList['recalculate'])
+
+      const text = pageCopyList['totalAnnualSavings'];
+      for (const el of document.querySelectorAll('.chat-title-desc')) {
+        el.textContent = text;
+      }
+      productTitle && (productTitle.textContent = pageCopyList['recommendedMatch'])
+
+      if( pageCopyList['moreProducts'] != '' ){
+        productMoreTitle && (productMoreTitle.textContent = pageCopyList['moreProducts'])
+      }else{
+        moreProductHeader.style.display = 'none'
+      }
+      solarPanelProductTitle && (solarPanelProductTitle.textContent = pageCopyList['solarPanelProductRecommendation'] || '')
+
+      barSuntit && (barSuntit.textContent = pageCopyList['annualSolarUsage'])
+      barPhotovoltaicsTit && (barPhotovoltaicsTit.textContent = pageCopyList['pvSelfConsumptionRate'])
+      barHomeTit && (barHomeTit.textContent = pageCopyList['homeEnergyIndependence'])
+      barco2Tit && (barco2Tit.textContent = pageCopyList['co2Reduction'])
+
+      // 太阳能板数量，面板容量
+      // 默认值
+      basic_input1.value = homeStorageBasic.defaultSolarNum;
+      basic_input2.value = homeStorageBasic.defaultPvCapacity;
+      // 上下限
+      basic_input1.min = homeStorageBasic.solarNumMin;
+      basic_input1.max = homeStorageBasic.solarNumMax; 
+      basic_input2.min = homeStorageBasic.pvCapacityMin;
+      basic_input2.max = homeStorageBasic.pvCapacityMax;
+
+      // 禁用在输入框上滚动鼠标滚轮改变数值（避免滑动页面时误改）
+      [basic_input1, basic_input2].forEach(input => {
+        input.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+      });
+      // 总光伏装机容量/全国初步估算
+      const installedCapacityValue = document?.querySelector('.installed-capacity-num')
+      const nationalEstimatesValue = document?.querySelector('.national-estimates-num')
+      // 发电量基准值
+      const benchmarkValue = homeStorageBasic.nationwideAnnualGenBenchmarkPerInstallUnit
+
+      // 初始化计算
+      updateCapacity(basic_input1, basic_input2, installedCapacityValue, nationalEstimatesValue, benchmarkValue);
+
+      // 实时更新
+      basic_input1.addEventListener('input', () => {
+        clampOnInput(basic_input1);
+        updateCapacity(basic_input1, basic_input2, installedCapacityValue, nationalEstimatesValue, benchmarkValue);
+      });
+      basic_input2.addEventListener('input', () => {
+        clampOnInput(basic_input2);
+        updateCapacity(basic_input1, basic_input2, installedCapacityValue, nationalEstimatesValue, benchmarkValue);
+      });
+      // 失去焦点校正 + 再计算
+      basic_input1.addEventListener('blur', function () {
+        clampInput(this);
+        updateCapacity(basic_input1, basic_input2, installedCapacityValue, nationalEstimatesValue, benchmarkValue);
+      });
+      basic_input2.addEventListener('blur', function () {
+        clampInput(this);
+        updateCapacity(basic_input1, basic_input2, installedCapacityValue, nationalEstimatesValue, benchmarkValue);
+      });
+
+      // 当前装机光伏总容量（最多 3 位小数，整数不补零，跟随站点小数点符号）
+      installedPvCapacity = basic_input1.value * basic_input2.value / 1000
+      installedCapacityValue.textContent = formatLocalizedNumber(installedPvCapacity, { maximumFractionDigits: 3 }) + 'kWp';
+      nationalEstimatesValue.textContent = formatThousands(Math.ceil(installedPvCapacity * benchmarkValue)) + 'kWh/' + unitYearText;
+
+
+      // 省份
+      provinceSelect.innerHTML = `<option value="" disabled selected>${pageCopyList['defaultProvinceTips']}</option>` + provinceDataList.map(item =>
+        `<option value="${item.provinceId}" data-shortwave="${item.shortwaveRadiationAvg ?? ''}">${item.areaName}</option>`
+      ).join('')
+      // 日照系数
+      sunlightCoefficient = homeStorageBasic.comprehensivePerformanceRatio
+
+      // 人数
+      const familyList = (familyBaseListData || []).filter(item => item.isAvailable === 1);
+      peopleSelect.innerHTML = `${familyList.map(item => {
+          const text = item.peopleNum === 5 ? '5+' : item.peopleNum;
+          return `<option value="${item.peopleNum}" data-power="${item.defaultYearPowerConsumption ?? ''}">${text}</option>`;
+        }).join('')}
+      `;
+      const defaultFamily = familyList.find(item => Number(item.isDefault) === 1);
+      peopleSelect.value = defaultFamily?.peopleNum ?? (familyList.some(item => item.peopleNum === 3) ? '3' : (familyList[0]?.peopleNum || ''));
+      updateRatedPowerByPeople();
+      initCustomSelect(provinceSelect, '.home-custom-select[data-target="home-province"]');
+      initCustomSelect(peopleSelect, '.home-custom-select[data-target="home-num"]');
+      
+      // 从电网购买电力信息
+      const buyMinEl = document.querySelector('.buy-ele-min');
+      const buyMaxEl = document.querySelector('.buy-ele-max');
+
+      const buyElegyDefault = homeStorageBasic.gridPurchasePowerDefault
+      const buyElegyMin = homeStorageBasic.gridPurchasePowerMin
+      const buyElegyMax = homeStorageBasic.gridPurchasePowerMax
+
+      buyRange.min = buyElegyMin;
+      buyRange.max = buyElegyMax;
+      buyRange.value = buyPricreDefault = buyElegyDefault;
+      buyRange.step = '0.01';
+
+      buyRangeNum.textContent = formatLocalizedMoney(buyElegyDefault, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+      buyMinEl.textContent = formatLocalizedMoney(buyElegyMin, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+      buyMaxEl.textContent = formatLocalizedMoney(buyElegyMax, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+
+      updateRangeProgress(buyRange);
+
+      // 预计上网电价信息
+      const expectedMinEl = document?.querySelector('.expected-ele-min');
+      const expectedMaxEl = document?.querySelector('.expected-ele-max');
+
+      const expectedElegyDefault = homeStorageBasic.expectedFeedinPriceDefault
+      const expectedElegyMin = homeStorageBasic.expectedFeedinPriceMin
+      const expectedElegyMax = homeStorageBasic.expectedFeedinPriceMax
+
+      expectedRange.min = expectedElegyMin;
+      expectedRange.max = expectedElegyMax;
+      expectedRange.value = expectedPricreDefault = expectedElegyDefault;
+      expectedRange.step = '0.01';
+
+      expectedRangeNum.textContent = formatLocalizedMoney(expectedElegyDefault, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+      expectedMinEl.textContent = formatLocalizedMoney(expectedElegyMin, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+      expectedMaxEl.textContent = formatLocalizedMoney(expectedElegyMax, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '/kWh';
+      updateRangeProgress(expectedRange);
+
+      // 预计上网电价模块显隐：基础数据 expectedFeedinPriceStatus 为 1 时显示
+      const expectedEleBox = document.querySelector('.expected-ele-box');
+      if (expectedEleBox) {
+        expectedEleBox.style.display = (Number(homeStorageBasic.expectedFeedinPriceStatus) === 1) ? '' : 'none';
+      }
+      const buyEleBox = document.querySelector('.buy-ele-box');
+      if (buyEleBox) {
+        buyEleBox.classList.toggle('home-popup-switch', isPopupMode && Number(homeStorageBasic.expectedFeedinPriceStatus) === 0);
+      }
+
+      // 可安装太阳能板的面积
+      const solarAreaMinEl = document.querySelector('.solar-install-area-min');
+      const solarAreaMaxEl = document.querySelector('.solar-install-area-max');
+
+      const solarAreaDefaultVal = homeStorageBasic.defaultInstallableSolarNum;
+      const solarAreaMin = homeStorageBasic.solarPanelSiteAreaMin;
+      const solarAreaMax = homeStorageBasic.solarPanelSiteAreaMax;
+      solarPanelInstallArea = Number(homeStorageBasic.solarPanelInstallArea) || 0;
+      solarPanelDefaultPower = Number(homeStorageBasic.solarPanelDefaultPower) || 0;
+
+      if (solarAreaRange) {
+        solarAreaRange.min = solarAreaMin;
+        solarAreaRange.max = solarAreaMax;
+        solarAreaRange.value = solarAreaDefault = solarAreaDefaultVal;
+        solarAreaRange.step = '1';
+
+        if (solarAreaRangeNum) solarAreaRangeNum.textContent = formatNumber(solarAreaDefaultVal, 0) + (unitSquareMeterText ? ' ' + unitSquareMeterText : '');
+        if (solarAreaMinEl) solarAreaMinEl.textContent = formatNumber(solarAreaMin, 0) + (unitSquareMeterText ? ' ' + unitSquareMeterText : '');
+        if (solarAreaMaxEl) solarAreaMaxEl.textContent = formatNumber(solarAreaMax, 0) + (unitSquareMeterText ? ' ' + unitSquareMeterText : '');
+        updateRangeProgress(solarAreaRange);
+      }
+
+      // 家庭最大功率电器
+      const homeMaxPowerMinEl = document.querySelector('.home-max-power-min');
+      const homeMaxPowerMaxEl = document.querySelector('.home-max-power-max');
+
+      const homeMaxPowerDefaultVal = homeStorageBasic.defaultHomeElectricalPower;
+      const homeMaxPowerMin = homeStorageBasic.minHomeElectricalPower;
+      const homeMaxPowerMax = homeStorageBasic.maxHomeElectricalPower;
+
+      if (homeMaxPowerRange) {
+        homeMaxPowerRange.min = homeMaxPowerMin;
+        homeMaxPowerRange.max = homeMaxPowerMax;
+        homeMaxPowerRange.value = homeMaxPowerDefault = homeMaxPowerDefaultVal;
+
+        if (homeMaxPowerRangeNum) homeMaxPowerRangeNum.textContent = formatNumber(homeMaxPowerDefaultVal, 0) + (unitPowerText ? ' ' + unitPowerText : '');
+        if (homeMaxPowerMinEl) homeMaxPowerMinEl.textContent = formatNumber(homeMaxPowerMin, 0) + (unitPowerText ? ' ' + unitPowerText : '');
+        if (homeMaxPowerMaxEl) homeMaxPowerMaxEl.textContent = formatNumber(homeMaxPowerMax, 0) + (unitPowerText ? ' ' + unitPowerText : '');
+        updateRangeProgress(homeMaxPowerRange);
+      }
+
+
+      // 购买电力/预计上网 switch
+      bindSwitchToggle('buy-ele-switch', 'buy-ele-flag');
+      bindSwitchToggle('expected-ele-switch', 'expected-ele-flag');
+
+      // 含电池目标自消费率
+      targetSelfConsumptionRate = homeStorageBasic.withBatteryTargetSelfConsumeRate
+      // 无电池直接自用率
+      directSelfUseRate = homeStorageBasic.noBatterySelfUseRate
+      // 电池往返效率
+      batteryEfficiency = homeStorageBasic.batteryRoundTripEfficiency
+      // 二氧化碳排放系数
+      co2Emission = homeStorageBasic.co2EmissionReductionFactor
+      // 每年等效循环次数
+      annualEquivalentFullCycle = homeStorageBasic.yearEquivalentFullCycle
+    }
+  }).catch(error => {
+
+  });
+
+
+  // 通用函数：失去焦点时校正数值
+  function clampInput(input) {
+    const min = Number(input.min);
+    const max = Number(input.max);
+    let value = input.value.trim();
+
+    // 没输入内容 → 设为最小值
+    if (value === '' || isNaN(value)) {
+      input.value = min;
+      return;
+    }
+
+    value = Number(value);
+    // 小于最小值 → 设为最小值
+    if (value < min) input.value = min;
+    // 大于最大值 → 设为最大值
+    else if (value > max) input.value = max;
+    // 正常范围内保持原值
+    else input.value = value;
+  }
+
+  // 输入时实时限制：仅拦截超过最大值，不强制填最小值（避免删数字/改小数时被强制改回 min）
+  function clampOnInput(input) {
+    const max = Number(input.max);
+    const value = Number(input.value);
+    if (!isNaN(value) && value > max) input.value = max;
+  }
+
+  // 计算装机容量和全国估算
+  function updateCapacity(input1, input2, installedEl, nationalEl, benchmark) {
+    const num = Number(input1.value) || 0;
+    const capacity = Number(input2.value) || 0;
+    const total = num * capacity / 1000;
+
+    installedPvCapacity = total;
+    installedEl.textContent = formatLocalizedNumber(total, { maximumFractionDigits: 3 }) + ' kWp';
+    nationalEl.textContent = formatThousands(Math.ceil(total * benchmark)) + ' kWh/' + unitYearText;
+
+    // 重新计算的时候 更新pvGenAnnual
+    updateShortwaveRadiationAvg()
+  }
+
+  // 选择省份时保存当前省份的短波辐射值
+  function updateShortwaveRadiationAvg() {
+    if (!provinceSelect.value) return;
+    const selectedOption = provinceSelect.options[provinceSelect.selectedIndex];
+    const shortwaveRadiationAvg = selectedOption.getAttribute('data-shortwave');
+    ysolar = shortwaveRadiationAvg / 3.6 * sunlightCoefficient * 365.25;
+
+    if (isSolarNotInstalledMode()) {
+      installedPvCapacity = getInstallablePanelCount() * solarPanelDefaultPower / 1000;
+    } else {
+      installedPvCapacity = (Number(basic_input1.value) || 0) * (Number(basic_input2.value) || 0) / 1000;
+    }
+    pvGenAnnual = Math.ceil(installedPvCapacity * ysolar);
+  }
+
+  function getInstallablePanelCount() {
+    const installableArea = Number(solarAreaRange?.value ?? solarAreaDefault) || 0;
+    return solarPanelInstallArea > 0 ? Math.floor(installableArea / solarPanelInstallArea) : 0;
+  }
+
+  // 选择人数时带出对应家庭年用电量
+  function updateRatedPowerByPeople() {
+    const selectedOption = peopleSelect.options[peopleSelect.selectedIndex];
+    ratedPowerInput.value = selectedOption.getAttribute('data-power');
+  }
+
+  // 自定义下拉：让原生 select 视觉隐藏，用自定义 UI 覆盖，点击项时同步原生 select 值并触发 change
+  function initCustomSelect(nativeSelect, wrapperSelector) {
+    const wrapper = document.querySelector(wrapperSelector);
+    if (!wrapper || !nativeSelect) return;
+    const trigger = wrapper.querySelector('.home-custom-select-trigger');
+    const textEl = wrapper.querySelector('.home-custom-select-text');
+    const listEl = wrapper.querySelector('.home-custom-select-list');
+    if (!trigger || !textEl || !listEl) return;
+
+    function setOpen(isOpen) {
+      wrapper.classList.toggle('open', isOpen);
+      trigger.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function selectOption(optionEl) {
+      if (!optionEl) return;
+      nativeSelect.value = optionEl.dataset.value;
+      nativeSelect.dispatchEvent(new Event('change'));
+      syncFromNative();
+      setOpen(false);
+    }
+
+    function syncFromNative() {
+      const selected = nativeSelect.options[nativeSelect.selectedIndex];
+      if (selected) {
+        textEl.textContent = selected.textContent;
+        textEl.classList.remove('placeholder');
+      } else {
+        textEl.textContent = trigger.getAttribute('data-placeholder') || '请选择';
+        textEl.classList.add('placeholder');
+      }
+      listEl.querySelectorAll('li').forEach(li => {
+        const isSelected = li.dataset.value === nativeSelect.value;
+        li.classList.toggle('selected', isSelected);
+        li.setAttribute('aria-selected', String(isSelected));
+      });
+    }
+
+    function renderList() {
+      listEl.innerHTML = Array.from(nativeSelect.options).map(opt => {
+        if (!opt.value) return '';
+        return `<li role="option" tabindex="-1" data-value="${opt.value}" aria-selected="false">${opt.textContent}</li>`;
+      }).join('');
+      listEl.querySelectorAll('li').forEach(li => {
+        li.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectOption(li);
+        });
+        li.addEventListener('keydown', function (e) {
+          const options = Array.from(listEl.querySelectorAll('[role="option"]'));
+          const index = options.indexOf(li);
+          let nextOption = null;
+
+          if (e.key === 'ArrowDown') nextOption = options[(index + 1) % options.length];
+          if (e.key === 'ArrowUp') nextOption = options[(index - 1 + options.length) % options.length];
+          if (e.key === 'Home') nextOption = options[0];
+          if (e.key === 'End') nextOption = options[options.length - 1];
+
+          if (nextOption) {
+            e.preventDefault();
+            nextOption.focus();
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectOption(li);
+            trigger.focus();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setOpen(false);
+            trigger.focus();
+          }
+        });
+      });
+    }
+
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const isOpen = wrapper.classList.contains('open');
+      document.querySelectorAll('.home-custom-select.open').forEach(el => {
+        el.classList.remove('open');
+        el.querySelector('.home-custom-select-trigger')?.setAttribute('aria-expanded', 'false');
+      });
+      setOpen(!isOpen);
+    });
+
+    trigger.addEventListener('keydown', function (e) {
+      if (!['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      setOpen(true);
+      const options = Array.from(listEl.querySelectorAll('[role="option"]'));
+      const selected = options.find(option => option.getAttribute('aria-selected') === 'true');
+      const target = e.key === 'ArrowUp' ? options[options.length - 1] : (selected || options[0]);
+      target?.focus();
+    });
+
+    document.addEventListener('click', function () {
+      setOpen(false);
+    });
+
+    trigger.setAttribute('data-placeholder', textEl.textContent);
+    const labelId = (trigger.getAttribute('aria-labelledby') || '').split(' ')[0];
+    const visualLabel = labelId ? document.getElementById(labelId) : null;
+    visualLabel?.addEventListener('click', function (event) {
+      event.preventDefault();
+      trigger.focus();
+    });
+    renderList();
+    syncFromNative();
+  }
+
+  // 图表信息
+
+  // 年度节省 = 家庭年用电量 × 购电价格 + 送回电网的太阳能 × 2027年上网价格      向上取整
+  const resultsTip1Num = document.querySelector('.calculation-results-tip1-num')
+  // 年度发电 = Ppv × Ysolar = 光伏装机容量 * 每 kWp 年发电量                    向上取整
+  const resultsTip2Num = document.querySelector('.calculation-results-tip2-num')
+  // 自消费比例 =（直接使用的太阳能 + 经过电池后使用的太阳能）÷ 年度太阳能发电量 × 100%
+  const resultsTip4Num = document.querySelector('.calculation-results-tip4-num')
+  // Jackery 电池方案 向上取整
+  const batteryNum = document.querySelector('.jackery-battery-num')   
+  // 不含电池的方案
+  const noBatteryNum = document.querySelector('.no-jackery-battery-num')
+  // 年太阳能利用量 (esolarUsedWithBattery)  向上取整
+  const sunValue = document.querySelector('.jackery-sun-value')
+  // 无电池年太阳能利用量(edirect)
+  const noSunValuevalue = document.querySelector('.no-jackery-sun-value')
+  // Jackery电池自消费率= （直接使用的太阳能Edirect + 经过电池后使用的太阳能EbatteryOut）÷ 年度太阳能发电量× 100% = (Edirect + EbatteryOut ) / pvGenAnnual * 100  四舍五入 两位小数
+  const photovoltaicsValue = document.querySelector('.jackery-photovoltaics-value')
+  // 无电池自消费率= 无电池年太阳能利用量 ÷ 光伏总发电量 = esolarUsedWithBattery / pvGenAnnual * 100% 
+  const noPhotovoltaicsValue = document.querySelector('.no-jackery-photovoltaics-value')
+  // 独立程度（Jackery电池）= min（直接自用 Edirect + 电池后使用 EbatteryOut）÷ 家庭年度用电量× 100% = (edirect + ebatteryOut) / ratedPowerInput.value * 100  四舍五入 两位小数
+  const homeValue = document.querySelector('.jackery-home-value')
+  // 独立程度（无电池）= min（直接自用 Edirect）÷ 家庭年度用电量× 100% = edirect / ratedPowerInput.value * 100
+  const noHomeValue = document.querySelector('.no-jackery-home-value')
+  // 二氧化碳减排量（Jackery电池）= （直接自用 Edirect +电池后使用 EbatteryOut ）× 电网碳排放系数（OS后台设置）= (Edirect  + EbatteryOut) * co2Emission 四舍五入 两位小数
+  const co2value = document.querySelector('.jackery-co2-value')
+  // 二氧化碳减排量（无电池）= 直接自用 Edirect× 电网碳排放系数（OS后台设置） = edirect * co2Emission
+  const noCo2value = document.querySelector('.no-jackery-co2-value')
+  function annualSavingsFn() {
+    resultsTip1Num.textContent = formatLocalizedMoney(annualBatterySavings, { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    resultsTip2Num.textContent = formatThousands(pvGenAnnual) + ' kWh'
+
+    resultsTip4Num.textContent = Math.ceil( esolarUsedWithBattery / pvGenAnnual * 100 ) + '%'
+    batteryNum.textContent = formatLocalizedMoney(annualBatterySavings, { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    noBatteryNum.textContent  = formatLocalizedMoney(annualNoBatterySavings, { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+
+    if( annualBatterySavings > annualNoBatterySavings ){
+      // 外层固定满圆，内层比例根据实际数据替换
+      setRingProgress('.big-chat circle', 100, 1);
+      // 内层闭合比例 0.75，接入数据后改为 实际值 / 总值
+      setRingProgress('.small-chat circle', 81, Number((annualNoBatterySavings / annualBatterySavings).toFixed(2)) );
+    }else{
+      setRingProgress('.big-chat circle', 100, Number((annualBatterySavings / annualNoBatterySavings).toFixed(2)));
+      setRingProgress('.small-chat circle', 100, 1)
+    }
+
+    // 光伏自消费率
+    const solarSelfConsumptionRate = Math.ceil( esolarUsedWithBattery / pvGenAnnual * 100)
+    // 无电池光伏自消费率
+    const noSolarSelfConsumptionRate = Math.ceil(edirect / pvGenAnnual * 100)
+    // 独立程度（Jackery电池）
+    const jackeryHome = Math.ceil( esolarUsedWithBattery / ratedPowerInput.value * 100)
+    // 独立程度（无电池）
+    const noJackeryHome = Math.ceil( edirect / ratedPowerInput.value * 100)
+    // 二氧化碳减排量（Jackery电池）
+    const co2Num = Math.ceil( esolarUsedWithBattery * co2Emission )
+    //  二氧化碳减排量（无电池）
+    const noCo2Num = Math.ceil( edirect * co2Emission )
+    updateBarWidth('.jackery-sun-value', '.no-jackery-sun-value', '.jackery-sun', '.no-jackery-sun', esolarUsedWithBattery, edirect);
+    // 自消费率、独立程度是百分比，按各自百分比 × 基准长度渲染，不相互取最大值
+    updateBarWidth('.jackery-photovoltaics-value', '.no-jackery-photovoltaics-value', '.jackery-photovoltaics', '.no-jackery-photovoltaics', solarSelfConsumptionRate, noSolarSelfConsumptionRate, 'percent');
+    updateBarWidth('.jackery-home-value', '.no-jackery-home-value', '.jackery-home', '.no-jackery-home', jackeryHome, noJackeryHome, 'percent');
+    updateBarWidth('.jackery-co2-value', '.no-jackery-co2-value', '.jackery-co2', '.no-jackery-co2', co2Num, noCo2Num);
+
+    // 计算完宽度后再拼接单位显示
+    sunValue.textContent = formatThousands(Math.ceil(esolarUsedWithBattery))
+    noSunValuevalue.textContent = formatThousands(edirect)
+    photovoltaicsValue.textContent = solarSelfConsumptionRate + '%'
+    noPhotovoltaicsValue.textContent = noSolarSelfConsumptionRate + '%'
+    homeValue.textContent = jackeryHome + '%'
+    noHomeValue.textContent = noJackeryHome + '%'
+    co2value.textContent = formatThousands(co2Num)
+    noCo2value.textContent = formatThousands(noCo2Num)
+  }
+      
+
+  // 更新 range 已划过部分颜色（WebKit 需要 JS 动态设置渐变）
+  function updateRangeProgress(rangeEl) {
+    if (!rangeEl) return;
+    const min = Number(rangeEl.min) || 0;
+    const max = Number(rangeEl.max) || 100;
+    const value = Number(rangeEl.value) || 0;
+    const percent = max === min ? 0 : ((value - min) / (max - min)) * 100;
+    rangeEl.style.background = `linear-gradient(to right, #FD5000 0%, #FD5000 ${percent}%, #FFF3E6 ${percent}%, #FFF3E6 100%)`;
+  }
+
+  // 设置饼图圆环闭合比例（ratio: 0~1，1 表示完全闭合）
+  function setRingProgress(selector, radius, ratio) {
+    const circle = document.querySelector(selector);
+    if (!circle) return;
+    const r = Math.max(0, Math.min(1, ratio));
+    const circumference = 2 * Math.PI * radius;
+    circle.style.strokeDasharray = circumference;
+    circle.style.strokeDashoffset = circumference * (1 - r);
+  }
+
+  // 根据上下两个数值，动态计算柱状图宽度
+  // 桌面端（≥769px）基准 27.125rem，移动端基准 12.5rem. 弹窗模式桌面端 14.4rem
+  // 以较大值为基准（固定 base 宽），较小值按比例缩放
+  function getBarBaseWidth() {
+    const el = document.querySelector('.bar-jackery');
+    if (!el) return 27.125;
+    const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return parseFloat(getComputedStyle(el).width) / rootFontSize;
+  }
+  /**
+   * 通用进度条渲染
+   * @param {string} valueTopSelector    上数值选择器
+   * @param {string} valueBottomSelector  下数值选择器
+   * @param {string} barTopSelector       上柱子选择器
+   * @param {string} barBottomSelector     下柱子选择器
+   * @param {number} val1                  上数值
+   * @param {number} val2                  下数值
+   * @param {'relative'|'percent'} mode    渲染模式：
+   *   - 'relative'（默认）：以较大值为基准满长，较小值按比例缩放（kWh、CO₂ 等）
+   *   - 'percent'：百分比类型，上下各自按百分比 × 基准长度渲染（自消费率、独立程度）
+   */
+  function updateBarWidth(valueTopSelector, valueBottomSelector, barTopSelector, barBottomSelector, val1, val2, mode = 'relative') {
+    const base = getBarBaseWidth();
+    const topEl = document.querySelector(valueTopSelector);
+    const bottomEl = document.querySelector(valueBottomSelector);
+    const barTopEl = document.querySelector(barTopSelector);
+    const barBottomEl = document.querySelector(barBottomSelector);
+    if (!topEl || !bottomEl || !barTopEl || !barBottomEl) return;
+    const v1 = Number(val1) || 0;
+    const v2 = Number(val2) || 0;
+    // 0 值处理（两种模式一致）
+    if (v1 === 0 && v2 !== 0) {
+      // 上面为 0 不显示，下面满长
+      barTopEl.style.width = '0';
+      barBottomEl.style.width = base + 'rem';
+      return;
+    }
+    if (v2 === 0 && v1 !== 0) {
+      // 下面为 0 不显示，上面满长
+      barTopEl.style.width = base + 'rem';
+      barBottomEl.style.width = '0';
+      return;
+    }
+    if (v1 === 0 && v2 === 0) {
+      // 都为 0 都不显示
+      barTopEl.style.width = '0';
+      barBottomEl.style.width = '0';
+      return;
+    }
+    if (mode === 'percent') {
+      // 百分比：各自按百分比 × 基准长度，互不取最大值
+      const pct1 = Math.max(0, Math.min(100, v1));
+      const pct2 = Math.max(0, Math.min(100, v2));
+      barTopEl.style.width = (base * pct1 / 100) + 'rem';
+      barBottomEl.style.width = (base * pct2 / 100) + 'rem';
+      return;
+    }
+    // 相对比例：以较大值为基准满长，较小值按比例缩放
+    if (v2 > v1) {
+      barBottomEl.style.width = base + 'rem';
+      barTopEl.style.width = (base * v1 / v2) + 'rem';
+    } else {
+      barTopEl.style.width = base + 'rem';
+      barBottomEl.style.width = (base * v2 / v1) + 'rem';
+    }
+  }
+
+  /**
+   * 通用开关控制显示/隐藏
+   * @param {string} switchId   开关的 id
+   * @param {string} flagClass  需要控制的元素 class
+   */
+  function bindSwitchToggle(switchId, flagClass) {
+    const switchEl = document.getElementById(switchId);
+    const flagEls = document.querySelectorAll('.' + flagClass);
+
+    // 默认关闭
+    switchEl.checked = false;
+    flagEls.forEach(el => {
+      el.style.display = 'none';
+    });
+
+    // 监听开关
+    switchEl.addEventListener('change', function () {
+      const isChecked = this.checked;
+      flagEls.forEach(el => {
+        el.style.display = isChecked  ? (el.tagName === 'INPUT' ? 'block' : 'flex') : 'none';
+      });
+    });
+  }
+
+   // 计算结果页切换逻辑
+  const homeEnergyBox = document.querySelector('.home-energy-box');
+  const calcResultsBox = document.querySelector('.calculation-results-box');
+  const loadingBox = document.getElementById('home-energy-loading-modal')
+
+  // 按本次计算时的太阳能安装状态切换结果页，避免改动原结果 DOM 的结构：
+  // - 原流程：显示电池回收周期和图表，隐藏新增指标/太阳能板商品；
+  // - 未安装流程：隐藏电池回收周期和图表，显示可安装太阳能板数量。
+  function updateSolarResultLayout(solarNotInstalled) {
+    // 弹窗模式下，仅在开启“没有太阳能板”配置且选择“已安装”时移除移动端底部间距
+    const calculationResultsInfos = document.querySelector('.calculation-results-infos');
+    if (calculationResultsInfos && isPopupMode) {
+      const shouldRemoveMobilePadding = isSolarPanelsModuleEnabled && !solarNotInstalled;
+      calculationResultsInfos.classList.toggle('pb-6', !shouldRemoveMobilePadding);
+    }
+
+    // 开启“没有太阳能板”配置时：未安装则全端隐藏，已安装则仅桌面端隐藏
+    const solarSelectionResultDivider = document.querySelector('.solar-selection-result-divider');
+    if (solarSelectionResultDivider) {
+      const shouldHideOnAllScreens = isSolarPanelsModuleEnabled && solarNotInstalled;
+      solarSelectionResultDivider.classList.toggle('hidden', shouldHideOnAllScreens);
+      solarSelectionResultDivider.classList.toggle('lg:hidden', !shouldHideOnAllScreens);
+    }
+
+    document.querySelectorAll('.battery-payback-result, .battery-payback-result-separator').forEach(el => {
+      el.style.display = solarNotInstalled ? 'none' : '';
+    });
+    document.querySelectorAll('.installable-solar-panel-result').forEach(el => {
+      el.style.display = solarNotInstalled ? '' : 'none';
+    });
+    document.querySelectorAll('.calculation-results-chart-region').forEach(el => {
+      el.style.display = solarNotInstalled ? 'none' : '';
+    });
+    // 弹窗模式下，顶部信息与图表之间的分隔线也属于原图表区域。
+    document.querySelectorAll('.solar-installed-only-result').forEach(el => {
+      el.style.display = solarNotInstalled ? 'none' : '';
+    });
+
+    const installableCount = document.querySelector('.calculation-results-tip5-num');
+    if (solarNotInstalled && installableCount) {
+      // 可安装数量 = 可安装面积 ÷ 单块板面积；产品数量必须取不超过面积上限的整数。
+      installableCount.textContent = formatThousands(getInstallablePanelCount());
+    }
+
+    if (!solarNotInstalled) renderSolarPanelProducts([]);
+  }
+
+  if (homeEnergyBtn) {
+    homeEnergyBtn.addEventListener('click', function () {
+      
+      if (isSolarPanelsModuleEnabled && !Array.from(solarInstallRadios).some(radio => radio.checked)) {
+        // 部分移动浏览器会将长距离 smooth 滚动拉长到数秒，并延后绘制提示层。
+        // 先展示提示，触屏设备使用瞬时定位；桌面端继续保留平滑滚动。
+        pushErrorMessage(solarInstalledTip);
+        const useInstantValidationScroll = window.matchMedia('(pointer: coarse)').matches ||
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          navigator.maxTouchPoints > 0;
+        solarInstallGroup?.scrollIntoView({
+          behavior: useInstantValidationScroll ? 'auto' : 'smooth',
+          block: 'center'
+        });
+        return;
+      }
+
+      // 省份和用电量必须填写。保底：如果重置数据方法失败，那么判断发电量是否为0，如果为0，那么肯定是没有选择省份。
+
+      if (!provinceSelect.value) {
+        showProvinceError();
+        pushErrorMessage(checkTips);
+        return;
+      }
+
+      clearProvinceError();
+      if (!ratedPowerInput.value || pvGenAnnual === 0) {
+        pushErrorMessage(checkTips);
+        return;
+      }
+      // iOS 会把可滚动容器内的 position:fixed 当作局部定位，导致 loading 被弹窗裁切。
+      // 移到 body 后才能稳定覆盖整个视口，且不会影响原有引用和关闭逻辑。
+      if (loadingBox && loadingBox.parentNode !== document.body) {
+        document.body.appendChild(loadingBox);
+      }
+      loadingBox.style.display = 'flex'
+      document.documentElement.classList.add('no-scroll');
+      const solarNotInstalled = isSolarNotInstalledMode();
+      updateSolarResultLayout(solarNotInstalled);
+      renderCalcResults()
+
+      // 目标电池容量 = 电池年度目标供电量 ÷（每年等效循环次数 × 电池效率）
+      // 电池年度目标供电量 = 目标自用电量 − 直接自用电量 = esolarUsedWithBattery - edirect
+      targetBatteryCapacity = Math.ceil( (esolarUsedWithBattery - edirect) / ( annualEquivalentFullCycle * batteryEfficiency ) * 1000 )
+      // 太阳能板商品是附加推荐：与主推荐并行请求，但失败时返回空数组，不阻断结果页。
+      const solarPanelProductsPromise = solarNotInstalled ? getSolarPanelRecommendProducts() : Promise.resolve([]);
+      Promise.all([
+        getRecommendProducts(targetBatteryCapacity, solarNotInstalled),
+        solarPanelProductsPromise
+      ]).then(([res, solarPanelProducts]) => {
+        // 推荐商品请求出错或无数据：提示且不进入结果页
+        if (res && res.empty) {
+
+          pushErrorMessage(apiTips);
+          return;
+        }
+        homeEnergyBox.style.display = 'none';
+        homeEnergyBtn.style.display = 'none';
+        calcResultsBox.style.display = 'block';
+        calcAgainBtn.classList.remove('hidden');
+
+        // 结果页已经进入 DOM 后，再处理 more-product-section
+        if (res.hasMoreProducts) {
+          renderMoreProducts(res.moreProducts);
+        } else {
+          renderMoreProducts([]);
+        }
+        renderSolarPanelProducts(solarNotInstalled ? solarPanelProducts : []);
+        // 主推荐始终只记录 core_goods；未安装太阳能板流程再追加太阳能板推荐商品名。
+        const recommendedProduct = [
+          res.mainProductName,
+          ...(solarNotInstalled && Array.isArray(solarPanelProducts)
+            ? solarPanelProducts.map(product => product?.short_name || product?.title || '')
+            : [])
+        ].filter(Boolean).join(',');
+        // 两类推荐数据都返回后再落库，确保太阳能板推荐商品名完整。
+        resultDataFn(recommendedProduct, solarNotInstalled);
+        // 上报埋码
+        pushTracking(homeEnergyBtn.innerText)
+        
+        calcResultsBox.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }).finally(() => {
+        loadingBox.style.display = 'none';
+        document.documentElement.classList.remove('no-scroll');
+      });
+
+    });
+  }
+
+  if (calcAgainBtn) {
+    calcAgainBtn.addEventListener('click', function () {
+      if (calcResultsBox) calcResultsBox.style.display = 'none';
+      if (calcAgainBtn) calcAgainBtn.classList.add('hidden');
+      if (homeEnergyBox) homeEnergyBox.style.display = 'block';
+      if (homeEnergyBtn) homeEnergyBtn.style.display = 'block';
+      var popupBody = document.querySelector('.home-energy-popup-body');
+      if (isPopupMode && popupBody) {
+        popupBody.scrollTop = 0;
+        return;
+      }
+
+      // 非弹窗模式下，结果区可能远高于输入区。等输入区恢复布局后回到计算器顶部，
+      // 让用户重新看到输入模块的标题，而不是停留在原结果页的滚动距离。
+      if (!isPopupMode && homeEnergyBox) {
+        requestAnimationFrame(function () {
+          const inputSection = homeEnergyBox.closest('.home-energy-storage-section') || homeEnergyBox;
+          inputSection.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
+    });
+  }
+
+  // 计算结果页数据
+  function renderCalcResults() {
+    // 标题中的 {location} 替换为当前选中的地区名称
+    const selectedProvinceText = provinceSelect.options[provinceSelect.selectedIndex]?.text || '';
+    if (resultsTitle) resultsTitle.textContent = (pageCopyList['resultMainTitle'] || '').replace('{location}', selectedProvinceText);
+
+    // 送回电网的太阳能 = max( 0, 家庭年度光伏发电量 − Edirect− EbatteryOut ÷ η)
+    // Edirect = Min(家庭年度光伏发电量 × 无电池直接自用率, 家庭年度用电量） 简称无电池年太阳能利用量
+    // EsolarUsedWithBattery = Min(家庭年度光伏发电量 × 含电池直接自用率, 家庭年度用电量） 
+    // EbatteryOut =  EsolarUsedWithBattery − Edirect
+    // η 电池往返效率
+    edirect = Math.ceil(Math.min( pvGenAnnual * directSelfUseRate, ratedPowerInput.value ))
+    esolarUsedWithBattery = Math.min( pvGenAnnual * targetSelfConsumptionRate, ratedPowerInput.value )
+    ebatteryOut = esolarUsedWithBattery - edirect
+    returnSolar = Math.max( 0, pvGenAnnual - edirect - ebatteryOut / batteryEfficiency )
+
+
+    // 电池年度节省 = esolarUsedWithBattery × 购电价格 + 送回电网的太阳能 × 2027年上网价格
+    annualBatterySavings = Math.ceil(esolarUsedWithBattery * buyPricreDefault + returnSolar * expectedPricreDefault)
+    // 售回电网电量 = 年光伏发电量Epv — 直接自用Edirect
+    batteryInvestmentRecoveryPeriod = pvGenAnnual - edirect
+    // 无电池年度节省 = 直接自用光伏电量(edirect) × 购电价 + 售回电网电量 × 上网电价
+    annualNoBatterySavings = Math.ceil(edirect * buyPricreDefault + batteryInvestmentRecoveryPeriod * expectedPricreDefault)
+
+    annualSavingsFn()
+  }
+
+  // 获取推荐商品（合并主推荐 + 更多推荐）
+  // 返回 { empty: true } 表示请求出错或无推荐产品，{ empty: false } 表示正常
+  function getRecommendProducts(targetBatteryCapacity, solarNotInstalled = false) {
+    // 仅未安装流程切换到 solar-rec-goods，并额外传入用户选择的家庭最大功率；
+    // 其余流程保留原 rec-goods URL 和参数，避免影响已有功能。
+    const recGoodsUrl = solarNotInstalled
+      ? `${baseUrl}/osconsumerapi/v1/app-calc-config/solar-rec-goods?cr=${window.pageInfo?.cr || ''}&min_wattage=${targetBatteryCapacity}&productOutputPower=${homeMaxPowerRange?.value ?? homeMaxPowerDefault}`
+      : `${baseUrl}/osconsumerapi/v1/app-calc-config/rec-goods?cr=${window.pageInfo?.cr || ''}&min_wattage=${targetBatteryCapacity}`;
+    return fetch(recGoodsUrl, { method: 'GET', credentials: 'include' })
+      .then(r => r.json())
+      .then(data => {
+        const result = data && data.data;
+        const hasCoreProduct = result && result.core_goods && !Array.isArray(result.core_goods) && Object.keys(result.core_goods).length > 0;
+        // core_goods 是必须存在的
+        if (!hasCoreProduct) return { empty: true };
+        // 主推荐存在，才允许进入结果页
+        renderRecommendProduct(result.core_goods);
+
+        const hasMoreProducts = Array.isArray(result?.more_goods) && result.more_goods.length > 0;
+        return {
+          empty: false,
+          mainProductName: result.core_goods?.short_name || result.core_goods?.title || '',
+          hasMoreProducts,
+          moreProducts: result.more_goods || []
+        };
+
+      })
+      .catch(() => ({ empty: true }));
+  }
+
+  // 未安装太阳能板时，额外获取太阳能板推荐。该接口的 data 直接返回商品数组。
+  function getSolarPanelRecommendProducts() {
+    const solarPanelRecGoodsUrl = `${baseUrl}/osconsumerapi/v1/app-calc-config/solar-panel-rec-goods?cr=${window.pageInfo?.cr || ''}`;
+    return fetch(solarPanelRecGoodsUrl, { method: 'GET', credentials: 'include' })
+      .then(r => r.json())
+      .then(data => Array.isArray(data?.data) ? data.data : [])
+      .catch(() => []);
+  }
+
+  // 渲染推荐商品
+  // 电池投资回收期 = 推荐电池价格（主推荐产品价格） ÷ 电池每年额外增加的节省金额（含电池年度节省 − 无电池年度节省） 1位小数
+  const resultsTip3Num = document.querySelector('.calculation-results-tip3-num')
+
+  function handleRecommendAddCartClick(event) {
+    const button = event.currentTarget;
+    const variantId = button.dataset.variantId;
+    if (!variantId) return;
+
+    productPushTracking('product_recommendation_card', button.dataset.productTitle || '', button.innerText);
+    addRecommendToCart(variantId);
+  }
+
+  function handleRecommendMoreClick(event) {
+    const link = event.currentTarget;
+    productPushTracking('product_recommendation_card', link.dataset.productTitle || '', link.innerText);
+  }
+
+  function handleProductListClick(event, moduleName) {
+    const wrapper = event.currentTarget;
+    const addCartButton = event.target.closest('.more-product-add-cart');
+    const productLink = event.target.closest('.more-product-link');
+    const actionElement = addCartButton || productLink;
+    if (!actionElement || !wrapper.contains(actionElement)) return;
+
+    const productTitle = actionElement.closest('.more-product-slide')?.dataset.productTitle || '';
+    productPushTracking(moduleName, productTitle, actionElement.innerText);
+
+    if (addCartButton && addCartButton.dataset.variantId) {
+      addRecommendToCart(addCartButton.dataset.variantId);
+    }
+  }
+
+  function handleMoreProductsClick(event) {
+    handleProductListClick(event, 'more_product_recommendation');
+  }
+
+  function handleSolarPanelProductsClick(event) {
+    handleProductListClick(event, 'solar_panel_recommendation');
+  }
+
+  function renderRecommendProduct(product) {
+    if (!product) return;
+    const imgEl = document.querySelector('.recommend-product-image');
+    const titleEl = document.querySelector('.recommend-product-title');
+    const specsEl = document.querySelector('.recommend-product-specs');
+    const priceEl = document.querySelector('.recommend-product-price');
+    const originalPriceEl = document.querySelector('.recommend-product-original-price');
+
+    if (imgEl) imgEl.src = product.image || '';
+    if (imgEl) imgEl.alt = product.title || '';
+    if (titleEl) titleEl.textContent = product.short_name || product.title || '';
+
+    const specs = Array.isArray(product.specs) ? product.specs.slice(0, 4) : [];
+    if (specsEl) {
+      specsEl.innerHTML = specs.map(item => {
+        if (!item || !item.name || !item.value) return '';
+        return `
+        <div class="recommend-product-spec-item">
+          <div class="recommend-product-spec-name text-sm font-normal">${item.name || ''}</div>
+          <div class="recommend-product-spec-value text-base font-semibold">${item.value || ''}</div>
+        </div>
+        `;
+      }).join('');
+    }
+
+    const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
+    if (priceEl) priceEl.textContent = formatRecommendPrice(product.price);
+    if (originalPriceEl) originalPriceEl.textContent = hasDiscount ? formatRecommendPrice(product.original_price) : '';
+
+    // 电池每年额外增加的节省金额
+    let yearSavings = annualBatterySavings - annualNoBatterySavings
+    if( yearSavings == 0 || yearSavings < 0 ){
+      resultsTip3Num.textContent = calculationError
+      yearBettery = 0
+    } else {
+      let priceBattery = product.price / yearSavings
+      if (priceBattery < 0.1) priceBattery = 0.1
+      yearBettery = priceBattery
+      resultsTip3Num.textContent = formatNumber(priceBattery.toFixed(1), 1) + ' ' + unitYearText
+    }
+
+    if (addCartBtn) {
+      addCartBtn.dataset.variantId = product.sku_id || '';
+      addCartBtn.dataset.productTitle = product.title || '';
+    }
+
+    if (moreLink && product.handle) {
+      moreLink.href = `/products/${product.handle}?variant=${product.sku_id || ''}`;
+      moreLink.dataset.productTitle = product.title || '';
+    }
+
+    const shareBtn = document.querySelector('.home-energy-share');
+    if (shareBtn) shareBtn.style.display = 'flex';
+  }
+
+  // 推荐商品加入购物车
+  function addRecommendToCart(variantId) {
+    if (!variantId) return;
+    const cart = document.querySelector('cart-drawer,jky-cart');
+    fetch('/cart/add.js', {
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+      body: JSON.stringify({ items: [{ id: Number(variantId), quantity: 1 }], ...(fixRefreshCartDom ? fixRefreshCartDom() : {}) }),
+    }).then((r) => {
+      if (cart && cart.renderContents) {
+        cart.renderContents(r);
+      } else {
+        window.location.href = '/cart';
+      }
+    }).catch(() => {
+      window.location.href = '/cart';
+    });
+  }
+
+  // 渲染更多推荐商品
+  function renderMoreProducts(products) {
+    const wrapper = moreProductWrapper;
+    const section = document.querySelector('.more-product-section');
+    const hasProducts = Array.isArray(products) && products.length > 0;
+    if (!hasProducts) {
+      // 无更多产品：隐藏整个区块并清空，供下次计算重新渲染
+      if (section) section.style.display = 'none';
+      if (wrapper) wrapper.innerHTML = '';
+      return;
+    }
+    if (!wrapper) return;
+    // 有产品：恢复区块显示（可能上一次计算被隐藏过）
+    if (section) section.style.display = '';
+    // 以接口返回的文案为准，DOM 节点不存在时也不能中断产品渲染。
+    const moreLinkText = pageCopyList['learMoare'] || moreLink?.textContent || '';
+
+    wrapper.innerHTML = products.map(product => {
+      const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
+      let discountText = '';
+      if (hasDiscount && discountConfig.showDiscountTag) {
+        if (discountConfig.displayStyle === 'percent') {
+          const percent = Math.floor((product.original_price - product.price) / product.original_price * 100);
+          discountText = discountConfig.percentTemplate.replace('()', percent);
+        } else {
+          const amount = formatRecommendPrice(product.original_price - product.price);
+          discountText = discountConfig.amountTemplate.replace('()', amount);
+        }
+      }
+      const discountHtml = discountText ? `<div class="more-product-badge">${discountText}</div>` : '';
+      return `
+        <div class="swiper-slide more-product-slide">
+          <div class="more-product-card w-full">
+            <div class="more-product-img-wrap">
+              ${discountHtml}
+              <img class="more-product-img" src="${product.image || ''}" alt="${product.title || ''}" loading="lazy" width="403" height="200">
+            </div>
+            <div class="more-product-content">
+              <div class="more-product-name mb-10">
+                <span class=" font-semibold">${product.short_name || product.title || ''}</span>
+              </div>
+              <div class="more-product-price-row">
+                <span class="more-product-price">${formatRecommendPrice(product.price)}</span>
+                <span class="more-product-original-price">${hasDiscount ? formatRecommendPrice(product.original_price) : ''}</span>
+              </div>
+              <div class="more-product-actions">
+                <a class="more-product-link" href="${product.handle ? '/products/' + product.handle + '?variant=' + (product.sku_id || '') : '#'}" target="_blank">${moreLinkText}</a>
+                <div role="button" tabindex="0" class="more-product-add-cart" data-variant-id="${product.sku_id || ''}" aria-label="Add to cart">
+                  <svg class="text-[#fff]" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M5.71484 8.00781H9.65015L11.2313 27.1924H29.5727L34.6183 12.2102H14.3796" stroke="currentColor" stroke-linejoin="bevel" stroke-width="2"/>
+                    <path d="M17.0781 18.9531H26.0731" stroke="currentColor" stroke-width="2"/>
+                    <path d="M21.5742 23.4453V14.4503" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16.5056 30.8516C16.5056 31.9383 15.6247 32.8192 14.538 32.8192C13.4513 32.8192 12.5703 31.9383 12.5703 30.8516" stroke="currentColor" stroke-width="2"/>
+                    <path d="M28.2009 30.8516C28.2009 31.9383 27.32 32.8192 26.2333 32.8192C25.1466 32.8192 24.2656 31.9383 24.2656 30.8516" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    wrapper.querySelectorAll('.more-product-slide').forEach((slide, index) => {
+      slide.dataset.productTitle = products[index]?.title || '';
+    });
+
+    initMoreProductSwiper();
+  }
+
+  // 渲染太阳能板推荐商品，卡片结构与「更多产品推荐」保持一致
+  function renderSolarPanelProducts(products) {
+    const wrapper = solarPanelProductWrapper;
+    const section = document.querySelector('.solar-panel-product-section');
+    const hasProducts = Array.isArray(products) && products.length > 0;
+    if (!hasProducts) {
+      if (section) section.style.display = 'none';
+      if (wrapper) wrapper.innerHTML = '';
+      return;
+    }
+    if (!wrapper || !section) return;
+    section.style.display = '';
+    // 太阳能板推荐复用“更多推荐”文案，不依赖主推荐卡片的 DOM 节点。
+    const moreLinkText = pageCopyList['learMoare'] || moreLink?.textContent || '';
+
+    wrapper.innerHTML = products.map(product => {
+      const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
+      let discountText = '';
+      if (hasDiscount && discountConfig.showDiscountTag) {
+        if (discountConfig.displayStyle === 'percent') {
+          const percent = Math.floor((product.original_price - product.price) / product.original_price * 100);
+          discountText = discountConfig.percentTemplate.replace('()', percent);
+        } else {
+          const amount = formatRecommendPrice(product.original_price - product.price);
+          discountText = discountConfig.amountTemplate.replace('()', amount);
+        }
+      }
+      const discountHtml = discountText ? `<div class="more-product-badge">${discountText}</div>` : '';
+      return `
+        <div class="swiper-slide more-product-slide">
+          <div class="more-product-card w-full">
+            <div class="more-product-img-wrap">
+              ${discountHtml}
+              <img class="more-product-img" src="${product.image || ''}" alt="${product.title || ''}" loading="lazy" width="403" height="200">
+            </div>
+            <div class="more-product-content">
+              <div class="more-product-name mb-10">
+                <span class="font-semibold">${product.short_name || product.title || ''}</span>
+              </div>
+              <div class="more-product-price-row">
+                <span class="more-product-price">${formatRecommendPrice(product.price)}</span>
+                <span class="more-product-original-price">${hasDiscount ? formatRecommendPrice(product.original_price) : ''}</span>
+              </div>
+              <div class="more-product-actions">
+                <a class="more-product-link" href="${product.handle ? '/products/' + product.handle + '?variant=' + (product.sku_id || '') : '#'}" target="_blank">${moreLinkText}</a>
+                <div role="button" tabindex="0" class="more-product-add-cart" data-variant-id="${product.sku_id || ''}" aria-label="Add to cart">
+                  <svg class="text-[#fff]" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M5.71484 8.00781H9.65015L11.2313 27.1924H29.5727L34.6183 12.2102H14.3796" stroke="currentColor" stroke-linejoin="bevel" stroke-width="2"/>
+                    <path d="M17.0781 18.9531H26.0731" stroke="currentColor" stroke-width="2"/>
+                    <path d="M21.5742 23.4453V14.4503" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16.5056 30.8516C16.5056 31.9383 15.6247 32.8192 14.538 32.8192C13.4513 32.8192 12.5703 31.9383 12.5703 30.8516" stroke="currentColor" stroke-width="2"/>
+                    <path d="M28.2009 30.8516C28.2009 31.9383 27.32 32.8192 26.2333 32.8192C25.1466 32.8192 24.2656 31.9383 24.2656 30.8516" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    wrapper.querySelectorAll('.more-product-slide').forEach((slide, index) => {
+      slide.dataset.productTitle = products[index]?.title || '';
+    });
+
+    initSolarPanelProductSwiper();
+  }
+
+  // 更多产品推荐 swiper：按「卡片总宽 vs 容器宽」决定，内容溢出才启用横向滑动
+  let moreProductSwiper = null;
+  let solarPanelProductSwiper = null;
+  var moreProductSwiperResizeTimer = null;
+  var productSwiperViewportWidth = document.documentElement.clientWidth;
+
+  //「去掉 padding 后的可用宽」
+  function getMoreProductAvailableWidth(box) {
+    var cs = window.getComputedStyle(box);
+    var padL = parseFloat(cs.paddingLeft) || 0;
+    var padR = parseFloat(cs.paddingRight) || 0;
+    return Math.max(0, box.clientWidth - padL - padR);
+  }
+
+  function initMoreProductSwiper() {
+    const box = document.querySelector('.more-product-box');
+    if (!box) return;
+    const wrapper = box.querySelector('.swiper-wrapper');
+    if (!wrapper) return;
+
+    // 容器尚不可见（如弹窗未打开）时不初始化，避免 clientWidth 为 0 误判
+    const containerWidth = getMoreProductAvailableWidth(box);
+    if (!containerWidth) {
+      if (moreProductSwiper) {
+        moreProductSwiper.destroy(true, true);
+        moreProductSwiper = null;
+      }
+      wrapper.style.gap = '';
+      box.classList.remove('is-swiper');
+      box.classList.add('is-static');
+      return;
+    }
+
+    // 先拆掉已有 swiper，再量自然宽度，避免 transform 干扰 scrollWidth
+    if (moreProductSwiper) {
+      moreProductSwiper.destroy(true, true);
+      moreProductSwiper = null;
+    }
+    box.classList.remove('is-swiper');
+    box.classList.add('is-static');
+    // 静态展示时使用 CSS 的 gap；Swiper 模式下必须清除它，
+    // 否则 CSS gap 与 spaceBetween 会叠加，导致 Swiper 的最大位移不足。
+    wrapper.style.gap = '';
+
+    const contentWidth = wrapper.scrollWidth;
+    const needSwipe = contentWidth > containerWidth + 1;
+
+    if (needSwipe) {
+      wrapper.style.gap = '0';
+      box.classList.remove('is-static');
+      box.classList.add('is-swiper');
+      moreProductSwiper = new Swiper(box, {
+        slidesPerView: 'auto',
+        spaceBetween: 16,
+        freeMode: true,
+        watchOverflow: true
+      });
+    }
+  }
+
+  function initSolarPanelProductSwiper() {
+    // 使用独立实例，避免初始化/销毁太阳能板轮播时影响原“更多产品推荐”轮播。
+    const box = document.querySelector('.solar-panel-product-box');
+    if (!box) return;
+    const wrapper = box.querySelector('.swiper-wrapper');
+    if (!wrapper) return;
+
+    const containerWidth = getMoreProductAvailableWidth(box);
+    if (!containerWidth) {
+      if (solarPanelProductSwiper) {
+        solarPanelProductSwiper.destroy(true, true);
+        solarPanelProductSwiper = null;
+      }
+      wrapper.style.gap = '';
+      box.classList.remove('is-swiper');
+      box.classList.add('is-static');
+      return;
+    }
+
+    if (solarPanelProductSwiper) {
+      solarPanelProductSwiper.destroy(true, true);
+      solarPanelProductSwiper = null;
+    }
+    box.classList.remove('is-swiper');
+    box.classList.add('is-static');
+    wrapper.style.gap = '';
+
+    const contentWidth = wrapper.scrollWidth;
+    const needSwipe = contentWidth > containerWidth + 1;
+    if (needSwipe) {
+      wrapper.style.gap = '0';
+      box.classList.remove('is-static');
+      box.classList.add('is-swiper');
+      solarPanelProductSwiper = new Swiper(box, {
+        slidesPerView: 'auto',
+        spaceBetween: 16,
+        freeMode: true,
+        watchOverflow: true
+      });
+    }
+  }
+
+  window.addEventListener('resize', function () {
+    const currentViewportWidth = document.documentElement.clientWidth;
+    // Mobile browser chrome changes viewport height while scrolling; do not reset carousels for height-only resizes.
+    if (currentViewportWidth === productSwiperViewportWidth) return;
+    productSwiperViewportWidth = currentViewportWidth;
+    clearTimeout(moreProductSwiperResizeTimer);
+    moreProductSwiperResizeTimer = setTimeout(function () {
+      initMoreProductSwiper();
+      initSolarPanelProductSwiper();
+    }, 150);
+  });
+
+
+  // tips-content：PC hover 显示，MB click 显示
+  // 边界自适应：按 tooltip 与视口的距离水平微调 --tip-shift，并让箭头重新对准图标
+  function adjustTipsPosition(tip) {
+    const content = tip.querySelector('.tips-content');
+    if (!content) return;
+
+    // 先复位到默认居中状态；紧接着读取 rect 会触发同步重排，拿到真实的默认位置
+    content.style.setProperty('--tip-shift', '0px');
+    content.style.setProperty('--arrow-left', '50%');
+
+    const cRect = content.getBoundingClientRect();
+    if (!cRect.width) return;
+
+    // 用 svg 的矩形定位箭头更准：.icon-tips 盒子中心比 svg 视觉中心偏左（svg 有 margin-left: .5rem）
+    const iconRect = (tip.querySelector('svg') || tip).getBoundingClientRect();
+
+    const vw = document.documentElement.clientWidth; // 不含滚动条宽度
+    const margin = 8;
+
+    const overflowLeft = -cRect.left + margin;          // >0 表示溢出左边
+    const overflowRight = cRect.right - (vw - margin);  // >0 表示溢出右边
+
+    let shift = 0;
+    if (overflowLeft > 0 && overflowRight <= 0) {
+      shift = overflowLeft;                             // 向右拉回
+    } else if (overflowRight > 0 && overflowLeft <= 0) {
+      shift = -overflowRight;                           // 向左拉回
+    } else if (overflowLeft > 0 && overflowRight > 0) {
+      shift = (overflowLeft - overflowRight) / 2;       // 极窄屏：尽量居中
+    }
+    content.style.setProperty('--tip-shift', shift + 'px');
+
+    // 平移后箭头重新对准图标中心，钳位在 12%~88% 避免落到圆角外
+    const tipLeftAfter = cRect.left + shift;
+    const iconCenterX = iconRect.left + iconRect.width / 2;
+    const arrowPercent = ((iconCenterX - tipLeftAfter) / cRect.width) * 100;
+    content.style.setProperty('--arrow-left', Math.max(12, Math.min(88, arrowPercent)) + '%');
+  }
+
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+  document.querySelectorAll('.icon-tips').forEach((tip, index) => {
+    const content = tip.querySelector('.tips-content');
+    const tipTitle = tip.closest('.clacuation-header-tit')?.querySelector('.calculation-results-tip-text');
+    if (content) {
+      content.id = `home-energy-tip-{{ section.id }}-${index}`;
+      if (tipTitle) {
+        tipTitle.id = `home-energy-tip-title-{{ section.id }}-${index}`;
+        tip.setAttribute('aria-labelledby', tipTitle.id);
+      }
+      tip.setAttribute('role', 'button');
+      tip.setAttribute('tabindex', '0');
+      tip.setAttribute('aria-expanded', 'false');
+      tip.setAttribute('aria-controls', content.id);
+      content.setAttribute('role', 'tooltip');
+    }
+
+    function setTipActive(isActive) {
+      document.querySelectorAll('.icon-tips').forEach(otherTip => {
+        otherTip.classList.remove('active');
+        otherTip.setAttribute('aria-expanded', 'false');
+      });
+      if (isActive) {
+        tip.classList.add('active');
+        tip.setAttribute('aria-expanded', 'true');
+        requestAnimationFrame(() => adjustTipsPosition(tip));
+      }
+    }
+
+    if (isTouchDevice) {
+      tip.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const isActive = this.classList.contains('active');
+        setTipActive(!isActive);
+      });
+    } else {
+      tip.addEventListener('mouseenter', function () {
+        requestAnimationFrame(() => adjustTipsPosition(this));
+      });
+    }
+
+    tip.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        setTipActive(!tip.classList.contains('active'));
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        setTipActive(false);
+      }
+    });
+  });
+
+  document.addEventListener('click', function () {
+    document.querySelectorAll('.icon-tips').forEach(t => {
+      t.classList.remove('active');
+      t.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  // 视口尺寸变化时，对当前展开的 tooltip 重新定位
+  window.addEventListener('resize', function () {
+    requestAnimationFrame(function () {
+      document.querySelectorAll('.icon-tips.active, .icon-tips:hover').forEach(adjustTipsPosition);
+    });
+  });
+
+
+  // 数字部分按站点规则格式化，再套用 Shopify 货币模板保留货币符号及其位置。
+  function formatRecommendPrice(num) {
+    return formatLocalizedMoney(num);
+  }
+
+
+  // 埋码：计算器通用点击事件，默认归属 calculator 模块
+  function pushTracking(buttonName, module = 'calculator') {
+    window.dataLayer = window.dataLayer || [];
+    // 先清空上一次的事件参数
+    window.dataLayer.push({ event_parameters: null });
+    window.dataLayer.push({
+      event: 'ga4Event',
+      event_name: "calculator_click",
+      event_parameters: {
+        current_page: window.location.href,
+        module,
+        button_name: buttonName 
+      }
+    });
+  }
+
+  // 埋码：用户点击加入购物车，点击更多上报 GA4 事件
+  function productPushTracking(module, productName, buttonName) {
+    window.dataLayer = window.dataLayer || [];
+    // 先清空上一次的事件参数
+    window.dataLayer.push({ event_parameters: null });
+    window.dataLayer.push({
+      event: 'ga4Event',
+      event_name: "calculator_click",
+      event_parameters: {
+        current_page: window.location.href,
+        module,
+        product_spu_name: productName || '',
+        button_name: buttonName 
+      }
+    });
+  }
+
+
+  // 读取指定 cookie 值
+  function getCookie(name) {
+    const match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'));
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+
+  /**
+   * 从 GA4 cookie 取 client_id（命中参数里的 cid / 设备 ID）
+   * _ga 格式：GA1.1.140585359.1789091658 → cid = 140585359.1789091658
+   */
+  function getGaClientId() {
+    const ga = getCookie('_ga');
+    if (!ga) return '';
+    const parts = ga.split('.');
+    if (parts.length >= 4) {
+      return parts.slice(-2).join('.');
+    }
+    return '';
+  }
+
+  /**
+   * 从 GA4 cookie 取 session_id（命中参数里的 sid）
+   * cookie 名：_ga_<MeasurementId去掉G-前缀>，如 G-7RN0SN92S7 → _ga_7RN0SN92S7
+   * 值示例：GS1.1.1789376019.1.1.... → sid = 1789376019
+   * 兼容新格式：GS2.1.s1789376019$o1$g1$t...
+   */
+  function getGaSessionId() {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const raw = cookies[i].trim();
+      // 只解析 GA4 属性 cookie，跳过 GTM / Ads
+      if (!raw.startsWith('_ga_') || raw.startsWith('_ga_GTM') || raw.startsWith('_ga_AW')) continue;
+      const eq = raw.indexOf('=');
+      if (eq < 0) continue;
+      const val = decodeURIComponent(raw.slice(eq + 1));
+      // 经典格式：GS1.1.<session_id>....
+      let m = val.match(/^GS\d+\.\d+\.(\d+)/);
+      if (m) return m[1];
+      // 新 keyed 格式：GS2.1.s<session_id>$o...
+      m = val.match(/^GS\d+\.\d+\.s(\d+)/);
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+
+  // 计算结果落库
+  function resultDataFn(recommendedProduct, solarNotInstalled) {
+
+    const customerId = "{{ customer.id | default: '' }}".trim();
+    const gaClientId = getGaClientId();  
+    const gaSessionId = getGaSessionId();
+    const participantId = customerId || gaClientId;
+    const sessionId = gaSessionId;
+    const installablePanelCount = solarNotInstalled
+      ? document.querySelector('.calculation-results-tip5-num')?.textContent?.trim() || ''
+      : '';
+
+    let params = {
+      participantId,  // 参与人ID,游客模式为设备ID
+      sessionId, // GA sid（用户行为会话ID）
+      calcVersion: calculationVrsion, // 版本号
+      source: window?.pageInfo?.cr, // 站点
+      userAgent: navigator.userAgent, // 浏览器UA
+      panelCount: basic_input1.value, // 太阳能板数量
+      pvCapacityW: installedPvCapacity.toFixed(3), // 总光伏装机容量
+      province: provinceSelect.options[provinceSelect.selectedIndex]?.text, // 省份
+      annualUsageKwh: ratedPowerInput.value, // 年用电量
+      householdSize: peopleSelect.value, // 家庭人数
+      buyPrice: buyRange.value, // 购电价
+      sellPrice2027: expectedRange.value, // 上网电价
+      generationKwh: pvGenAnnual, // 年发电量
+      selfConsumptionRate: (esolarUsedWithBattery / pvGenAnnual).toFixed(2), // 光伏自消费率
+      annualSavingWithBattery: annualBatterySavings, // 年度节省
+      annualSavingNoBattery: annualNoBatterySavings, // 无年度节省
+      paybackYears: yearBettery, // 电池投资回收期（yearSavings 异常时为 0）
+      recommendedProduct, // 推荐产品名
+      solarPanelScenario: !solarNotInstalled, // 仅开启太阳能板选项且选择未安装时为 false
+      installableAreaM2: solarAreaRange?.value ?? solarAreaDefault, // 可安装面积
+      maxAppliancePowerW: homeMaxPowerRange?.value ?? homeMaxPowerDefault, // 家庭最大功率电器
+      installablePanelCount, // 可安装太阳能板数量（与结果页展示值一致）
+      recommendedCapacityKwh: targetBatteryCapacity, // 推荐容量(kWh)
+      co2ReductionKg: Math.ceil( esolarUsedWithBattery * co2Emission ) // co2减排量(kg)
+    }
+
+    const logUrl = `${baseUrl}/osconsumerapi/v1/app-calc-config/survey-home-energy-log?cr=${window.pageInfo?.cr || ''}`;
+    fetch(logUrl, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(params)
+    })
+      .then(r => r.json())
+      .then(res => {
+        console.log('survey-home-energy', res);
+      })
+      .catch(err => {
+        console.error('survey-home-energy-error', err);
+      });
+
+  }
+
+  /**
+   * 重置计算器到初始表单状态
+   * - 离开页面时调用：清空选择，避免浏览器恢复脏状态
+   * - 再次进入页面时调用：强制回到表单页，防止结果页残留 + 数据为 0
+   */
+  function resetCalculatorState() {
+    solarInstallRadios.forEach(radio => { radio.checked = false; });
+    toggleSolarCondition();
+
+    // 1. 切回表单页，隐藏结果页和 loading
+    if (homeEnergyBox) homeEnergyBox.style.display = 'block';
+    if (homeEnergyBtn) homeEnergyBtn.style.display = 'block';
+    if (calcResultsBox) {
+      calcResultsBox.style.display = 'none';
+      calcResultsBox.classList.add('hidden');
+    }
+    if (calcAgainBtn) calcAgainBtn.classList.add('hidden');
+    if (loadingBox) loadingBox.style.display = 'none';
+    document.documentElement.classList.remove('no-scroll');
+
+    // 2. 清空省份（原生 select + 自定义下拉文案）
+    if (provinceSelect) {
+      provinceSelect.value = '';
+      provinceSelect.selectedIndex = 0;
+    }
+    const provinceTextEl = document.querySelector('.home-custom-select[data-target="home-province"] .home-custom-select-text');
+    if (provinceTextEl) {
+      const placeholder = provinceTextEl.closest('.home-custom-select')
+        ?.querySelector('.home-custom-select-trigger')
+        ?.getAttribute('data-placeholder') || pageCopyList['defaultProvinceTips'] || '';
+      provinceTextEl.textContent = placeholder;
+      provinceTextEl.classList.add('placeholder');
+    }
+    document.querySelectorAll('.home-custom-select[data-target="home-province"] .home-custom-select-list li').forEach(li => {
+      li.classList.remove('selected');
+    });
+
+    // 3. 重置计算结果相关变量，避免残留导致全 0 或脏数据
+    pvGenAnnual = 0;
+    edirect = 0;
+    esolarUsedWithBattery = 0;
+    ebatteryOut = 0;
+    annualBatterySavings = 0;
+    annualNoBatterySavings = 0;
+    returnSolar = 0;
+    targetBatteryCapacity = 0;
+    yearBettery = 0;
+    ysolar = 0;
+
+    // 4. 关掉可能打开的自定义下拉
+    document.querySelectorAll('.home-custom-select.open').forEach(el => el.classList.remove('open'));
+
+    // 关闭分享按钮
+    const shareBtn = document.querySelector('.home-energy-share');
+    shareBtn.style.display = 'flex';
+  }
+
+  // 离开页面：立刻清空状态
+  window.addEventListener('pagehide', function () {
+    resetCalculatorState();
+  });
+
+  // ===== 弹窗模式：打开 / 关闭逻辑（仅 is_popup_mode 生效）=====
+  // 供外部按钮（如图文并排组件的按钮）通过 window.Jackery.openHomeEnergyModal() 唤起
+  (function () {
+    const modal = document.querySelector('[data-home-energy-modal]');
+    const overlay = document.querySelector('[data-home-energy-overlay]');
+    if (!modal || !overlay) return;
+
+    window.Jackery = window.Jackery || {};
+    var lockedScrollY = 0;
+    var vv = window.visualViewport;
+    var lastKeyboardState = null;
+    var lastFocusInput = null;
+
+    // 弹窗有固定遮罩和独立内容滚动，不修改页面 html/body 的滚动上下文。
+    // 这可避免 Safari/部分 Android 浏览器解除 overflow/fixed 锁时跳到 0。
+    function lockBackgroundScroll(scrollY) {
+      lockedScrollY = typeof scrollY === 'number' ? scrollY : (window.scrollY || 0);
+    }
+
+    function unlockBackgroundScroll() {
+      // 只清理可能由计算按钮或旧版本逻辑留下的锁定状态；不修改 scrollTop。
+      document.documentElement.classList.remove('no-scroll');
+      document.body.classList.remove('no-scroll');
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+    }
+
+    window.Jackery.openHomeEnergyModal = function (triggerElement, triggerScrollY) {
+      var openingScrollY = typeof triggerScrollY === 'number'
+        ? triggerScrollY
+        : Math.max(
+            window.scrollY || 0,
+            window.pageYOffset || 0,
+            document.documentElement.scrollTop || 0,
+            document.body.scrollTop || 0
+          );
+      modal.classList.remove('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      overlay.classList.remove('hidden');
+      lockBackgroundScroll(openingScrollY);
+      // 弹窗打开后容器才有宽度，重新判断更多产品是否需要 Swiper
+      requestAnimationFrame(function () {
+        initMoreProductSwiper();
+        initSolarPanelProductSwiper();
+        setTimeout(initMoreProductSwiper, 80);
+        setTimeout(initSolarPanelProductSwiper, 80);
+        setTimeout(initMoreProductSwiper, 250);
+        setTimeout(initSolarPanelProductSwiper, 250);
+        setTimeout(initMoreProductSwiper, 600);
+        setTimeout(initSolarPanelProductSwiper, 600);
+      });
+    };
+
+    window.Jackery.closeHomeEnergyModal = function () {
+      // 焦点留在即将隐藏的弹窗中会触发部分浏览器自动滚到页面顶部。
+      if (modal.contains(document.activeElement) && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+      overlay.classList.add('hidden');
+      unlockBackgroundScroll();
+    };
+
+    // 原生键盘打开时，各浏览器对 fixed + flex 弹窗的处理不同。
+    // 根据 visualViewport 的实际高度切换布局：标题栏固定可见，主体区域独立滚动。
+    function updateKeyboardLayout() {
+      var layoutH = document.documentElement.clientHeight || window.innerHeight;
+      var keyboardOpen = vv.height < layoutH * 0.78;
+      modal.classList.toggle('keyboard-open', keyboardOpen);
+      if (keyboardOpen) {
+        modal.style.setProperty('--vv-top', Math.round(vv.offsetTop) + 'px');
+        modal.style.setProperty('--vv-height', Math.round(vv.height) + 'px');
+      } else {
+        modal.style.removeProperty('--vv-top');
+        modal.style.removeProperty('--vv-height');
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', updateKeyboardLayout);
+      window.visualViewport.addEventListener('scroll', updateKeyboardLayout);
+    }
+    modal.addEventListener('focusin', function () { setTimeout(updateKeyboardLayout, 50); });
+    modal.addEventListener('focusout', function () { setTimeout(updateKeyboardLayout, 150); });
+
+    // 点击遮罩层(overlay)关闭：modal 已设为 pointer-events:none，背景点击会穿透到 overlay
+    overlay.addEventListener('click', window.Jackery.closeHomeEnergyModal);
+    // 点击关闭图标(×)关闭：关闭图标的实际节点 id 为 modal-close
+    modal.querySelector('#modal-close')?.addEventListener('click', window.Jackery.closeHomeEnergyModal);
+    // Esc 关闭
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        window.Jackery.closeHomeEnergyModal();
+      }
+    });
+  })();
+
+  // ===== 分享：截图 + share_type =====
+  // 文案
+  var SHARE_TITLE = {{ section.settings.share_title | default: 'Share' | json }};
+  var SHARE_MSG_SUCCESS = {{ section.settings.img_success_title | default: '分享图片已下载，请在打开的窗口中手动上传' | json }};
+  var SHARE_MSG_ERROR = {{ section.settings.img_error_title | default: '生成分享图片失败，请重试' | json }};
+
+  // 此组件只支持 Facebook、X、Reddit，使用独立实现避免被页面其他分享组件覆盖。
+  var HomeEnergyShare = {
+    getSocialShareAPI: function (type, title) {
+      var url = encodeURIComponent(window.location.href);
+      var text = encodeURIComponent(title || '');
+      var apis = {
+        facebook: 'https://www.facebook.com/sharer/sharer.php?u=' + url,
+        x: 'https://x.com/intent/post?url=' + url + '&text=' + text,
+        reddit: 'https://www.reddit.com/submit?url=' + url + '&title=' + text
+      };
+      return apis[type] || apis.facebook;
+    }
+  };
+
+  function dataURLtoBlob(dataURL) {
+    var arr = dataURL.split(',');
+    var mime = arr[0].match(/:(.*?);/)[1];
+    var bstr = atob(arr[1]);
+    var n = bstr.length;
+    var u8arr = new Uint8Array(n);
+    while (n--) u8arr[n] = bstr.charCodeAt(n);
+    return new Blob([u8arr], { type: mime });
+  }
+
+  function cleanCloneForCapture(root) {
+    if (!root) return;
+    root.querySelectorAll('.home-energy-share, .icon-tips').forEach(function (el) {
+      el.remove();
+    });
+    // 截图中直接收起操作按钮（display:none），避免卡片底部保留两个按钮的空白高度；
+    // 产品图适配尺寸在克隆挂载、图片解码后由 fixCaptureRecommendImageFit 按容器实际大小计算。
+    root.querySelectorAll('.recommend-product-actions').forEach(function (el) {
+      el.style.setProperty('display', 'none', 'important');
+      el.style.setProperty('pointer-events', 'none', 'important');
+    });
+    root.querySelectorAll('img').forEach(function (img) {
+      var src = (img.getAttribute('src') || img.getAttribute('data-src') || '').trim();
+      if (!src || src === '#' || src.indexOf('Liquid error') !== -1 || src.indexOf('invalid url') !== -1) {
+        img.remove();
+        return;
+      }
+      if (!img.getAttribute('src') && img.getAttribute('data-src')) {
+        img.setAttribute('src', img.getAttribute('data-src'));
+      }
+      img.removeAttribute('loading');
+    });
+    root.querySelectorAll('a').forEach(function (a) {
+      var href = (a.getAttribute('href') || '').trim();
+      if (href.indexOf('Liquid error') !== -1 || href.indexOf('invalid url') !== -1) {
+        a.removeAttribute('href');
+      }
+    });
+
+    // diff-end-img 会输出多组 source/srcset。截图副本不需要再次做响应式选源，
+    // 删除 source 后保留 picture 外层，避免丢失 icon 原本的 flex 尺寸和定位。
+    root.querySelectorAll('picture').forEach(function (picture) {
+      var image = picture.querySelector('img');
+      if (!image || !picture.parentNode) return;
+      var src = image.currentSrc || image.getAttribute('src') || image.getAttribute('data-src');
+      picture.querySelectorAll('source').forEach(function (source) {
+        source.remove();
+      });
+      if (src) image.setAttribute('src', src);
+      image.removeAttribute('srcset');
+      image.removeAttribute('data-srcset');
+      image.removeAttribute('loading');
+    });
+
+    root.querySelectorAll('*').forEach(function (el) {
+      if (el.style) {
+        var isProductSpec = el.matches(
+          '.recommend-product-spec-item, .recommend-product-spec-name, .recommend-product-spec-value'
+        );
+        var isRecommendProductImage = el.matches(
+          '.recommend-product-img, .recommend-product-img img'
+        );
+
+        if (isProductSpec) {
+          // 产品规格依赖 overflow 截断超长文本；截图副本不能解除该限制。
+          el.style.setProperty('min-width', '0', 'important');
+          el.style.setProperty('max-width', '100%', 'important');
+          el.style.setProperty('overflow', 'hidden', 'important');
+        } else if (!isRecommendProductImage) {
+          el.style.overflow = 'visible';
+          el.style.maxHeight = 'none';
+        }
+      }
+    });
+
+    root.querySelectorAll('.recommend-product-spec-name').forEach(function (el) {
+      // 当前分支的规格名称最多展示两行，截图副本保持与页面一致。
+      el.style.setProperty('display', '-webkit-box', 'important');
+      el.style.setProperty('width', '100%', 'important');
+      el.style.setProperty('white-space', 'normal', 'important');
+      el.style.setProperty('-webkit-box-orient', 'vertical', 'important');
+      el.style.setProperty('-webkit-line-clamp', '2', 'important');
+      el.style.setProperty('overflow-wrap', 'anywhere', 'important');
+      el.style.setProperty('text-overflow', 'ellipsis', 'important');
+    });
+
+    root.querySelectorAll('.recommend-product-spec-value').forEach(function (el) {
+      el.style.setProperty('display', '-webkit-box', 'important');
+      el.style.setProperty('width', '100%', 'important');
+      el.style.setProperty('white-space', 'normal', 'important');
+      el.style.setProperty('-webkit-box-orient', 'vertical', 'important');
+      el.style.setProperty('-webkit-line-clamp', '2', 'important');
+      el.style.setProperty('overflow-wrap', 'anywhere', 'important');
+      el.style.setProperty('text-overflow', 'ellipsis', 'important');
+    });
+
+    // 推荐产品名称在页面上按设计截断（桌面单行省略、小屏两行 clamp），
+    // 分享截图里需要完整展示：仅覆盖截图副本样式，不影响页面本身。
+    root.querySelectorAll('.recommend-product-title').forEach(function (el) {
+      el.style.setProperty('display', 'block', 'important');
+      el.style.setProperty('white-space', 'normal', 'important');
+      el.style.setProperty('overflow', 'visible', 'important');
+      el.style.setProperty('overflow-wrap', 'break-word', 'important');
+      el.style.setProperty('text-overflow', 'clip', 'important');
+    });
+  }
+
+  // iOS WebKit 在 html2canvas 序列化 flex 换行文本时，偶尔仍按单行高度计算父级，
+  // 导致下一行数值覆盖标题。仅修正截图副本，并把实际排版高度写成明确的 px。
+  function normalizeCaptureResultHeadings(root) {
+    var headings = Array.prototype.slice.call(root.querySelectorAll('.clacuation-header-tit'));
+    headings.forEach(function (heading) {
+      var title = heading.querySelector('.calculation-results-tip-text');
+      if (!title) return;
+
+      var computed = window.getComputedStyle(title);
+      var fontSize = parseFloat(computed.fontSize) || 16;
+      var lineHeight = Math.ceil(fontSize * 1.3);
+      var expectedLines = parseInt(title.getAttribute('data-capture-lines'), 10) || 0;
+
+      heading.style.setProperty('display', 'block', 'important');
+      heading.style.setProperty('height', 'auto', 'important');
+      heading.style.setProperty('min-height', '0', 'important');
+      heading.style.setProperty('margin-bottom', '8px', 'important');
+      title.style.setProperty('display', 'block', 'important');
+      title.style.setProperty('width', '100%', 'important');
+      title.style.setProperty('height', 'auto', 'important');
+      title.style.setProperty('line-height', lineHeight + 'px', 'important');
+      title.style.setProperty('white-space', expectedLines === 1 ? 'nowrap' : 'normal', 'important');
+      title.style.setProperty('overflow-wrap', 'break-word', 'important');
+      title.style.setProperty('word-break', 'normal', 'important');
+
+      void title.offsetHeight;
+      var renderedHeight = expectedLines
+        ? lineHeight * expectedLines
+        : Math.max(title.scrollHeight, title.getBoundingClientRect().height, lineHeight);
+      renderedHeight = Math.ceil(renderedHeight) + 2;
+      title.style.setProperty('min-height', renderedHeight + 'px', 'important');
+      heading.style.setProperty('min-height', renderedHeight + 'px', 'important');
+    });
+  }
+
+  function copyCaptureHeadingLineCounts(source, clone) {
+    var sourceTitles = source.querySelectorAll('.calculation-results-tip-text');
+    var cloneTitles = clone.querySelectorAll('.calculation-results-tip-text');
+    Array.prototype.forEach.call(sourceTitles, function (title, index) {
+      if (!cloneTitles[index]) return;
+      var range = document.createRange();
+      range.selectNodeContents(title);
+      var rects = Array.prototype.slice.call(range.getClientRects());
+      var lineTops = [];
+      rects.forEach(function (rect) {
+        if (!lineTops.some(function (top) { return Math.abs(top - rect.top) < 2; })) {
+          lineTops.push(rect.top);
+        }
+      });
+      cloneTitles[index].setAttribute('data-capture-lines', String(Math.max(1, lineTops.length)));
+    });
+  }
+
+  function copyResolvedImageSources(source, clone) {
+    var sourceImages = source.querySelectorAll('img');
+    var cloneImages = clone.querySelectorAll('img');
+    Array.prototype.forEach.call(sourceImages, function (image, index) {
+      var cloneImage = cloneImages[index];
+      if (!cloneImage) return;
+
+      // currentSrc 是浏览器在当前 viewport 下真正加载的资源，避免 iOS 在离屏
+      // picture/srcset 克隆后重新选择失败，导致图片变成空白。
+      var resolvedSrc = image.currentSrc || image.getAttribute('src') || image.getAttribute('data-src');
+      if (resolvedSrc && resolvedSrc !== 'about:blank' && resolvedSrc.indexOf('[object') === -1) {
+        var imageRect = image.getBoundingClientRect();
+        var picture = image.closest('picture');
+        var pictureRect = picture ? picture.getBoundingClientRect() : null;
+        var imageStyle = window.getComputedStyle(image);
+        var resolvedWidth = (pictureRect && pictureRect.width) || imageRect.width || parseFloat(imageStyle.width) || 0;
+        var resolvedHeight = (pictureRect && pictureRect.height) || imageRect.height || parseFloat(imageStyle.height) || 0;
+
+        cloneImage.setAttribute('crossorigin', 'anonymous');
+        cloneImage.setAttribute('src', resolvedSrc);
+        cloneImage.removeAttribute('srcset');
+        cloneImage.removeAttribute('data-srcset');
+        cloneImage.removeAttribute('loading');
+
+        // 即使保留 picture 外层，也不能再依赖 iframe 里异步加载的 CSS 来决定尺寸。
+        // 固定当前页面已经渲染出的尺寸，避免带背景的 icon 被 flex 压缩或拉伸。
+        if (image.classList.contains('recommend-product-image')) {
+          cloneImage.style.setProperty('width', '100%', 'important');
+          cloneImage.style.setProperty('height', '100%', 'important');
+          cloneImage.style.setProperty('max-width', '100%', 'important');
+          cloneImage.style.setProperty('max-height', '100%', 'important');
+          cloneImage.style.setProperty('object-fit', 'contain', 'important');
+        } else if (resolvedWidth > 0 && resolvedHeight > 0) {
+          cloneImage.style.setProperty('width', resolvedWidth + 'px', 'important');
+          cloneImage.style.setProperty('height', resolvedHeight + 'px', 'important');
+          cloneImage.style.setProperty('min-width', resolvedWidth + 'px', 'important');
+          cloneImage.style.setProperty('min-height', resolvedHeight + 'px', 'important');
+          cloneImage.style.setProperty('max-width', resolvedWidth + 'px', 'important');
+          cloneImage.style.setProperty('max-height', resolvedHeight + 'px', 'important');
+          cloneImage.style.setProperty('flex-grow', '0', 'important');
+          cloneImage.style.setProperty('flex-shrink', '0', 'important');
+          cloneImage.style.setProperty('flex-basis', resolvedWidth + 'px', 'important');
+        }
+        cloneImage.style.setProperty('display', 'block', 'important');
+        cloneImage.style.setProperty('object-fit', imageStyle.objectFit || 'contain', 'important');
+      }
+    });
+  }
+
+  // html2canvas 不支持 object-fit，会直接把图片拉伸填满元素框，导致主推荐产品图
+  // 被拉宽/变形。这里在克隆挂载、图片解码完成后，按图片原始宽高比计算 contain
+  // 适配的像素尺寸，让绘制框比例与图片一致，html2canvas 按 1:1 绘制即可。
+  function fixCaptureRecommendImageFit(root) {
+    if (!root) return;
+    root.querySelectorAll('.recommend-product-img').forEach(function (container) {
+      var img = container.querySelector('img');
+      if (!img || !img.naturalWidth || !img.naturalHeight) return;
+      var box = container.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      var scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+      img.style.setProperty('position', 'static', 'important');
+      img.style.setProperty('width', (img.naturalWidth * scale) + 'px', 'important');
+      img.style.setProperty('height', (img.naturalHeight * scale) + 'px', 'important');
+      img.style.setProperty('max-width', 'none', 'important');
+      img.style.setProperty('max-height', 'none', 'important');
+      // 尺寸已按原始比例适配，fill 与 contain 等效，且不依赖 html2canvas 的 object-fit 支持
+      img.style.setProperty('object-fit', 'fill', 'important');
+    });
+  }
+
+  // iOS 上 iframe 内的图片可能在 html2canvas 开始后才完成解码。
+  // 原页面的 img 已经显示，并不代表截图副本中的 img 已经有可用的自然尺寸。
+  function waitForCaptureImages(root) {
+    var images = Array.prototype.slice.call(root.querySelectorAll('img'));
+    if (!images.length) return Promise.resolve();
+
+    return Promise.all(images.map(function (image) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        var timer = setTimeout(done, 1500);
+        function done() {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          image.removeEventListener('load', done);
+          image.removeEventListener('error', done);
+          resolve();
+        }
+
+        image.addEventListener('load', done, { once: true });
+        image.addEventListener('error', done, { once: true });
+        if (image.complete && image.naturalWidth > 0) {
+          if (typeof image.decode === 'function') {
+            image.decode().catch(function () {}).then(done);
+          } else {
+            done();
+          }
+        }
+      });
+    })).then(function () {
+      return new Promise(function (resolve) {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(resolve);
+        });
+      });
+    });
+  }
+
+  var captureIconDataCache = Object.create(null);
+
+  // 避免iOS、iframe或跨域图片在html2canvas截图时出现图标丢失、解码未完成或画布污染的问题
+  function fetchCaptureImageDataURL(url) {
+    if (!url || /^data:|^blob:|^about:/i.test(url)) return Promise.resolve(null);
+    var absoluteURL;
+    try {
+      absoluteURL = new URL(url, document.baseURI).href;
+    } catch (error) {
+      return Promise.resolve(null);
+    }
+    if (captureIconDataCache[absoluteURL]) return Promise.resolve(captureIconDataCache[absoluteURL]);
+    if (typeof window.fetch !== 'function' || typeof FileReader === 'undefined') return Promise.resolve(null);
+
+    var timeout = new Promise(function (resolve) {
+      setTimeout(function () { resolve(null); }, 1800);
+    });
+    var request = window.fetch(absoluteURL, {
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'force-cache'
+    }).then(function (response) {
+      if (!response.ok) throw new Error('icon fetch failed');
+      return response.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }).catch(function () { return null; });
+
+    return Promise.race([request, timeout]).then(function (dataURL) {
+      if (dataURL) captureIconDataCache[absoluteURL] = dataURL;
+      return dataURL;
+    });
+  }
+
+  function loadCaptureRasterImage(dataURL) {
+    return new Promise(function (resolve) {
+      if (!dataURL) return resolve(null);
+      var image = new Image();
+      var settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        image.onload = null;
+        image.onerror = null;
+        resolve(result);
+      }
+      image.onload = function () { finish(image); };
+      image.onerror = function () { finish(null); };
+      image.src = dataURL;
+      if (typeof image.decode === 'function') {
+        image.decode().then(function () { finish(image); }).catch(function () {});
+      }
+    });
+  }
+
+  function rasterizeCaptureIcons(source, clone, captureDoc) {
+    var sourceImages = source.querySelectorAll('img');
+    var cloneImages = clone.querySelectorAll('img');
+    var tasks = [];
+    Array.prototype.forEach.call(sourceImages, function (image, index) {
+      var cloneImage = cloneImages[index];
+      if (!cloneImage) return;
+      var rect = image.getBoundingClientRect();
+      var className = typeof image.className === 'string' ? image.className : '';
+      var isChartIcon = !!image.closest('.calculation-chat');
+      var isSmallIcon = rect.width > 0 && rect.height > 0 && rect.width <= 80 && rect.height <= 80;
+      var hasIconSizeClass = /(^|\s)w-(6|10)(\s|$)/.test(className);
+      if (!isChartIcon && !isSmallIcon && !hasIconSizeClass) return;
+
+      var src = (image.currentSrc || image.getAttribute('src') || image.getAttribute('data-src') || '').trim();
+      tasks.push(fetchCaptureImageDataURL(src).then(function (dataURL) {
+        return loadCaptureRasterImage(dataURL);
+      }).then(function (rasterImage) {
+        if (!rasterImage || !cloneImage.parentNode) return;
+
+        var picture = image.closest('picture');
+        var pictureRect = picture ? picture.getBoundingClientRect() : null;
+        var imageRect = image.getBoundingClientRect();
+        var cssWidth = (pictureRect && pictureRect.width) || imageRect.width || 0;
+        var cssHeight = (pictureRect && pictureRect.height) || imageRect.height || 0;
+        if (!cssWidth || !cssHeight) return;
+
+        var rasterScale = 2;
+        var canvas = captureDoc.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(cssWidth * rasterScale));
+        canvas.height = Math.max(1, Math.round(cssHeight * rasterScale));
+        canvas.className = cloneImage.className || '';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = cloneImage.style.cssText;
+        canvas.style.setProperty('display', 'block', 'important');
+        canvas.style.setProperty('width', cssWidth + 'px', 'important');
+        canvas.style.setProperty('height', cssHeight + 'px', 'important');
+        canvas.style.setProperty('min-width', cssWidth + 'px', 'important');
+        canvas.style.setProperty('min-height', cssHeight + 'px', 'important');
+        canvas.style.setProperty('max-width', cssWidth + 'px', 'important');
+        canvas.style.setProperty('max-height', cssHeight + 'px', 'important');
+
+        var context = canvas.getContext('2d');
+        if (!context) return;
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+
+        var objectFit = window.getComputedStyle(image).objectFit || 'contain';
+        var pixelWidth = canvas.width;
+        var pixelHeight = canvas.height;
+        var sourceWidth = rasterImage.naturalWidth || rasterImage.width;
+        var sourceHeight = rasterImage.naturalHeight || rasterImage.height;
+        var fitScale = objectFit === 'contain'
+          ? Math.min(pixelWidth / sourceWidth, pixelHeight / sourceHeight)
+          : Math.max(pixelWidth / sourceWidth, pixelHeight / sourceHeight);
+        var drawWidth = sourceWidth * fitScale;
+        var drawHeight = sourceHeight * fitScale;
+        context.drawImage(
+          rasterImage,
+          (pixelWidth - drawWidth) / 2,
+          (pixelHeight - drawHeight) / 2,
+          drawWidth,
+          drawHeight
+        );
+        cloneImage.parentNode.replaceChild(canvas, cloneImage);
+      }));
+    });
+    return Promise.all(tasks);
+  }
+
+  function loadHtml2Canvas() {
+    if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'https://html2canvas.hertzen.com/dist/html2canvas.min.js';
+      script.async = true;
+      script.setAttribute('data-cookieconsent', 'ignore');
+      document.head.appendChild(script);
+      var timer = setTimeout(function () {
+        reject(new Error('html2canvas 加载超时'));
+      }, 3000);
+      var check = function () {
+        clearTimeout(timer);
+        if (typeof window.html2canvas === 'function') {
+          resolve(window.html2canvas);
+        } else {
+          reject(new Error('html2canvas 脚本未导出全局方法'));
+        }
+      };
+      script.addEventListener('load', check, { once: true });
+      script.addEventListener('error', function () {
+        clearTimeout(timer);
+        reject(new Error('html2canvas 脚本加载失败'));
+      }, { once: true });
+    });
+  }
+
+  async function buildShareImage() {
+    var t0 = performance.now();
+    var box1 = document.querySelector('.calculation-box-1');
+    var box2 = document.querySelector('.calculation-box-2');
+
+    if (!box1 || !box2) {
+      return Promise.reject(
+        new Error('未找到计算结果模块 (.calculation-box-1 / .calculation-box-2)')
+      );
+    }
+
+    // 产品图是接口返回后动态设置 src，图表中心图标来自 picture + lazy img。
+    // 两个源区域都准备好后再 clone，避免 iOS 克隆出空图片。
+    // 必须按当前端真实宽度截图。移动端强制 600px 会保留移动端 media query，
+    // 同时把内容撑宽，从而造成文字挤压、饼图和柱状图错位。
+    var boxWidth = Math.ceil(Math.max(
+      box1.getBoundingClientRect().width || 0,
+      box2.getBoundingClientRect().width || 0,
+      box1.offsetWidth || 0,
+      box2.offsetWidth || 0
+    ));
+    // 截图 iframe 使用页面真实视口宽度判断响应式断点，避免小分辨率 PC
+    // 因结果卡片本身小于 1080px 而误用移动端/窄屏布局。
+    var captureViewportWidth = Math.max(window.innerWidth || 0, boxWidth + 24);
+    var wrap = document.createElement('div');
+    var captureFrame = document.createElement('iframe');
+    captureFrame.setAttribute('aria-hidden', 'true');
+    captureFrame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + captureViewportWidth + 'px;height:1px;border:0;opacity:0.01;pointer-events:none;';
+    document.body.appendChild(captureFrame);
+    var captureDoc = captureFrame.contentDocument;
+    // 不要在主题内联脚本中 document.write HTML。demo 构建器会把这类标签
+    // 字符串误解析成页面标记，导致后半段 JS 直接显示在页面上。
+    // about:blank iframe 已经有自己的 head/body，直接复用即可。
+    var captureHead = captureDoc.head || captureDoc.documentElement.appendChild(captureDoc.createElement('head'));
+    var captureBody = captureDoc.body || captureDoc.documentElement.appendChild(captureDoc.createElement('body'));
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (link) {
+      var clonedLink = captureDoc.createElement('link');
+      clonedLink.rel = 'stylesheet';
+      clonedLink.href = link.href;
+      captureHead.appendChild(clonedLink);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('style'), function (style) {
+      var clonedStyle = captureDoc.createElement('style');
+      clonedStyle.textContent = style.textContent;
+      captureHead.appendChild(clonedStyle);
+    });
+    wrap.setAttribute('data-home-energy-share-wrap', '1');
+    // 不能用 opacity:0 / visibility:hidden，部分 iOS 截图引擎会截成空白；放到屏幕外
+    wrap.style.cssText =
+      'position:absolute;' +
+      'left:0;' +
+      'top:0;' +
+      'width:' + (boxWidth + 24) + 'px;' +
+      'background:#fff;' +
+      'padding:12px;' +
+      'box-sizing:border-box;' +
+      'pointer-events:none;' +
+      'overflow:visible;' +
+      'z-index:-1;';
+
+    var clone1 = box1.cloneNode(true);
+    var clone2 = box2.cloneNode(true);
+    // 美国站分享截图在主推荐模块下方展示固定免责声明，仅修改截图副本。
+    if (siteCountry === 'US') {
+      var usCaptureDisclaimer = document.createElement('p');
+      usCaptureDisclaimer.className = 'recommend-product-tips text-sm font-normal';
+      usCaptureDisclaimer.textContent = 'PS:  Coverage percentage claims are calculated using the latest U.S. EIA residential average electricity consumption data (10,500 kWh/year for U.S. national average; 6,000 kWh/year for California average). Individual user coverage varies based on household energy demand and solar performance.';
+      clone2.appendChild(usCaptureDisclaimer);
+    }
+    copyCaptureHeadingLineCounts(box1, clone1);
+    copyCaptureHeadingLineCounts(box2, clone2);
+    copyResolvedImageSources(box1, clone1);
+    copyResolvedImageSources(box2, clone2);
+    cleanCloneForCapture(clone1);
+    cleanCloneForCapture(clone2);
+    await rasterizeCaptureIcons(box1, clone1, captureDoc);
+    await rasterizeCaptureIcons(box2, clone2, captureDoc);
+    clone1.style.opacity = '1';
+    clone2.style.opacity = '1';
+    clone1.style.visibility = 'visible';
+    clone2.style.visibility = 'visible';
+    clone1.style.width = boxWidth + 'px';
+    clone2.style.width = boxWidth + 'px';
+    clone1.style.boxSizing = 'border-box';
+    clone2.style.boxSizing = 'border-box';
+
+    wrap.appendChild(clone1);
+    wrap.appendChild(clone2);
+    captureBody.appendChild(wrap);
+
+
+
+    return Promise.resolve()
+      .then(function () {
+        return waitForCaptureImages(wrap)
+          .then(function () {
+            fixCaptureRecommendImageFit(wrap);
+            normalizeCaptureResultHeadings(wrap);
+            return loadHtml2Canvas();
+          }).then(function (html2canvas) {
+
+          return html2canvas(wrap, {
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            allowTaint: false,
+            // 隔离 iframe 后只截取两个结果模块，使用 2 倍像素密度提升清晰度。
+            scale: 2,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: captureViewportWidth,
+            windowHeight: Math.max(captureBody.scrollHeight, wrap.scrollHeight, 1),
+            logging: false
+          });
+        });
+      })
+      .then(function (canvas) {
+        if (!canvas || !canvas.width || !canvas.height) {
+          throw new Error('html2canvas 未生成有效画布');
+        }
+
+        if (captureFrame.parentNode) captureFrame.parentNode.removeChild(captureFrame);
+        var dataURL = canvas.toDataURL('image/jpeg', 1);
+
+        return dataURL;
+      })
+      .catch(function (err) {
+        if (captureFrame.parentNode) captureFrame.parentNode.removeChild(captureFrame);
+        throw err;
+      });
+  }
+
+  function downloadShareImage(dataURL) {
+    try {
+      var blob = dataURLtoBlob(dataURL);
+      var objectUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = 'home-energy-storage.jpg';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 30000);
+      return true;
+    } catch (e) {
+      console.error('[home-energy-share] 下载失败:', e);
+      return false;
+    }
+  }
+
+  function isMobileShareDevice() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1024);
+  }
+
+  function shareWithType(dataURL, shareType) {
+    var title = document.title || 'Home Energy Storage';
+    var type = shareType || 'facebook';
+    var targetUrl = HomeEnergyShare.getSocialShareAPI(type, title);
+    var downloaded = downloadShareImage(dataURL);
+
+    if (isMobileShareDevice()) {
+      return showShareContinue(targetUrl, downloaded);
+    }
+
+    if (downloaded) {
+      setTimeout(function () {
+        if (window.pushSuccessMessage) window.pushSuccessMessage(SHARE_MSG_SUCCESS);
+      }, 300);
+    }
+    return Promise.resolve();
+  }
+
+  function showShareContinue(targetUrl, downloaded) {
+    return new Promise(function (resolve) {
+      var oldDialog = document.querySelector('[data-home-energy-share-confirm]');
+      if (oldDialog) oldDialog.remove();
+
+      // 记录打开前的滚动位置：.no-scroll 会把 html 高度压缩到视口高度，
+      // 导致 scrollTop 被钳到 0；关闭弹窗后需手动恢复，否则页面会跳回顶部。
+      var savedScrollY = window.scrollY || window.pageYOffset ||
+        document.documentElement.scrollTop || document.body.scrollTop || 0;
+
+      var overlay = document.createElement('div');
+      overlay.setAttribute('data-home-energy-share-confirm', '1');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000000000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55);box-sizing:border-box;';
+
+      var dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.style.cssText = 'width:min(100%,360px);padding:24px;background:#fff;color:#242f20;box-sizing:border-box;text-align:center;box-shadow:0 12px 36px rgba(0,0,0,.25);';
+
+      var message = document.createElement('p');
+      message.style.cssText = 'margin:0 0 20px;font-size:16px;line-height:1.5;';
+      message.textContent = downloaded ? SHARE_MSG_SUCCESS : 'Image is ready. Continue to share.';
+
+      var actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:12px;';
+
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = '×';
+      cancel.setAttribute('aria-label', 'Close');
+      cancel.style.cssText = 'width:48px;height:48px;border:1px solid #c6c7c8;background:#fff;color:#242f20;font-size:24px;cursor:pointer;';
+
+      var proceed = document.createElement('button');
+      proceed.type = 'button';
+      proceed.textContent = SHARE_TITLE;
+      proceed.style.cssText = 'flex:1;height:48px;border:0;background:#242f20;color:#fff;font-size:16px;font-weight:600;cursor:pointer;';
+
+      function closeDialog() {
+        document.removeEventListener('keydown', onKeydown);
+        document.documentElement.classList.remove('no-scroll');
+        document.body.classList.remove('no-scroll');
+        // 恢复打开前的滚动位置，避免页面跳回顶部
+        window.scrollTo(0, savedScrollY);
+        overlay.remove();
+        resolve();
+      }
+      function onKeydown(event) {
+        if (event.key === 'Escape') closeDialog();
+      }
+
+      cancel.addEventListener('click', closeDialog);
+      overlay.addEventListener('click', function (event) {
+        if (event.target === overlay) closeDialog();
+      });
+      proceed.addEventListener('click', function () {
+        document.removeEventListener('keydown', onKeydown);
+        window.open(targetUrl, '_blank');
+        closeDialog();
+      });
+      document.addEventListener('keydown', onKeydown);
+
+      actions.appendChild(cancel);
+      actions.appendChild(proceed);
+      dialog.appendChild(message);
+      dialog.appendChild(actions);
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+      document.documentElement.classList.add('no-scroll');
+      document.body.classList.add('no-scroll');
+      proceed.focus();
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var shareBtn = e.target.closest('.home-energy-share');
+    if (!shareBtn) return;
+    e.preventDefault();
+    if (shareBtn.dataset.sharing) return;
+    if (isPopupMode) pushTracking(shareBtn.innerText, 'calculator_result');
+    shareBtn.dataset.sharing = '1';
+    var prevOpacity = shareBtn.style.opacity;
+    shareBtn.style.opacity = '0.6';
+    var shareType = shareBtn.getAttribute('data-share-type') || 'facebook';
+    if (['facebook', 'x', 'reddit'].indexOf(shareType) === -1) shareType = 'facebook';
+
+    // PC 必须在原始点击事件内打开平台，否则异步截图结束后会被 popup blocker 拦截。
+    // 使用普通新标签页，不创建会被系统“另存为”窗口挤压的小尺寸 popup。
+    if (!isMobileShareDevice()) {
+      var desktopTargetUrl = HomeEnergyShare.getSocialShareAPI(
+        shareType,
+        document.title || 'Home Energy Storage'
+      );
+      window.open(desktopTargetUrl, '_blank');
+    }
+
+    buildShareImage()
+      .then(function (dataURL) {
+
+        return shareWithType(dataURL, shareType);
+      })
+      .catch(function (err) {
+        if (window.pushErrorMessage) window.pushErrorMessage(SHARE_MSG_ERROR);
+        else alert(SHARE_MSG_ERROR + ': ' + (err && err.message ? err.message : ''));
+      })
+      .finally(function () {
+        shareBtn.style.opacity = prevOpacity;
+        delete shareBtn.dataset.sharing;
+      });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "V5 - Home Energy Storage",
+  "tag": "section",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    { "type": "header", "content": "计算器展示模式" },
+    { "type": "checkbox", "id": "is_popup_mode", "label": "是否为弹窗模式", "default": false, "info": "开启后组件以弹窗形式展示" }, 
+    { "type": "text", "id": "popup_title", "label": "弹窗标题" },  
+    { "type": "text", "id": "share_title", "label": "分享按钮文案", "default": "Share" }, 
+    {
+      "type": "select",
+      "id": "share_type",
+      "label": "分享平台",
+      "default": "facebook",
+      "options": [
+        { "label": "Facebook", "value": "facebook" },
+        { "label": "X", "value": "x" },
+        { "label": "Reddit", "value": "reddit" }
+      ]
+    }, 
+    { "type": "text", "id": "img_success_title", "label": "生成图片成功提示文案", "default": "分享图片已下载，请在打开的窗口中手动上传" }, 
+    { "type": "text", "id": "img_error_title", "label": "生成图片失败提示文案", "default": "生成分享图片失败，请重试" }, 
+
+    { "type": "header", "content": "是否已安装太阳能"},
+    { "type": "checkbox", "id": "is_open_solar_panels", "label": "是否开启没有太阳能板选项", "default": false }, 
+    { "type": "image_picker", "id": "home_install_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+
+    { "type": "header", "content": "太阳能板安装条件", "visible_if": "{{ section.settings.is_open_solar_panels == true }}" },
+    { "type": "image_picker", "id": "solar_panels_install_img", "label": "图标", "info":"推荐尺寸: 40x40", "visible_if": "{{ section.settings.is_open_solar_panels == true }}" },
+    { "type": "text", "id": "max_power_basic_note", "label": "家庭最大功率电器提示信息", "visible_if": "{{ section.settings.is_open_solar_panels == true }}"  },
+
+    { "type": "header", "content": "家庭能源消耗信息"},
+    { "type": "image_picker", "id": "home_energy_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "image_picker", "id": "basic_bg_pc", "label": "总光伏装机容量PC背景图片", "info":"推荐尺寸: 1256x167" },
+    { "type": "image_picker", "id": "basic_bg_mb", "label": "总光伏装机容量MB背景图片", "info":"推荐尺寸: 311x182" },
+    { "type": "text", "id": "basic_note", "label": "提示信息" },
+    { "type": "header", "content": "家庭用电信息"},
+    { "type": "image_picker", "id": "home_num_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "header", "content": "电网购买电力信息"},
+    { "type": "image_picker", "id": "buy_ele_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "header", "content": "预计上网电价信息"},
+    { "type": "image_picker", "id": "expected_ele_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "header", "content": "计算结果图表"},
+    { "type": "image_picker", "id": "home_chart_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "image_picker", "id": "chart_img", "label": "图表中心图标", "info":"推荐尺寸: 40x40" },
+    { "type": "header", "content": "推荐产品"},
+    { "type": "image_picker", "id": "recommend_product_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "text", "id": "recommend_product_note", "label": "推荐产品提示" },
+    { "type": "header", "content": "更多产品推荐"},
+    { "type": "image_picker", "id": "recommend_more_product_img", "label": "图标", "info":"推荐尺寸: 40x40" },
+    { "type": "header", "content": "太阳能板产品推荐", "visible_if": "{{ section.settings.is_open_solar_panels == true }}"},
+    { "type": "image_picker", "id": "solar_panels_product_img", "label": "图标", "info":"推荐尺寸: 40x40", "visible_if": "{{ section.settings.is_open_solar_panels == true }}" },
+    { "type": "checkbox", "id": "show_discount_tag", "label": "显示折扣角标", "default": true },
+    {
+      "type": "select",
+      "id": "discount_tag_display_style",
+      "label": "折扣角标展示形式",
+      "options": [
+        {
+          "label": "优惠金额",
+          "value": "amount"
+        },
+        {
+          "label": "折扣百分比",
+          "value": "percent"
+        }
+      ],
+      "visible_if": "{{ section.settings.show_discount_tag == true }}"
+    },
+    {
+      "type": "text",
+      "id": "discount_amount_display_style",
+      "label": "折扣角标优惠金额展示形式",
+      "default": "() OFF",
+      "info": "示例：-()、() OFF。()最终会显示为\"带货币符号的金额\"",
+      "visible_if": "{{ section.settings.show_discount_tag == true and section.settings.discount_tag_display_style == 'amount' }}"
+    },
+    {
+      "type": "text",
+      "id": "discount_percent_display_style",
+      "label": "折扣角标折扣百分比展示形式",
+      "default": "()% OFF",
+      "info": "示例：-()%、()% OFF。()最终会显示为具体数值",
+      "visible_if": "{{ section.settings.show_discount_tag == true and section.settings.discount_tag_display_style == 'percent' }}"
+    },
+    { "type": "text", "id": "terms_condition_title", "label": "Terms & Condition 标题" },
+    { "type": "richtext", "id": "terms_condition_content", "label": "Terms & Condition 内容" }
+  ],
+  "presets": [
+    {
+      "name": "V5 - Home Energy Storage"
+    }
+  ]
+}
+{% endschema %}
+

@@ -1,0 +1,650 @@
+<style>
+  #shopify-section-{{ section.id }} {
+      background: {{ section.settings.bg_color }};
+  }
+
+  @media (max-width: 1023.98px) {
+      #mfj-{{ section.id }} .swiper:not(.swiper-initialized) .swiper-wrapper {
+          gap: 16px;
+      }
+      /* M端默认有 1rem 左边距，避免首卡贴齐视口边缘。
+         仅当 Swiper 初始化（内容溢出，可切换）时，去掉这个 1rem 边距让首卡贴齐视口左边。
+         状态切换通过 JS 给宿主加 .is-swiper-ready 类实现（更可靠） */
+      #shopify-section-{{ section.id }} .section-container-lg {
+          width: 22.4375rem;
+          margin-left: 1rem;
+      }
+      #mfj-{{ section.id }}.is-swiper-ready {
+          margin-left: 0;
+      }
+      #mfj-{{ section.id }}.is-swiper-ready .swiper {
+          overflow: visible;
+      }
+      #mfj-{{ section.id }}.is-swiper-ready .swiper-wrapper {
+          padding-left: 1rem;
+      }
+      /* M端最后一张卡片右边距 16px → 1rem，与 PC 端 60px（3.75rem）区分 */
+      #mfj-{{ section.id }}.is-swiper-ready .swiper-wrapper > .swiper-slide:last-child {
+          margin-right: 1rem;
+      }
+      #mfj-{{ section.id }} .mfj-navs {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+      }
+
+      /* M端全铺：关闭轮播，网格铺满；偶数一行两卡，奇数首卡独占一行 */
+      #mfj-{{ section.id }}[data-mb-full-grid] {
+          width: calc(100% - 2rem);
+          margin-left: 1rem
+      }
+      #mfj-{{ section.id }}[data-mb-full-grid] .mfj-navs {
+          display: none;
+      }
+      #mfj-{{ section.id }}[data-mb-full-grid] .mfj-mb-track {
+          margin-right: 0;
+      }
+      #mfj-{{ section.id }}[data-mb-full-grid] .swiper {
+          overflow: visible;
+      }
+      /* M端平铺 */
+      #mfj-{{ section.id }}[data-mb-full-grid] .swiper-wrapper {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.5625rem;
+          transform: none !important;
+      }
+      #mfj-{{ section.id }}[data-mb-full-grid] .swiper-slide {
+          width: 100%;
+          max-width: none;
+          margin-right: 0 !important;
+      }
+      /* 奇数卡片时，首卡独占整行*/
+      #mfj-{{ section.id }}[data-mb-full-grid] .swiper-slide:first-of-type:nth-last-of-type(odd) {
+          grid-column: 1 / -1;
+      }
+      /* 所有卡片独占一行 */
+      #mfj-{{ section.id }}[data-mb-full-grid][data-mb-one-row] .swiper-wrapper {
+          grid-template-columns: minmax(0, 1fr);
+      }
+      #mfj-{{ section.id }}[data-mb-full-grid][data-mb-one-row] .swiper-slide,
+      #mfj-{{ section.id }}[data-mb-full-grid][data-mb-one-row] .swiper-slide:first-of-type {
+          grid-column: auto;
+      }
+  }
+
+  /* PC 端：手势默认隐藏，仅当内容溢出（JS 自动添加 lg:flex 标记）时显示 */
+  @media (min-width: 1024px) {
+      #mfj-{{ section.id }} .mfj-navs {
+          display: none;
+      }
+      #mfj-{{ section.id }} .mfj-navs.lg\:flex {
+          display: flex;
+      }
+  }
+
+  /* PC 栅格宽度：固定按 V5 版心 1320px 计算（82.5rem），栅格系统不受影响 */
+  @media (min-width: 1024px) {
+      /* 预置间距 */
+      #mfj-{{ section.id }} .swiper:not(.swiper-initialized) .swiper-wrapper {
+          gap: 24px;
+      }
+      #mfj-{{ section.id }} .swiper-slide {
+          width: var(--pc-w);
+      }
+      /* 外层裁剪到视口边缘，防止 100vw 含滚动条导致整页水平滚动 */
+      #shopify-section-{{ section.id }} {
+          overflow: hidden;
+      }
+      /* 负 margin 突破版心：swiper 拉满 100vw 后向左推半个差值，左边缘顶到视口左边 */
+      #mfj-{{ section.id }} .swiper {
+          width: 100vw;
+          margin-left: calc((100% - 100vw) / 2);
+      }
+      /* 首卡左对齐版心：纯 CSS 实现（首屏即生效，避免 JS 初始化前的位置闪烁）；
+         calc 为负时 padding 自动钳制为 0，窄视口安全 */
+      #mfj-{{ section.id }} .swiper-wrapper {
+          padding-left: calc((100vw - 82.5rem) / 2);
+      }
+      /* 最后一张右对齐版心：视口减去 1320px 版心后取一半 */
+      #mfj-{{ section.id }} .swiper-wrapper > .swiper-slide:last-child {
+          margin-right: max(0px, calc((100vw - 82.5rem) / 2));
+      }
+  }
+</style>
+
+{%- capture style -%}
+    {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+{%- assign s = section.settings -%}
+
+{%- content_for 'block', type: 'v-heading-content', id: 'heading_content' -%}
+
+<v5-collection-know-more
+  id="mfj-{{ section.id }}"
+  {% if section.settings.anchor != blank %}
+    anchor-target="{{section.settings.anchor | escape}}"
+  {% endif %}
+  {% if s.mb_full_grid %}
+    data-mb-full-grid
+    {% if s.mb_grid_one_row %}
+      data-mb-one-row
+    {% endif %}
+  {% endif %}
+  style="{{ style }}"
+  class="section-padding block section-container-lg"
+>
+  <div class="mfj-mb-track flex flex-col gap-6 items-start justify-center w-full -mr-4 lg:mr-0">
+    <div class="relative w-full">
+      <div class="swiper overflow-hidden w-full" data-mfj-swiper>
+        <div class="swiper-wrapper">
+       
+          {% content_for 'blocks' %}
+        </div>
+      </div>
+      <div class="mfj-navs items-center justify-center gap-6 px-[3.75rem] w-full pt-6">
+        <button
+          type="button"
+          class="rounded-[2.75rem] w-10 h-10 cursor-pointer bg-transparent border-0 p-0 inline-flex items-center justify-center"
+          data-mfj-prev
+          aria-label="{{ 'sections.slideshow.previous_slideshow' | t }}"
+        >
+          {% render 'v5-icon-arrow-left' %}
+        </button>
+        <button
+          type="button"
+          class="rounded-[2.75rem] w-10 h-10 cursor-pointer bg-transparent border-0 p-0 inline-flex items-center justify-center"
+          data-mfj-next
+          aria-label="{{ 'sections.slideshow.next_slideshow' | t }}"
+        >
+          {% render 'v5-icon-arrow-right' %}
+        </button>
+      </div>
+    </div>
+  </div>
+</v5-collection-know-more>
+
+<script src="{{ 'sections-v5-collection-know-more.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+
+{% schema %}
+{
+  "name": "V5品类聚合页-视频图文轮播",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "anchor",
+      "label": "锚点定位ID(确保唯一性,禁止空格和-符号)"
+    },
+    {
+      "type": "number",
+      "id": "padding_top",
+      "label": "PC上边距",
+      "default": 96
+    },
+    {
+      "type": "number",
+      "id": "padding_bottom",
+      "label": "PC下边距",
+      "default": 96
+    },
+    {
+      "type": "text",
+      "id": "mb_padding_type",
+      "default": "custom",
+      "label": "MB边距",
+      "visible_if": "{{ false }}"
+    },
+    {
+      "type": "number",
+      "id": "padding_top_mb",
+      "label": "MB上边距",
+      "default": 128
+    },
+    {
+      "type": "number",
+      "id": "padding_bottom_mb",
+      "label": "MB下边距",
+      "default": 64
+    },
+    {
+      "type": "color_background",
+      "id": "bg_color",
+      "label": "背景颜色"
+    },
+    {
+      "type": "checkbox",
+      "id": "mb_full_grid",
+      "label": "M端全铺展示（关闭轮播）",
+      "info": "卡片奇数第一个独占一行，偶数每行两卡",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "mb_grid_one_row",
+      "label": "所有卡片独占一行",
+      "info": "每个卡片单独占满一行",
+      "default": false,
+      "visible_if": "{{ section.settings.mb_full_grid == true }}"
+    },
+    {
+      "type": "header",
+      "content": "视频设置"
+    },
+    {
+      "type": "paragraph",
+      "content": "PC端预览视频"
+    },
+    {
+      "type": "checkbox",
+      "id": "video_loop",
+      "label": "循环播放",
+      "default": true
+    }
+  ],
+  "blocks": [{ "type": "_v5-know-more-video-card" }, { "type": "_v5-know-more-img-card" }],
+  "presets": [
+    {
+      "name": "V5品类聚合页-视频图文轮播",
+      "category": "V5.0",
+      "settings": {
+        "anchor": "",
+        "padding_top": 48,
+        "padding_bottom": 48,
+        "mb_padding_type": "custom",
+        "padding_top_mb": 24,
+        "padding_bottom_mb": 32,
+        "bg_color": "",
+        "mb_full_grid": false,
+        "mb_grid_one_row": false,
+        "video_loop": true
+      },
+      "blocks": [
+        {
+          "type": "v-heading-content",
+          "static": true,
+          "id": "heading_content",
+          "settings": {
+            "padding_top": 48,
+            "padding_bottom": 0,
+            "padding_left": 0,
+            "padding_right": 0,
+            "mb_padding_type": "custom",
+            "padding_top_mb": 32,
+            "padding_bottom_mb": 0,
+            "padding_left_mb": 0,
+            "padding_right_mb": 0
+          }
+        },
+        {
+          "type": "_v5-know-more-img-card",
+          "settings": {
+            "pc_icon_img": "shopify://shop_images/Vector.svg",
+            "icon_align": "left",
+            "pc_grid_cols": "4",
+            "show_mask": true,
+            "mask_color": "#000000",
+            "mask_opacity": 60
+          },
+          "blocks": [
+            {
+              "type": "v-heading-content",
+              "settings": {
+                "page_width": "w-full",
+                "content_width": "content_full",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "custom",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0,
+                "radius_1": 0,
+                "radius_2": 0,
+                "radius_3": 0,
+                "radius_4": 0
+              },
+              "blocks": [
+                {
+                  "type": "_v-heading-content-heading",
+                  "settings": {
+                    "heading": "<p>卡片标题pc</p>",
+                    "mb_heading": "<p>卡片标题m</p>",
+                    "padding_top": 8,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "deafault",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb": 0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "heading_4",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "heading_5"
+                  }
+                },
+                {
+                  "type": "_v-heading-content-des",
+                  "settings": {
+                    "heading": "<p>卡片描述文案pc</p>",
+                    "mb_heading": "<p>卡片描述文案m</p>",
+                    "padding_top": 0,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "default",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb": 0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "text_b2",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "jds-rte-b3"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "_button-group",
+              "settings": {
+                "page_width": "w-full",
+                "pc_content_align": "left",
+                "mb_content_align": "left",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "default",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0
+              },
+              "blocks": [
+                {
+                  "type": "_button-group-btn",
+                  "settings": {
+                    "content": "shop now",
+                    "variant": "text",
+                    "animated": false,
+                    "interaction": "default",
+                    "kind": "custom",
+                    "custom_color": "#FD5000",
+                    "custom_text_color": "#FFFFFF",
+                    "disable_on_hover": true,
+                    "size": "large",
+                    "full_width": false,
+                    "custom_btn_padding": true,
+                    "icon": "arrow-right-long",
+                    "icon_position": "next",
+                    "href": "",
+                    "target": false,
+                    "padding_top": 0,
+                    "padding_bottom": 0,
+                    "padding_left": 0,
+                    "padding_right": 0
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "_v5-know-more-video-card",
+          "settings": {
+            "pc_icon_img": "shopify://shop_images/Vector.svg",
+            "icon_align": "left",
+            "pc_grid_cols": "4",
+            "show_mask": true,
+            "mask_color": "#000000",
+            "mask_opacity": 60
+          },
+          "blocks": [
+            {
+              "type": "v-heading-content",
+              "settings": {
+                "page_width": "w-full",
+                "content_width": "content_full",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "custom",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0,
+                "radius_1": 0,
+                "radius_2": 0,
+                "radius_3": 0,
+                "radius_4": 0
+              },
+              "blocks": [
+                {
+                  "type": "_v-heading-content-heading",
+                  "settings": {
+                    "heading": "<p>卡片标题pc</p>",
+                    "mb_heading": "<p>卡片标题m</p>",
+                    "padding_top": 8,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "default",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb": 0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "heading_4",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "heading_5"
+                  }
+                },
+                {
+                  "type": "_v-heading-content-des",
+                  "settings": {
+                    "heading": "<p>卡片描述文案pc</p>",
+                    "mb_heading": "<p>卡片描述文案m</p>",
+                    "padding_top": 0,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "default",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb": 0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "text_b2",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "jds-rte-b3"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "_button-group",
+              "settings": {
+                "page_width": "w-full",
+                "pc_content_align": "left",
+                "mb_content_align": "left",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "default",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0
+              },
+              "blocks": [
+                {
+                  "type": "_button-group-btn",
+                  "settings": {
+                    "content": "shop now",
+                    "variant": "text",
+                    "animated": false,
+                    "interaction": "default",
+                    "kind": "custom",
+                    "custom_color": "#FD5000",
+                    "custom_text_color": "#FFFFFF",
+                    "disable_on_hover": true,
+                    "size": "large",
+                    "full_width": false,
+                    "custom_btn_padding": true,
+                    "icon": "arrow-right-long",
+                    "icon_position": "next",
+                    "href": "",
+                    "target": false,
+                    "padding_top": 0,
+                    "padding_bottom": 0,
+                    "padding_left": 0,
+                    "padding_right": 0
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "_v5-know-more-img-card",
+          "settings": {
+            "pc_icon_img": "shopify://shop_images/Vector.svg",
+            "icon_align": "left",
+            "pc_grid_cols": "4",
+            "show_mask": true,
+            "mask_color": "#000000",
+            "mask_opacity": 60
+          },
+          "blocks": [
+            {
+              "type": "v-heading-content",
+              "settings": {
+                "page_width": "w-full",
+                "content_width": "content_full",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "custom",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0,
+                "radius_1": 0,
+                "radius_2": 0,
+                "radius_3": 0,
+                "radius_4": 0
+              },
+              "blocks": [
+                {
+                  "type": "_v-heading-content-heading",
+                  "settings": {
+                    "heading": "<p>卡片标题pc</p>",
+                    "mb_heading": "<p>卡片标题m</p>",
+                    "padding_top": 8,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "default",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb":0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "heading_4",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "heading_5"
+                  }
+                },
+                {
+                  "type": "_v-heading-content-des",
+                  "settings": {
+                    "heading": "<p>卡片描述文案pc</p>",
+                    "mb_heading": "<p>卡片描述文案m</p>",
+                    "padding_top": 0,
+                    "padding_bottom": 8,
+                    "padding_left": 0,
+                    "padding_right": 0,
+                    "mb_padding_type": "default",
+                    "padding_top_mb": 0,
+                    "padding_bottom_mb": 0,
+                    "padding_left_mb": 0,
+                    "padding_right_mb": 0,
+                    "alignment": "left",
+                    "alignment_mb": "left",
+                    "text_color": "#ffffff",
+                    "heading_size": "text_b2",
+                    "mb_content_type": "custom",
+                    "mb_heading_size": "jds-rte-b3"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "_button-group",
+              "settings": {
+                "page_width": "w-full",
+                "pc_content_align": "left",
+                "mb_content_align": "left",
+                "padding_top": 0,
+                "padding_bottom": 0,
+                "padding_left": 0,
+                "padding_right": 0,
+                "mb_padding_type": "default",
+                "padding_top_mb": 0,
+                "padding_bottom_mb": 0,
+                "padding_left_mb": 0,
+                "padding_right_mb": 0
+              },
+              "blocks": [
+                {
+                  "type": "_button-group-btn",
+                  "settings": {
+                    "content": "shop now",
+                    "variant": "text",
+                    "animated": false,
+                    "interaction": "default",
+                    "kind": "custom",
+                    "custom_color": "#FD5000",
+                    "custom_text_color": "#FFFFFF",
+                    "disable_on_hover": true,
+                    "size": "large",
+                    "full_width": false,
+                    "custom_btn_padding": true,
+                    "icon": "arrow-right-long",
+                    "icon_position": "next",
+                    "href": "",
+                    "target": false,
+                    "padding_top": 0,
+                    "padding_bottom": 0,
+                    "padding_left": 0,
+                    "padding_right": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

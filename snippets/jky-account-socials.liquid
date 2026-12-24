@@ -1,0 +1,163 @@
+{%- comment -%}
+  账号 modal 通用「第三方登录」区块：分割线 + or + 社交图标
+  登录 / 密码登录 / 身份验证 / 修改密码 四个 content 共用，避免重复维护
+
+  渠道用 <a> 而不是 <button>：点击是跳到后端 oauth 地址（链接跳转登录），
+  用链接才能中键新开、右键复制地址，读屏也会当作链接播报。
+  href 这里只给到「环境域名 + 渠道」的兜底值，完整地址由 jky-account.js 在
+  open() 时按 window.pageInfo.api、pageInfo.lang 和本次业务参数重写
+  （见 #syncOauthLinks）——hl 和业务参数只有运行时才拿得到。
+  data-oauth 是渠道标识，后端路径末段就是它。
+
+  每个渠道在 section settings 里各有一个开关（social_<渠道>_enabled）：六个渠道都渲染，关掉的带 hidden；
+  这里直接用 section.settings（render 下的 snippet 仍可访问所属 section 对象）。
+  内联骨架没有这些 settings，按代码默认值直出，再由 jky-account.js 按全局 config 改写 hidden。
+  六个渠道全关时连分割线一起隐藏，避免留下一个孤零零的 or。
+{%- endcomment -%}
+
+{%-liquid
+    assign api = 'https://api.myjackery.com'
+    if settings.shop_env == 'demo'
+        assign api = 'https://demo-api.myjackery.com'
+    elsif settings.shop_env == 'uat'
+        assign api = 'https://api-uat.myjackery.com'
+    endif
+
+    assign show_facebook = section.settings.social_facebook_enabled
+    assign show_twitter = section.settings.social_twitter_enabled
+    assign show_google = section.settings.social_google_enabled
+    assign show_apple = section.settings.social_apple_enabled
+    assign show_line = section.settings.social_line_enabled
+    assign show_amazon = section.settings.social_amazon_enabled
+
+    if inline
+        assign show_facebook = true
+        assign show_twitter = true
+        assign show_google = true
+        assign show_apple = true
+        assign show_line = false
+        assign show_amazon = false
+    endif
+
+    assign has_social = false
+    if show_facebook or show_twitter or show_google or show_apple or show_line or show_amazon
+        assign has_social = true
+    endif
+-%}
+
+<div class="jky-account__divider relative h-6 lg:mt-5 mt-3" data-jky-config-social-group{% unless has_social %} hidden style="display: none"{% endunless %}>
+    <span class="jky-account__divider-line absolute top-3 left-0 block w-full h-px"></span>
+    <span class="jky-account__divider-text absolute left-1/2 top-0 flex h-6 -translate-x-1/2 items-center bg-white px-2 text-sm text-black/30" data-jky-config="or_text">{{ or_text | default: 'or' }}</span>
+</div>
+
+<div class="jky-account__socials mt-2 flex items-center justify-center gap-4" data-jky-config-social-group{% unless has_social %} hidden style="display: none"{% endunless %}>
+    <a
+        href="{{ api }}/account/oauthAction/render/facebook?language={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social flex w-10 h-10 items-center justify-center p-0 border-0 bg-transparent"
+        data-oauth="facebook"
+        data-jky-config-social="facebook"
+        {% unless show_facebook %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="facebook"
+        aria-label="Continue with Facebook"
+    >
+        <svg class="w-10 h-10" viewBox="0 0 39 39" fill="none" aria-hidden="true">
+            <path class="jky-account__social-circle" d="M38.3647 19.4252C38.3647 29.8852 29.8852 38.3647 19.4252 38.3647C8.96515 38.3647 0.485629 29.8852 0.485629 19.4252C0.485629 8.96515 8.96515 0.485629 19.4252 0.485629C29.8852 0.485629 38.3647 8.96515 38.3647 19.4252Z" stroke-width="0.971259" stroke="#DDDDDD"/>
+            <path d="M17.4407 28.5982V20.2297H14.5693V16.9693H17.4407V14.5607C17.4407 11.7703 19.1787 10.2522 21.7161 10.2522C22.932 10.2522 23.9773 10.3395 24.2819 10.3792V13.2965H22.5191C21.1426 13.2965 20.8747 13.9456 20.8747 14.8912V16.972H24.1636L23.7369 20.2405H20.8746V28.5982H17.4407Z" fill-rule="evenodd" clip-rule="evenodd" fill="#007AF8"/>
+        </svg>
+    </a>
+
+    <a
+        href="{{ api }}/account/oauthAction/render/twitter?language={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social flex w-10 h-10 items-center justify-center p-0 border-0 bg-transparent"
+        data-oauth="twitter"
+        data-jky-config-social="twitter"
+        {% unless show_twitter %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="x"
+        aria-label="Continue with X"
+    >
+        <svg class="w-10 h-10" viewBox="0 0 39 39" fill="none" aria-hidden="true">
+            <path class="jky-account__social-circle" d="M38.3647 19.4252C38.3647 29.8852 29.8852 38.3647 19.4252 38.3647C8.96515 38.3647 0.485629 29.8852 0.485629 19.4252C0.485629 8.96515 8.96515 0.485629 19.4252 0.485629C29.8852 0.485629 38.3647 8.96515 38.3647 19.4252Z" stroke-width="0.971259" stroke="#DDDDDD"/>
+            <path d="M10.6836 11.655L17.2237 20.4465L11.0757 27.6808H13.7386L18.4694 22.1211L22.5859 27.6547H28.1662L21.2883 18.4091L27.1067 11.6811H24.4438L20.0796 16.7707L20.0748 16.7778L16.2639 11.655H10.6836ZM13.8231 13.1839L15.4199 13.1578L25.0861 26.0626L23.4892 26.0887L13.8231 13.1839Z" fill-rule="evenodd" clip-rule="evenodd" fill="#222222"/>
+        </svg>
+    </a>
+
+    <a
+        href="{{ api }}/account/oauthAction/render/google?hl={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social-box flex w-10 h-10 items-center justify-center rounded-full border border-solid bg-white p-0"
+        data-oauth="google"
+        data-jky-config-social="google"
+        {% unless show_google %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="google"
+        aria-label="Continue with Google"
+    >
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" class="w-5 h-5">
+            <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+            <path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+            <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+            <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+        </svg>
+    </a>
+
+    <a
+        href="{{ api }}/account/oauthAction/render/apple?language={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social-box flex w-10 h-10 items-center justify-center rounded-full border border-solid bg-white p-0"
+        data-oauth="apple"
+        data-jky-config-social="apple"
+        {% unless show_apple %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="apple"
+        aria-label="Continue with Apple"
+    >
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="w-5 h-5">
+            <path d="M17.2783 14.8294C16.9905 15.4942 16.6499 16.1062 16.2552 16.6688C15.7173 17.4358 15.2768 17.9667 14.9373 18.2615C14.4111 18.7455 13.8473 18.9933 13.2436 19.0074C12.8102 19.0074 12.2875 18.8841 11.6791 18.6339C11.0686 18.3849 10.5077 18.2615 9.99473 18.2615C9.45677 18.2615 8.87982 18.3849 8.2627 18.6339C7.64464 18.8841 7.14673 19.0144 6.76605 19.0274C6.1871 19.052 5.61004 18.7971 5.03402 18.2615C4.66638 17.9409 4.20653 17.3912 3.65566 16.6124C3.06461 15.7808 2.57869 14.8165 2.19801 13.7171C1.79031 12.5296 1.58594 11.3797 1.58594 10.2664C1.58594 8.99117 1.86149 7.8913 2.41343 6.96961C2.8472 6.22927 3.42427 5.64527 4.14651 5.21655C4.86876 4.78783 5.64915 4.56936 6.48956 4.55538C6.9494 4.55538 7.55243 4.69762 8.30181 4.97717C9.04908 5.25766 9.52889 5.3999 9.73926 5.3999C9.89653 5.3999 10.4296 5.23358 11.3332 4.902C12.1877 4.59449 12.9089 4.46717 13.4997 4.51732C15.1006 4.64653 16.3034 5.27763 17.1033 6.41462C15.6715 7.28216 14.9632 8.49726 14.9773 10.056C14.9902 11.2702 15.4307 12.2806 16.2963 13.0828C16.6886 13.4552 17.1268 13.7429 17.6142 13.9473C17.5085 14.2539 17.3969 14.5475 17.2783 14.8294V14.8294ZM13.6066 0.380927C13.6066 1.33258 13.2589 2.22114 12.5659 3.04358C11.7296 4.0213 10.718 4.58627 9.6211 4.49712C9.60712 4.38295 9.59901 4.26279 9.59901 4.13652C9.59901 3.22294 9.99672 2.24522 10.703 1.4458C11.0556 1.04104 11.5041 0.704488 12.0479 0.436015C12.5905 0.171546 13.1038 0.0252899 13.5866 0.000244141C13.6007 0.127465 13.6066 0.254695 13.6066 0.380915V0.380927Z" fill="black"/>
+        </svg>
+    </a>
+
+    <a
+        href="{{ api }}/account/oauthAction/render/line?language={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social-box flex w-10 h-10 items-center justify-center rounded-full border border-solid bg-white p-0"
+        data-oauth="line"
+        data-jky-config-social="line"
+        {% unless show_line %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="line"
+        aria-label="Continue with LINE"
+    >
+        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="18" viewBox="0 0 19 18" fill="none" aria-hidden="true" class="w-5 h-5">
+            <path d="M9.44458 0C14.6606 0 18.8897 3.38972 18.8892 7.5708C18.8891 9.68067 17.8099 11.5888 16.0718 12.962C13.6946 15.21 9.70105 17.5027 9.5459 17.5793C9.35063 17.6763 8.47042 18.1092 8.6322 17.2742C8.7942 16.4386 8.94214 15.6934 8.73352 15.3436C8.64593 15.2081 8.50732 15.1151 8.35022 15.0879C3.65018 14.6522 0 11.4537 0 7.57019C7.95742e-05 3.38948 4.22836 6.3e-05 9.44458 0ZM3.85864 5.18188C3.72519 5.18072 3.59679 5.23374 3.50159 5.32898C3.40637 5.4243 3.35196 5.55434 3.35083 5.69031V9.45007C3.35095 9.95262 3.75713 10.0598 4.06189 10.0598H5.78857C6.06647 10.062 6.29385 9.8344 6.29639 9.55139V9.45007C6.29386 9.1669 6.06605 8.93923 5.78796 8.94165H4.46777V5.69031C4.46664 5.5544 4.41277 5.42429 4.31763 5.32898C4.22241 5.23366 4.09348 5.18072 3.95996 5.18188H3.85864ZM7.21252 5.28137C6.93243 5.28137 6.70532 5.51312 6.70532 5.79834V9.45068C6.70544 9.7358 6.93251 9.96704 7.21252 9.96704C7.49252 9.96702 7.7196 9.73579 7.71973 9.45068V5.79834C7.71973 5.51313 7.4926 5.2814 7.21252 5.28137ZM8.93616 5.28381C8.8028 5.28271 8.67421 5.33509 8.5791 5.4303C8.48394 5.52557 8.43009 5.65574 8.42896 5.79163V9.45007C8.43567 9.73061 8.66116 9.95422 8.93677 9.95422C9.21226 9.9541 9.43726 9.73053 9.44397 9.45007V7.33093L11.0803 9.66736C11.1991 9.88365 11.4386 10.0002 11.6785 9.9585C11.945 9.93406 12.1576 9.7216 12.1863 9.45068L12.1875 9.45007V5.79163C12.1807 5.51096 11.9554 5.28687 11.6797 5.28687C11.404 5.28693 11.1786 5.511 11.1719 5.79163V8.02551C11.1538 7.9999 9.66816 5.89073 9.51172 5.65552C9.40565 5.42962 9.18207 5.28537 8.93616 5.28381ZM13.2532 5.28442C13.1329 5.28307 13.0168 5.3305 12.9309 5.41626C12.8451 5.50204 12.7964 5.61915 12.7954 5.74158V9.50195C12.7965 9.62444 12.8456 9.74153 12.9315 9.82727C13.0174 9.91287 13.133 9.96046 13.2532 9.95911H15.2338C15.4147 9.96334 15.5839 9.86719 15.6757 9.70825C15.7673 9.54929 15.7674 9.35205 15.6757 9.19312C15.5839 9.03422 15.4147 8.93863 15.2338 8.94287H13.9136V8.12988H15.2338C15.412 8.12982 15.5767 8.03308 15.6659 7.87598C15.755 7.71875 15.755 7.5248 15.6659 7.36755C15.5768 7.21035 15.412 7.11344 15.2338 7.11365H13.9136V6.30066H15.2338C15.4148 6.3049 15.5839 6.20874 15.6757 6.0498C15.7674 5.89083 15.7674 5.69363 15.6757 5.53467C15.5839 5.37574 15.4147 5.28018 15.2338 5.28442H13.2532Z" fill="#4AC206"/>
+        </svg>
+    </a>
+
+    <a
+        href="{{ api }}/account/oauthAction/render/amazon?language={{ request.locale.iso_code }}&return_url={{ request.origin }}&shopifyShopId={{ shop.id }}"
+        class="jky-account__social-box flex w-10 h-10 items-center justify-center rounded-full border border-solid bg-white p-0"
+        data-oauth="amazon"
+        data-jky-config-social="amazon"
+        {% unless show_amazon %}hidden style="display: none"{% endunless %}
+        data-ga-event="password_free_login_user_clicks"
+        data-ga-action="click"
+        data-ga-params-module="Login_Modal_V2"
+        data-ga-params-button_name="amazon"
+        aria-label="Continue with Amazon"
+    >
+        <svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 25 25" fill="none" aria-hidden="true" class="w-5 h-5">
+            <path d="M18.5226 17.5576C11.2257 21.0302 6.69721 18.1247 3.79836 16.36C3.61899 16.2488 3.3141 16.386 3.57863 16.6899C4.54438 17.8608 7.70934 20.6833 11.8405 20.6833C15.9746 20.6833 18.434 18.4275 18.7416 18.0341C19.0472 17.6439 18.8313 17.4287 18.5225 17.5576H18.5226ZM20.5719 16.4258C20.3759 16.1706 19.3804 16.1231 18.7538 16.2C18.1263 16.2748 17.1844 16.6583 17.2663 16.8886C17.3083 16.9748 17.3941 16.9361 17.8252 16.8974C18.2574 16.8543 19.4683 16.7014 19.7207 17.0313C19.9742 17.3634 19.3345 18.9456 19.2176 19.2007C19.1047 19.4559 19.2607 19.5217 19.4728 19.3518C19.6819 19.1819 20.0605 18.7419 20.3146 18.1193C20.5669 17.4933 20.7207 16.6201 20.5718 16.4258H20.5719Z" fill="#FF9900"/>
+            <path d="M13.6162 10.4716C13.6162 11.3828 13.6392 12.1427 13.1787 12.9519C12.8069 13.6098 12.2181 14.0144 11.5602 14.0144C10.6621 14.0144 10.1391 13.3302 10.1391 12.3203C10.1391 10.3268 11.9253 9.96503 13.6162 9.96503V10.4716ZM15.9747 16.1724C15.8201 16.3105 15.5964 16.3204 15.4221 16.2282C14.6458 15.5835 14.5076 15.2842 14.08 14.669C12.7971 15.9783 11.8892 16.3697 10.2247 16.3697C8.25755 16.3697 6.72461 15.1559 6.72461 12.7249C6.72461 10.8269 7.75429 9.53409 9.21803 8.90255C10.4878 8.34326 12.2609 8.2446 13.6162 8.09004V7.78738C13.6162 7.23142 13.6589 6.57353 13.3333 6.09329C13.047 5.66235 12.501 5.48471 12.0207 5.48471C11.1293 5.48471 10.3332 5.94193 10.1391 6.8893C10.0996 7.09988 9.94504 7.30714 9.73453 7.31698L7.46473 7.0736C7.27398 7.03075 7.06347 6.8762 7.1161 6.58338C7.63912 3.83341 10.1226 3.00439 12.3463 3.00439C13.4845 3.00439 14.9713 3.30706 15.8694 4.16894C17.0076 5.23141 16.899 6.64918 16.899 8.19197V11.8368C16.899 12.9322 17.353 13.4124 17.7806 14.0046C17.9319 14.2151 17.9648 14.4684 17.774 14.6262C17.297 15.0243 16.4483 15.7644 15.9813 16.1789L15.9747 16.1724" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+            <path d="M18.5226 17.5576C11.2257 21.0302 6.69721 18.1247 3.79836 16.36C3.61899 16.2488 3.3141 16.386 3.57863 16.6899C4.54438 17.8608 7.70934 20.6833 11.8405 20.6833C15.9746 20.6833 18.434 18.4275 18.7416 18.0341C19.0472 17.6439 18.8313 17.4287 18.5225 17.5576H18.5226ZM20.5719 16.4258C20.3759 16.1706 19.3804 16.1231 18.7538 16.2C18.1263 16.2748 17.1844 16.6583 17.2663 16.8886C17.3083 16.9748 17.3941 16.9361 17.8252 16.8974C18.2574 16.8543 19.4683 16.7014 19.7207 17.0313C19.9742 17.3634 19.3345 18.9456 19.2176 19.2007C19.1047 19.4559 19.2607 19.5217 19.4728 19.3518C19.6819 19.1819 20.0605 18.7419 20.3146 18.1193C20.5669 17.4933 20.7207 16.6201 20.5718 16.4258H20.5719Z" fill="#FF9900"/>
+            <path d="M13.6162 10.4716C13.6162 11.3828 13.6392 12.1427 13.1787 12.9519C12.8069 13.6098 12.2181 14.0144 11.5602 14.0144C10.6621 14.0144 10.1391 13.3302 10.1391 12.3203C10.1391 10.3268 11.9253 9.96503 13.6162 9.96503V10.4716ZM15.9747 16.1724C15.8201 16.3105 15.5964 16.3204 15.4221 16.2282C14.6458 15.5835 14.5076 15.2842 14.08 14.669C12.7971 15.9783 11.8892 16.3697 10.2247 16.3697C8.25755 16.3697 6.72461 15.1559 6.72461 12.7249C6.72461 10.8269 7.75429 9.53409 9.21803 8.90255C10.4878 8.34326 12.2609 8.2446 13.6162 8.09004V7.78738C13.6162 7.23142 13.6589 6.57353 13.3333 6.09329C13.047 5.66235 12.501 5.48471 12.0207 5.48471C11.1293 5.48471 10.3332 5.94193 10.1391 6.8893C10.0996 7.09988 9.94504 7.30714 9.73453 7.31698L7.46473 7.0736C7.27398 7.03075 7.06347 6.8762 7.1161 6.58338C7.63912 3.83341 10.1226 3.00439 12.3463 3.00439C13.4845 3.00439 14.9713 3.30706 15.8694 4.16894C17.0076 5.23141 16.899 6.64918 16.899 8.19197V11.8368C16.899 12.9322 17.353 13.4124 17.7806 14.0046C17.9319 14.2151 17.9648 14.4684 17.774 14.6262C17.297 15.0243 16.4483 15.7644 15.9813 16.1789L15.9747 16.1724" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+        </svg>
+    </a>
+</div>

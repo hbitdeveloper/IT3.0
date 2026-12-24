@@ -1,23 +1,45 @@
-
-
 <style>
-
   {% comment %} 新增控制padding上下间距 {% endcomment %}
-  membership-price-product.px-40.pt-100 {
-    padding-top: calc(var(--pc-padding-top) * 1px);
-    padding-bottom: calc(var(--pc-padding-bottom) * 1px);
+  membership-price-product {
+    padding-top: calc(var(--pc-padding-top) * 0.0625rem);
+    padding-bottom: calc(var(--pc-padding-bottom) * 0.0625rem);
   }
   @media screen and (min-width: 1024px) and (max-width: 1439.98px) {
-    membership-price-product.px-40.pt-100 {
+    membership-price-product {
       padding-top: calc(var(--pc-padding-top) * 100vw / 1440);
       padding-bottom: calc(var(--pc-padding-bottom) * 100vw / 1440);
     }
   }
   @media screen and (max-width: 1023.98px) {
-    membership-price-product.px-40.pt-100 {
+    membership-price-product {
       padding-top: calc(var(--mb-padding-top) * 100vw / 750);
       padding-bottom: calc(var(--mb-padding-bottom) * 100vw / 750);
     }
+  }
+
+  {% comment %} affirm 分期组件为运行时注入的第三方 DOM，无法用工具类覆盖，保留原生 CSS {% endcomment %}
+  {% comment %} 每张卡最多展示 2 个按钮：隐藏第 3 个及之后的按钮（后台多配的按钮文案不渲染） {% endcomment %}
+  membership-price-product .three-button button:nth-of-type(n+3) {
+    display: none;
+  }
+  membership-price-product .row-affirm .affirm-as-low-as {
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  membership-price-product .row-affirm .affirm-as-low-as span,
+  membership-price-product .row-affirm .affirm-as-low-as a {
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  membership-price-product .row-affirm .affirm-as-low-as a {
+    text-decoration: underline;
+  }
+  membership-price-product .row-affirm .affirm-as-low-as img {
+    display: inline-block;
+    vertical-align: middle;
   }
 </style>
 
@@ -34,14 +56,194 @@
   {% endif %}
 {% endif %}
 
+{% comment %} 分期付款：Paidy 分期全局开关（同 v5-product-row-one），只对「显式关闭」生效 {% endcomment %}
+{% assign paidy_enabled = true %}
+{% if settings.open_poidy == false %}
+  {% assign paidy_enabled = false %}
+{% endif %}
+
+{% comment %} 分期付款：affirm 页面类型（同 v5-product-row-one） {% endcomment %}
+{% assign affirm_page_type = 'landing' %}
+{% case request.page_type %}
+  {% when 'index' %}
+    {% assign affirm_page_type = 'homepage' %}
+  {% when 'product' %}
+    {% assign affirm_page_type = 'product' %}
+  {% when 'collection' %}
+    {% assign affirm_page_type = 'category' %}
+  {% when 'search' %}
+    {% assign affirm_page_type = 'search' %}
+  {% when 'cart' %}
+    {% assign affirm_page_type = 'cart' %}
+{% endcase %}
+
+{%- if section.settings.installment_type == 'paypal' and section.settings.installment_paypal_client_id != blank -%}
+  <script>
+    (function () {
+      function initPaypal() {
+        if(window.paypal_script_loaded) return;
+        window.paypal_script_loaded = true;
+        var s = document.createElement('script');
+        var paypal_url = 'https://www.paypal.com/sdk/js?client-id={{ section.settings.installment_paypal_client_id }}&components=messages';
+        s.type = 'text/javascript';
+        s.async = true;
+        s.src = paypal_url;
+        var x = document.getElementsByTagName('script')[0];
+        x.parentNode.insertBefore(s, x);
+        x.defer = true;
+      }
+
+      if (document.readyState === 'complete') {
+        initPaypal();
+      } else {
+        window.addEventListener('load', function () {
+          initPaypal();
+        }, { once: true });
+      }
+    })()
+  </script>
+{%- endif -%}
+
+{%- if section.settings.installment_type == 'klarna' -%}
+  {% assign data_local = 'de-DE' %}
+  {% if shop.id == 57272172741 %}
+      {% assign data_local = 'de-DE' %}
+  {% elsif shop.id == 9709262 %}
+      {% assign data_local = 'en-US' %}
+  {% elsif shop.id == 60738666677 %}
+      {% comment %} ca no klarna {% endcomment %}
+      {% assign data_local = '' %}
+  {% elsif shop.id == 73356443969 %}
+      {% assign data_local = 'en-NL' %}
+  {% elsif shop.id == 56981160124 %}
+      {% assign data_local = 'en-GB' %}
+  {% elsif shop.id == 65060929623 %}
+      {% assign data_local = 'nl-NL' %}
+  {% else %}
+      {% comment %} fr/es/it/au/jp/kr 无 klarna {% endcomment %}
+      {% assign data_local = '' %}
+  {% endif %}
+
+  {% comment %} 测试店铺demo klarna {% endcomment %}
+  {%- if shop.id == 55005249633 -%}
+    <script>
+      (function () {
+        function initKlarna() {
+          if(window.klarna_script_loaded) return;
+          window.klarna_script_loaded = true;
+          var s = document.createElement('script');
+          var klarna_url = 'https://js.klarna.com/web-sdk/v1/klarna.js';
+          s.type = 'text/javascript';
+          s.async = true;
+          s.src = klarna_url;
+
+          s.id = 'klarna-osm-script-tag';
+          s.dataset.clientId = 'ac2331f4-16bb-5da0-92ca-905d42d651f2';
+          s.dataset.environment = 'production';
+
+          var x = document.getElementsByTagName('script')[0];
+          x.parentNode.insertBefore(s, x);
+          x.defer = true;
+        }
+
+        if (document.readyState === 'complete') {
+          initKlarna();
+        } else {
+          window.addEventListener('load', function () {
+            initKlarna();
+          }, { once: true });
+        }
+      })()
+    </script>
+  {%- endif -%}
+{%- endif -%}
+
+{%- if section.settings.installment_type == 'splitit' and shop.id == 55005249633 -%}
+  <script>
+    (function () {
+      function initSplitit() {
+        if(window.splitit_script_loaded) return;
+        window.splitit_script_loaded = true;
+        var s = document.createElement('script');
+        var splitit_url = 'https://cdn.shopify.com/proxy/6da4c7acd8056454fa088038cdfbba4216fa9acf2c292a9c3a4905a58e39a8e1/web-components.splitit.com/upstream.js?shop=jackeryuk.myshopify.com&sp-cache-control=cHVibGljLCBtYXgtYWdlPTkwMA';
+        s.type = 'text/javascript';
+        s.async = true;
+        s.src = splitit_url;
+
+        var x = document.getElementsByTagName('script')[0];
+        x.parentNode.insertBefore(s, x);
+        x.defer = true;
+      }
+
+      if (document.readyState === 'complete') {
+        initSplitit();
+      } else {
+        window.addEventListener('load', function () {
+          initSplitit();
+        }, { once: true });
+      }
+    })()
+  </script>
+{%- endif -%}
+
+{%- if section.settings.installment_type == 'affirm' -%}
+  {% render 'affirm-runtime-inline', public_api_key: section.settings.affirm_public_api_key %}
+  <script>
+    (function () {
+      function refreshAffirmPromos() {
+        if (window.affirm && window.affirm.ui && typeof window.affirm.ui.refresh === 'function') {
+          window.affirm.ui.refresh();
+          return true;
+        }
+        return false;
+      }
+
+      function scheduleRefresh() {
+        var attempts = 0;
+
+        function tryRefresh() {
+          attempts += 1;
+          if (refreshAffirmPromos() || attempts >= 10) return;
+          setTimeout(tryRefresh, 500);
+        }
+
+        tryRefresh();
+      }
+
+      if (document.readyState === 'complete') {
+        scheduleRefresh();
+      } else {
+        window.addEventListener('load', function () {
+          scheduleRefresh();
+        }, { once: true });
+      }
+    })();
+  </script>
+{%- endif -%}
+
+{%- if section.settings.installment_type == 'paidy' and paidy_enabled -%}
+  {% comment %} Paidy 分期插件脚本：渲染 ._paidy-promotional-messaging 占位节点内容 {% endcomment %}
+  <script src="https://cdn.paidy.com/promotional-messaging/general/paidy-upsell-widget.js" defer="defer"></script>
+  <style>
+    ._paidy-promotional-messaging {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+    }
+    ._paidy-promotional-messaging > div > div {
+      padding: 0 !important;
+    }
+  </style>
+{%- endif -%}
+
 <membership-price-product
   id="{{ section.settings.section_id | escape }}"
   data-handle="{{ section.settings.section_id | escape }}"
   data-display="flex"
-  class="big-membership-product w-full px-40 pt-100 lg:px-0 lg:j-pt-100 xl:a-pt-100 flex-center {%if section.settings.open_swiper==true%}col-swiper{% endif %} {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %} {% if section.settings.type == 'embed' %} embed-component {% endif %}"
+  class="big-membership-product w-full px-5 pt-[3.125rem] lg:px-0 lg:pt-[6.25rem] flex items-center justify-center {%if section.settings.open_swiper==true%}col-swiper{% endif %} {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %} {% if section.settings.type == 'embed' %} embed-component {% endif %}"
   style="background-color:{{ section.settings.section_background_color }};
     --pc-padding-bottom:{{ section.settings.pc_padding_bottom }};--mb-padding-bottom:{{ section.settings.mb_padding_bottom }};
-  --pc-padding-top:{{ section.settings.pc_padding_top }};--mb-padding-top:{{ section.settings.mb_padding_top }};
+    --pc-padding-top:{{ section.settings.pc_padding_top }};--mb-padding-top:{{ section.settings.mb_padding_top }};
     --buy_at_member_price_color: {{ section.settings.buy_at_member_price_color | default: '#FFFFFF' }};
     --buy_at_member_price_bg_color: {{ section.settings.buy_at_member_price_bg_color | default: 'linear-gradient(to right, #FDB729 0%, #FA8144 100%)' }};
     --buy_at_member_price_hover_color: {{ section.settings.buy_at_member_price_hover_color | default: '#FFFFFF' }};
@@ -68,13 +270,13 @@
     --add_to_cart_button_hover_bg_color: {{ section.settings.add_to_cart_button_hover_bg_color | default: '#F5F5F5' }};
   "
 >
-  <div class="membership-swiper w-full lg:j-w-1200 xl:a-w-1200 flex-center flex-col {{ section.settings.page_width }} {%if section.settings.open_swiper==true%}col-swiper{% endif %}">
+  <div class="membership-swiper w-full lg:w-[75rem] flex items-center justify-center flex-col section-container-lg {%if section.settings.open_swiper==true%}col-swiper{% endif %}">
     {% if section.settings.section_title != blank %}
       {%- assign titleColor = '<em style="color: ' | append: section.settings.section_title_main_color | append: '">' -%}
       <h2
         class="
-          font-700 lg:font-semibold text-center max-w-615 text-44 leading-60 mb-18
-          lg:j-text-40 lg:j-leading-56 lg:j-max-w-720 lg:j-mb-15 xl:a-text-40 xl:a-leading-56 xl:a-max-w-720 xl:a-mb-15
+          font-bold lg:font-semibold text-center max-w-[38.4375rem] text-[1.375rem] leading-[1.875rem] mb-[0.5625rem]
+          lg:text-[2.5rem] lg:leading-[3.5rem] lg:max-w-[45rem] lg:mb-4
         "
         style="color:{{ section.settings.section_title_color }}"
         data-animation-dom
@@ -84,8 +286,8 @@
       {%- assign titleColor = '<em style="color: ' | append: section.settings.section_sub_title_main_color | append: '">' -%}
       <div
         class="
-          font-normal w-full text-center text-28 leading-36 mb-40
-          lg:j-w-max-w-880 lg:j-text-18 lg:j-leading-26 lg:j-mb-40 xl:a-max-w-880 xl:a-text-18 xl:a-leading-26 xl:a-mb-40
+          font-normal w-full text-center text-sm leading-[1.125rem] mb-5
+          lg:max-w-[55rem] lg:text-lg lg:leading-[1.625rem] lg:mb-10
         "
         style="color:{{ section.settings.section_sub_title_color }}"
         data-animation-dom
@@ -95,9 +297,9 @@
     <ul
       class="
         {% if section.settings.show_skeleton %} !hidden {% endif %}
-        membership-ul w-full flex items-start justify-start flex-wrap gap-y-24 overflow-hidden transition-all duration-300
-        lg:j-gap-x-18 lg:j-gap-y-24
-        xl:a-gap-x-18 xl:a-gap-y-24
+        membership-ul w-full flex items-stretch justify-start flex-wrap gap-y-3 overflow-hidden transition-all duration-300
+        lg:gap-x-6 lg:gap-y-6
+       
         {%if section.settings.open_swiper==true%} swiper-wrapper{% endif %}
         {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %}
       "
@@ -190,8 +392,9 @@
               class="
                 li-one
                 focus-zoom-container
-                w-full flex-center flex-col lg:flex-row bg-transparent rounded-16 pt-10 {% if customer.id == blank %} h-962 {% else %} h-962 {% endif %}
-                lg:j-h-365 lg:j-pt-5 lg:j-rounded-8 xl:a-h-365 xl:a-pt-5 xl:a-rounded-8 overflow-hidden
+                w-full flex items-center justify-center flex-col lg:flex-row lg:items-stretch bg-transparent pt-1.25 h-auto
+                lg:h-[25.3125rem] lg:pt-1 overflow-hidden
+                {%if section.settings.open_swiper==true%} !hidden {% endif %}
                 {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %}
               "
               data-animation-dom
@@ -199,12 +402,12 @@
               {% comment %} 促销角标 {% endcomment %}
               {% if section.settings.promotional_icon_bg != blank %}
                 <div
-                  class="absolute left-12 top-0 lg:j-left-8 xl:a-left-8 w-155 h-108 lg:j-w-86 lg:j-h-59 xl:a-w-86 xl:a-h-59 z-1"
+                  class="absolute left-1.5 top-0 lg:left-2 w-[4.84375rem] h-[3.375rem] lg:w-[5.375rem] lg:h-[3.6875rem] z-[1]"
                   style="background: url({{ section.settings.promotional_icon_bg | image_url: width: 86 }}) center center / contain no-repeat"
                 >
-                  <div class="flex-center flex-col text-white font-700 pt-20 gap-y-5 lg:j-pt-10 lg:j-gap-y-3 xl:a-pt-10 xl:a-gap-y-3">
-                    <span class="corner-top text-32 lg:j-text-18 xl:a-text-18 leading-none" data-promotion-price>-</span>
-                    <span class="corner-bottom text-22 lg:j-text-12 xl:a-text-12 leading-none">{{ section.settings.promotional_text | escape }}</span>
+                  <div class="flex items-center justify-center flex-col text-white font-bold pt-2.5 gap-y-[0.15625rem] lg:pt-2.5 lg:gap-y-0.75">
+                    <span class="corner-top text-base lg:text-lg !leading-none" data-promotion-price>-</span>
+                    <span class="corner-bottom text-[0.6875rem] lg:text-[0.75rem] !leading-none">{{ section.settings.promotional_text | escape }}</span>
                   </div>
                 </div>
               {% endif %}
@@ -212,7 +415,7 @@
               {% comment %} image {% endcomment %}
               <span
                 data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                class="img-box block w-full h-415 rounded-tl-16 lg:j-w-600 lg:h-full xl:a-w-600 lg:j-rounded-tl-8 xl:a-rounded-tl-8 relative cursor-pointer overflow-hidden"
+                class="img-box block w-full h-[12.96875rem] lg:w-1/2 lg:h-auto relative cursor-pointer overflow-hidden"
                 style="background-color: #ffffff;"
                 data-ga-event="membership_price_user_clicks"
                 data-ga-action="click"
@@ -226,15 +429,16 @@
                 {% render 'responsive-image',
                   image: image,
                   mimage: image,
-                  image_class: 'w-full h-415 lg:j-w-600 lg:h-full xl:a-w-600 object-cover focus-zoom'
+                  picture_class: 'w-full h-full object-cover',
+                  image_class: 'absolute inset-0 w-full h-full object-cover focus-zoom'
                 %}
               </span>
 
-              <div class="membership-product-bottom w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-10 py-48 bg-white rounded-tr-16 lg:j-py-32 lg:j-pl-56 lg:j-pr-48 lg:j-rounded-tr-8 xl:a-py-32 xl:a-pl-56 xl:a-pr-48 xl:a-rounded-tr-8">
+              <div class="membership-product-bottom w-full flex-1 flex items-start justify-between flex-col px-5 pt-1.25 py-6 bg-white gap-y-4 lg:pb-8 lg:pt-12 lg:pl-8 lg:pr-7 lg:gap-y-12">
                 <div>
                   <h2
                     data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                    class="font-semibold px-40 text-#1A1A1A text-32 leading-46 lg:px-0 lg:j-text-20 lg:j-leading-28 xl:a-text-20 xl:a-leading-28 line-clamp-2 cursor-pointer"
+                    class="font-semibold text-[#1A1A1A] text-base leading-[1.4375rem] lg:text-[1.25rem] lg:leading-7 line-clamp-3 h-[4.3125rem] lg:h-auto cursor-pointer"
                     data-ga-event="membership_price_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
@@ -244,56 +448,127 @@
                     data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                     data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                   >{{ title | newline_to_br }}</h2>
-                  <div class="membership-product-bottom-sub font-normal text-#666 text-28 leading-36 mt-15 lg:j-text-16 lg:j-leading-24 lg:j-mt-10 xl:a-text-16 xl:a-leading-24 xl:a-mt-10 line-clamp-2">{{ block.settings.product_description | newline_to_br }}</div>
+                  <div class="membership-product-bottom-sub font-normal text-[#666] text-xs mt-[0.46875rem] lg:text-sm lg:mt-1 line-clamp-2 h-8 lg:h-auto">{{ block.settings.product_description | newline_to_br }}</div>
                 </div>
-                <div class="w-full">
-                  <p class="membership-price w-full flex items-center" style="width:110%;">
-                    <em
-                      class="text-55 lg:j-text-32 xl:a-text-32 text-primary leading-none font-semibold not-italic"
-                      data-product-price
-                      data-origin-price="{{ price }}"
-                      data-show-preheat-price = {{ show_preheat_price }}
-                      data-line-price="{{ linePrice }}"
-                      data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
-                    >{{ price | money }}</em>
-                    <span
-                      style="white-space:nowrap;word-break:keep-all;line-height:1;"
-                      class="
-                        arrow-text text-#F98C2C leading-none border-solid border-#F98C2C text-26 relative
-                        border-2 border-l-0 py-6 px-16 rounded-8 ml-30
-                        lg:j-text-16 lg:j-py-4 lg:j-px-3 lg:j-rounded-4 lg:j-border-1 lg:j-border-l-0 lg:j-ml-20
-                        xl:a-text-16 xl:a-py-4 xl:a-px-3 xl:a-rounded-4 xl:a-border-1 xl:a-border-l-0 xl:a-ml-20
-                        before:block before:content-[''] before:bg-#F98C2C before:absolute before:rotate-40
-                        before:w-1 before:h-26 before:-left-5 before:-top-4
-                        before:lg:j-w-1 before:lg:j-h-16 before:-lg:j-left-4 before:-lg:j-top-2
-                        before:xl:a-w-1 before:xl:a-h-16 before:-xl:a-left-4 before:-xl:a-top-2
-                        after:block after:content-[''] after:bg-#F98C2C after:absolute after:rotate-140
-                        after:w-1 after:h-26 after:-left-5 after:-bottom-4
-                        after:lg:j-w-1 after:lg:j-h-16 after:-lg:j-left-4 after:-lg:j-bottom-2
-                        after:xl:a-w-1 after:xl:a-h-16 after:-xl:a-left-4 after:-xl:a-bottom-2
-                      "
-                    >{{ section.settings.member_only_text | escape | truncate: 23 }}</span>
-                  </p>
-                  {%- if section.settings.show_current_price -%}
-                    <p class="origin-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                      {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
-                        {{ block.settings.preheat_non_member_price | money  }}
-                      {% else %}
-                        {{ price | money }}
-                      {% endif %}
-                      {% if section.settings.non_member_price_text != blank %}
-                        ({{ section.settings.non_member_price_text | escape }})
-                      {% endif %}
-                    </p>
-                  {%- endif -%}
-                  {%- if section.settings.show_line_price -%}
-                    <span class="line-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                      {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
-                        {{ linePrice | money }}
+                <div class="w-full flex-1 flex flex-col justify-between gap-y-0">
+                  <div class="w-full flex flex-col justify-between lg:justify-end flex-1">
+                    <div class="w-full {%if section.settings.mb_colums_2==true%} h-[7.125rem] lg:h-fit {% else %} h-fit flex-1 lg:flex-none {% endif %}">
+                      <p class="membership-price w-full flex items-center gap-x-2" style="width:110%;">
+                        <em
+                          class="text-[1.71875rem] lg:text-[1.5rem] text-[#242F20] leading-none font-semibold lg:font-extrabold not-italic"
+                          data-product-price
+                          data-origin-price="{{ price }}"
+                          data-show-preheat-price = {{ show_preheat_price }}
+                          data-line-price="{{ linePrice }}"
+                          data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
+                        >{{ price | money }}</em>
+                        <span
+                          style="white-space:nowrap;word-break:keep-all;line-height:1;"
+                          class="
+                            arrow-text inline-flex items-center h-5 bg-[#FFE9B6] text-[#242F20] leading-none text-[0.8125rem] font-medium
+                            pl-[0.75rem] pr-1
+                            lg:h-6 lg:text-[0.875rem] lg:pl-[0.875rem] lg:pr-1
+                            [clip-path:polygon(0.5625rem_0,100%_0,100%_100%,0.5625rem_100%,0_50%)]
+                            lg:[clip-path:polygon(0.75rem_0,100%_0,100%_100%,0.75rem_100%,0_50%)]
+                          
+                          "
+                        >{{ section.settings.member_only_text | strip | truncate: 23 }}</span>
+                      </p>
+                      {%- if section.settings.show_current_price -%}
+                        <div class="origin-price text-[#666] font-normal mt-[0.78125rem] text-xs leading-[1.125rem] overflow-hidden lg:mt-1 lg:text-[0.875rem] lg:leading-5 lg:h-5 lg:inline-block">
+                          {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
+                            <span>{{ block.settings.preheat_non_member_price | money  }}</span>
+                          {% else %}
+                            <span>{{ price | money }}</span>
+                          {% endif %}
+                          {% if section.settings.non_member_price_text != blank %}
+                            <span>({{ section.settings.non_member_price_text | escape }})</span>
+                          {% endif %}
+                          {%- if section.settings.show_line_price -%}
+                            {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
+                              <span class="line-price text-[#666] font-normal text-xs leading-[1.125rem] overflow-hidden whitespace-nowrap lg:ml-3 lg:text-[0.875rem] lg:leading-5 lg:h-5">
+                                {{ linePrice | money }}
+                              </span>
+                            {%- endif -%}
+                          {%- endif -%}
+                        </div>
                       {%- endif -%}
-                    </span>
-                  {%- endif -%}
-                  <div class="three-button w-full flex-between flex-col gap-y-20 mt-35 lg:flex-row lg:j-mt-50 lg:j-gap-x-10 xl:a-mt-50 xl:a-gap-x-10">
+                    </div>
+                    {% comment %} 分期付款 {% endcomment %}
+                    {%- assign price_num = price | plus: 0.0 -%}
+                    {%- if section.settings.installment_type == 'custom' -%}
+                      {%- if section.settings.installment_text != blank -%}
+                        {% if price_num < 20000 %}
+                          {% assign dividend = price_num | divided_by: 100.0 %}
+                          {% assign divisor = 4 %}
+                        {% else %}
+                          {% assign dividend = price_num | times: 1.1229 | divided_by: 100.0 | plus: 0.0 %}
+                          {% assign divisor = 18.0 %}
+                        {% endif %}
+                        {% assign per_affirm = dividend | divided_by: divisor | ceil %}
+                        <div class="installment-row min-h-5 lg:min-h-[1.875rem] flex items-baseline text-[#666] text-xs leading-4 gap-x-1.25 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1">
+                          {%- assign per_affirm_price = per_affirm | times:100 | money_without_trailing_zeros -%}
+                          {%- assign per_affirmplaceholder = "{Installment_per}" -%}
+                          <span>{{ section.settings.installment_text | replace: per_affirmplaceholder, per_affirm_price }}</span>
+                          {%- if section.settings.installment_img != blank -%}
+                            <img class="w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0" src="{{ section.settings.installment_img | image_url: width: 108 }}" width="54" height="21" alt="Installment" loading="lazy">
+                          {%- else -%}
+                            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0' }}
+                          {%- endif -%}
+                        </div>
+                      {%- endif -%}
+                    {%- elsif section.settings.installment_type == 'affirm' -%}
+                      <div class="installment-row min-h-fit row-affirm text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <p
+                          class="affirm-as-low-as"
+                          data-page-type="{{ affirm_page_type }}"
+                          data-amount="{{ price_num | round }}"
+                          data-affirm-color="blue"
+                          data-learnmore-show="true"
+                        ></p>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'klarna' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-klarna mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <klarna-placement data-key="credit-promotion-badge" data-locale="{{ data_local }}" data-purchase-amount="{{ price_num }}"><span></span></klarna-placement>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paypal' -%}
+                      <div
+                        class="installment-row min-h-5 lg:min-h-[1.875rem] row-paypal w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1"
+                        data-title="{{ title | escape }}"
+                        data-pp-message
+                        data-pp-placement="product"
+                        data-pp-amount="{{ price_num | money_without_currency }}"
+                        data-pp-style-layout="text"
+                        data-pp-style-logo-type="primary"
+                        data-pp-style-logo-position="left"
+                      ></div>
+                    {%- elsif section.settings.installment_type == 'alma' -%}
+                      {%- render 'pdp-alma-installments', block: block, installment_text: section.settings.alma_installment_text, purchase_amount: price -%}
+                    {%- elsif section.settings.installment_type == 'splitit' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-splitit w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <spt-one-liner
+                          installments="{{ section.settings.splitit_installments | default: 6 }}"
+                          text_custom="{{ section.settings.splitit_text_custom }}"
+                          learn_more_color="{{ section.settings.splitit_learn_more_color | default: '#4e8cfd' }}"
+                          hide_icon="{{ section.settings.splitit_hide_icon | default: true }}"
+                          logo_color="{{ section.settings.splitit_logo_color | default: '#39bca7' }}"
+                          amount="{{ price_num | money_without_currency | replace: ',', '' }}"
+                        ></spt-one-liner>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paidy' and paidy_enabled -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-paidy text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <div
+                          class="_paidy-promotional-messaging"
+                          data-amount="{{ price | money }}"
+                          data-alignment="start"
+                          data-font-size="13px"
+                          data-6-pay-enabled
+                          data-12-pay-enabled
+                        ></div>
+                      </div>
+                    {%- endif -%}
+                  </div>
+                  <div class="three-button w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:flex-row lg:mt-3 lg:gap-x-4">
                     {% if section.settings.product_detail_button != blank %}
                       <button
                         data-href="{{ product_detail_url }}"
@@ -321,32 +596,32 @@
                         data-ga-params-position="{{ title }}"
                         data-ga-params-button_name="{{ section.settings.add_to_cart_button | escape }}"
                         data-ga-params-type="pic_big"
-                        data-ga-params-link="{{ add_to_cart_new_href }}"
                         data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                       >
                         <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.add_to_cart_button | escape }}">{{ section.settings.add_to_cart_button | escape }}</span>
                       </button>
                     {% endif %}
                     {% if section.settings.buy_at_member_price != blank and  section.settings.buy_at_member_price_after != blank %}
+                      {%- capture buy_at_member_price_text -%}
+                        {%- if customer.id != blank -%}
+                          {{- section.settings.buy_at_member_price_after -}}
+                        {%- else -%}
+                          {{- section.settings.buy_at_member_price -}}
+                        {%- endif -%}
+                      {%- endcapture -%}
                       <button
-                        class="w-full lg:j-w-240 xl:a-w-240 membership-price-button membership-price-highlight-button {% if customer.id != blank %} lg:max-w-max {% endif %}"
+                        class="w-full lg:w-60 membership-price-button membership-price-highlight-button lg:!min-w-[calc(50%_-_0.5rem)] {% if customer.id != blank %} lg:max-w-max {% endif %}"
                         data-member-price-buy-button
                         data-ga-event="membership_price_user_clicks"
                         data-ga-action="click"
                         data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
                         data-ga-params-position="{{ title }}"
-                        data-ga-params-button_name="{{ section.settings.buy_at_member_price | escape }}"
+                        data-ga-params-button_name="{{ buy_at_member_price_text | escape }}"
                         data-ga-params-type="pic_big"
                         data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                         data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                       >
-                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.buy_at_member_price | escape }}">
-                          {% if customer.id %}
-                            {{ section.settings.buy_at_member_price_after | escape }}
-                          {% else %}
-                            {{ section.settings.buy_at_member_price | escape }}
-                          {% endif %}
-                        </span>
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ buy_at_member_price_text | escape }}">{{ buy_at_member_price_text | escape }}</span>
                       </button>
                     {% endif %}
                     {% if customer.id == blank and section.settings.buy_at_non_member_price != blank %}
@@ -354,7 +629,7 @@
                       {%- assign new_href = request.origin | append: product_href -%}
                       <button
                         data-member-price-origin-buy-button
-                        class="w-full lg:j-min-w-240 xl:a-min-w-240 membership-price-button membership-price-origin-button"
+                        class="w-full lg:min-w-60 membership-price-button membership-price-origin-button"
                         data-ga-event="membership_price_user_clicks"
                         data-ga-action="click"
                         data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
@@ -390,17 +665,16 @@
                 </div>
               </div>
             </div>
-          {% elsif block.settings.item_display_style == 'card' %}
-            {% comment %} 一行3个 {% endcomment %}
+            
+          {% elsif block.settings.item_display_style == 'card_two' %}
+            {% comment %} 一行2个 {% endcomment %}
             <li
               data-sku-id="{{ id }}"
-              data-full-row="3"
+              data-full-row="2"
               class="
-                card focus-zoom-container w-full flex-center flex-col bg-transparent rounded-16 pt-10 overflow-hidden
-                lg:j-w-388 lg:j-pt-5 lg:j-rounded-8
-                xl:a-w-388 xl:a-pt-5 xl:a-rounded-8
-                {% if customer.id == blank %} h-962 lg:j-h-583 xl:a-h-583 {% else %} h-962 lg:j-h-583 xl:a-h-583 {% endif %}
-                {%if section.settings.open_swiper==true%} swiper-slide {% endif %}
+                card-two focus-zoom-container w-full flex items-center justify-center flex-col bg-transparent pt-1.25 overflow-hidden h-auto
+                lg:w-[calc(50%_-_0.75rem)] lg:h-auto
+                lg:pt-1
                 {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %}
               "
               data-animation-dom
@@ -408,12 +682,12 @@
               {% comment %} 促销角标 {% endcomment %}
               {% if section.settings.promotional_icon_bg != blank %}
                 <div
-                  class="promotion-badge absolute left-12 top-0 lg:j-left-8 xl:a-left-8 w-155 h-108 lg:j-w-86 lg:j-h-59 xl:a-w-86 xl:a-h-59 z-1"
+                  class="promotion-badge absolute left-1.5 top-0 lg:left-2 w-[4.84375rem] h-[3.375rem] lg:w-[5.375rem] lg:h-[3.6875rem] z-[1]"
                   style="background: url({{ section.settings.promotional_icon_bg | image_url: width: 86 }}) center center / contain no-repeat"
                 >
-                  <div class="flex-center flex-col text-white font-700 pt-20 gap-y-5 lg:j-pt-10 lg:j-gap-y-3 xl:a-pt-10 xl:a-gap-y-3">
-                    <span class="corner-top text-32 lg:j-text-18 xl:a-text-18 leading-none" data-promotion-price>-</span>
-                    <span class="corner-bottom text-22 lg:j-text-12 xl:a-text-12 leading-none">{{ section.settings.promotional_text | escape }}</span>
+                  <div class="flex items-center justify-center flex-col text-white font-bold pt-2.5 gap-y-[0.15625rem] lg:pt-2.5 lg:gap-y-0.75">
+                    <span class="corner-top text-base lg:text-lg !leading-none" data-promotion-price>-</span>
+                    <span class="corner-bottom text-[0.6875rem] lg:text-[0.75rem] !leading-none">{{ section.settings.promotional_text | escape }}</span>
                   </div>
                 </div>
               {% endif %}
@@ -421,7 +695,7 @@
               {% comment %} image {% endcomment %}
               <span
                 data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                class="img-box block w-full h-415 rounded-tl-16 rounded-tr-16 lg:j-h-240 lg:j-rounded-tl-8 lg:j-rounded-tr-8 xl:a-h-240 xl:a-rounded-tl-8 xl:a-rounded-tr-8 relative cursor-pointer overflow-hidden"
+                class="img-box block w-full h-[12.96875rem] lg:h-[17.5rem] relative cursor-pointer overflow-hidden"
                 style="background-color: #ffffff;"
                 data-ga-event="membership_price_user_clicks"
                 data-ga-action="click"
@@ -435,15 +709,16 @@
                 {% render 'responsive-image',
                   image: image,
                   mimage: image,
-                  image_class: 'w-full h-415 lg:j-h-240 xl:a-h-240 object-contain focus-zoom'
+                  picture_class: 'w-full h-full object-cover',
+                  image_class: 'w-full h-full object-contain focus-zoom'
                 %}
               </span>
 
-              <div class="membership-product-bottom w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-10 py-48 bg-white lg:j-pt-4 lg:j-pb-22 lg:j-px-24 xl:a-pt-4 xl:a-pb-22 xl:a-px-24">
+              <div class="membership-product-bottom w-full flex-1 flex items-start justify-between flex-col px-5 pt-1.25 py-6 bg-white gap-y-4 lg:pt-1 lg:pb-[1.375rem] lg:px-6 lg:gap-y-6">
                 <div>
                   <h2
                     data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                    class="font-semibold text-#1A1A1A text-32 leading-46 lg:j-text-20 lg:j-leading-28 xl:a-text-20 xl:a-leading-28 line-clamp-2 cursor-pointer"
+                    class="font-semibold text-[#1A1A1A] text-base leading-[1.4375rem] lg:text-[1.25rem] lg:leading-7 line-clamp-3 h-[4.3125rem] lg:h-[5.25rem] cursor-pointer"
                     data-ga-event="membership_price_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
@@ -453,56 +728,127 @@
                     data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                     data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                   >{{ title | newline_to_br }}</h2>
-                  <div class="membership-product-bottom-sub font-normal text-#666 text-28 leading-36 mt-15 lg:j-text-14 lg:j-leading-24 lg:j-mt-4 xl:a-text-14 xl:a-leading-24 xl:a-mt-4 line-clamp-2">{{ block.settings.product_description | newline_to_br }}</div>
+                  <div class="membership-product-bottom-sub font-normal text-[#666] text-xs mt-[0.46875rem] lg:text-sm lg:mt-1 line-clamp-2 h-8 lg:h-10">{{ block.settings.product_description | newline_to_br }}</div>
                 </div>
-                <div class="w-full">
-                  <p class="membership-price w-full flex items-center" style="width:110%;">
-                    <em
-                      class="text-55 lg:j-text-32 xl:a-text-32 text-primary leading-none font-semibold not-italic"
-                      data-product-price
-                      data-origin-price="{{ price }}"
-                      data-show-preheat-price = {{ show_preheat_price }}
-                      data-line-price="{{ linePrice }}"
-                      data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
-                    >{{ display_member_price }}</em>
-                    <span
-                      style="white-space:nowrap;word-break:keep-all;line-height:1;"
-                      class="
-                        arrow-text text-#F98C2C leading-none border-solid border-#F98C2C text-26 relative
-                        border-2 border-l-0 py-6 px-16 rounded-8 ml-30
-                        lg:j-text-16 lg:j-py-4 lg:j-px-3 lg:j-rounded-4 lg:j-border-1 lg:j-border-l-0 lg:j-ml-20
-                        xl:a-text-16 xl:a-py-4 xl:a-px-3 xl:a-rounded-4 xl:a-border-1 xl:a-border-l-0 xl:a-ml-20
-                        before:block before:content-[''] before:bg-#F98C2C before:absolute before:rotate-40
-                        before:w-1 before:h-26 before:-left-5 before:-top-4
-                        before:lg:j-w-1 before:lg:j-h-16 before:-lg:j-left-4 before:-lg:j-top-2
-                        before:xl:a-w-1 before:xl:a-h-16 before:-xl:a-left-4 before:-xl:a-top-2
-                        after:block after:content-[''] after:bg-#F98C2C after:absolute after:rotate-140
-                        after:w-1 after:h-26 after:-left-5 after:-bottom-4
-                        after:lg:j-w-1 after:lg:j-h-16 after:-lg:j-left-4 after:-lg:j-bottom-2
-                        after:xl:a-w-1 after:xl:a-h-16 after:-xl:a-left-4 after:-xl:a-bottom-2
-                      "
-                    >{{ section.settings.member_only_text | escape | truncate: 23 }}</span>
-                  </p>
-                  {%- if section.settings.show_current_price -%}
-                  <p class="origin-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                    {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
-                      {{ block.settings.preheat_non_member_price | money  }}
-                    {% else %}
-                      {{ price | money }}
-                    {% endif %}
-                    {% if section.settings.non_member_price_text != blank %}
-                      ({{ section.settings.non_member_price_text | escape }})
-                    {% endif %}
-                  </p>
-                  {%- endif -%}
-                  {%- if section.settings.show_line_price -%}
-                    <span class="line-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                      {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
-                        {{ linePrice | money }}
+                <div class="w-full flex-1 flex flex-col justify-between gap-y-0">
+                  <div class="w-full flex flex-col justify-between flex-1">
+                    <div class="w-full {%if section.settings.mb_colums_2==true%} h-[7.125rem] lg:h-fit lg:flex-1 {% else %} h-fit flex-1 {% endif %}"">
+                      <p class="membership-price w-full flex items-center gap-x-2" style="width:110%;">
+                        <em
+                          class="text-[1.71875rem] lg:text-[1.5rem] text-[#242F20] leading-none font-semibold lg:font-extrabold not-italic"
+                          data-product-price
+                          data-origin-price="{{ price }}"
+                          data-show-preheat-price = {{ show_preheat_price }}
+                          data-line-price="{{ linePrice }}"
+                          data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
+                        >{{ price | money }}</em>
+                        <span
+                          style="white-space:nowrap;word-break:keep-all;line-height:1;"
+                          class="
+                            arrow-text inline-flex items-center h-5 bg-[#FFE9B6] text-[#242F20] leading-none text-[0.8125rem] font-medium
+                            pl-[0.75rem] pr-1
+                            lg:h-6 lg:text-[0.875rem] lg:pl-[0.875rem] lg:pr-1
+                            [clip-path:polygon(0.5625rem_0,100%_0,100%_100%,0.5625rem_100%,0_50%)]
+                            lg:[clip-path:polygon(0.75rem_0,100%_0,100%_100%,0.75rem_100%,0_50%)]
+                          
+                          "
+                        >{{ section.settings.member_only_text | strip | truncate: 23 }}</span>
+                      </p>
+                      {%- if section.settings.show_current_price -%}
+                      <div class="origin-price text-[#666] font-normal mt-[0.78125rem] text-xs leading-[1.125rem] overflow-hidden lg:mt-1 lg:text-[0.875rem] lg:leading-5 lg:h-5 lg:inline-block">
+                        {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
+                          <span>{{ block.settings.preheat_non_member_price | money  }}</span>
+                        {% else %}
+                          <span>{{ price | money }}</span>
+                        {% endif %}
+                        {% if section.settings.non_member_price_text != blank %}
+                          <span>({{ section.settings.non_member_price_text | escape }})</span>
+                        {% endif %}
+                        {%- if section.settings.show_line_price -%}
+                          {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
+                            <span class="line-price text-[#666] font-normal text-xs leading-[1.125rem] overflow-hidden whitespace-nowrap lg:ml-3 lg:text-[0.875rem] lg:leading-5 lg:h-5">
+                              {{ linePrice | money }}
+                            </span>
+                          {%- endif -%}
+                        {%- endif -%}
+                      </div>
                       {%- endif -%}
-                    </span>
-                  {%- endif -%}
-                  <div class="three-button w-full flex-between flex-col gap-y-20 mt-35 lg:j-mt-30 lg:j-gap-y-10 xl:a-mt-30 xl:a-gap-y-10">
+                    </div>
+                    {% comment %} 分期付款 {% endcomment %}
+                    {%- assign price_num = price | plus: 0.0 -%}
+                    {%- if section.settings.installment_type == 'custom' -%}
+                      {%- if section.settings.installment_text != blank -%}
+                        {% if price_num < 20000 %}
+                          {% assign dividend = price_num | divided_by: 100.0 %}
+                          {% assign divisor = 4 %}
+                        {% else %}
+                          {% assign dividend = price_num | times: 1.1229 | divided_by: 100.0 | plus: 0.0 %}
+                          {% assign divisor = 18.0 %}
+                        {% endif %}
+                        {% assign per_affirm = dividend | divided_by: divisor | ceil %}
+                        <div class="installment-row min-h-5 lg:min-h-[1.875rem] flex items-baseline text-[#666] text-xs leading-4 gap-x-1.25 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1">
+                          {%- assign per_affirm_price = per_affirm | times:100 | money_without_trailing_zeros -%}
+                          {%- assign per_affirmplaceholder = "{Installment_per}" -%}
+                          <span>{{ section.settings.installment_text | replace: per_affirmplaceholder, per_affirm_price }}</span>
+                          {%- if section.settings.installment_img != blank -%}
+                            <img class="w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0" src="{{ section.settings.installment_img | image_url: width: 108 }}" width="54" height="21" alt="Installment" loading="lazy">
+                          {%- else -%}
+                            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0' }}
+                          {%- endif -%}
+                        </div>
+                      {%- endif -%}
+                    {%- elsif section.settings.installment_type == 'affirm' -%}
+                      <div class="installment-row min-h-fit row-affirm text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <p
+                          class="affirm-as-low-as"
+                          data-page-type="{{ affirm_page_type }}"
+                          data-amount="{{ price_num | round }}"
+                          data-affirm-color="blue"
+                          data-learnmore-show="true"
+                        ></p>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'klarna' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-klarna mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <klarna-placement data-key="credit-promotion-badge" data-locale="{{ data_local }}" data-purchase-amount="{{ price_num }}"><span></span></klarna-placement>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paypal' -%}
+                      <div
+                        class="installment-row min-h-5 lg:min-h-[1.875rem] row-paypal w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1"
+                        data-title="{{ title | escape }}"
+                        data-pp-message
+                        data-pp-placement="product"
+                        data-pp-amount="{{ price_num | money_without_currency }}"
+                        data-pp-style-layout="text"
+                        data-pp-style-logo-type="primary"
+                        data-pp-style-logo-position="left"
+                      ></div>
+                    {%- elsif section.settings.installment_type == 'alma' -%}
+                      {%- render 'pdp-alma-installments', block: block, installment_text: section.settings.alma_installment_text, purchase_amount: price -%}
+                    {%- elsif section.settings.installment_type == 'splitit' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-splitit w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <spt-one-liner
+                          installments="{{ section.settings.splitit_installments | default: 6 }}"
+                          text_custom="{{ section.settings.splitit_text_custom }}"
+                          learn_more_color="{{ section.settings.splitit_learn_more_color | default: '#4e8cfd' }}"
+                          hide_icon="{{ section.settings.splitit_hide_icon | default: true }}"
+                          logo_color="{{ section.settings.splitit_logo_color | default: '#39bca7' }}"
+                          amount="{{ price_num | money_without_currency | replace: ',', '' }}"
+                        ></spt-one-liner>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paidy' and paidy_enabled -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-paidy text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <div
+                          class="_paidy-promotional-messaging"
+                          data-amount="{{ price | money }}"
+                          data-alignment="start"
+                          data-font-size="13px"
+                          data-6-pay-enabled
+                          data-12-pay-enabled
+                        ></div>
+                      </div>
+                    {%- endif -%}
+                  </div>
+                  <div class="three-button w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:flex-row lg:mt-3 lg:gap-x-4">
                     {% if section.settings.product_detail_button != blank %}
                       <button
                         data-href="{{ product_detail_url }}"
@@ -537,6 +883,13 @@
                       </button>
                     {% endif %}
                     {% if section.settings.buy_at_member_price != blank and  section.settings.buy_at_member_price_after != blank %}
+                      {%- capture buy_at_member_price_text -%}
+                        {%- if customer.id != blank -%}
+                          {{- section.settings.buy_at_member_price_after -}}
+                        {%- else -%}
+                          {{- section.settings.buy_at_member_price -}}
+                        {%- endif -%}
+                      {%- endcapture -%}
                       <button
                         class="w-full membership-price-button membership-price-highlight-button"
                         data-member-price-buy-button
@@ -544,18 +897,292 @@
                         data-ga-action="click"
                         data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
                         data-ga-params-position="{{ title }}"
-                        data-ga-params-button_name="{{ section.settings.buy_at_member_price | escape }}"
+                        data-ga-params-button_name="{{ buy_at_member_price_text | escape }}"
                         data-ga-params-type="pic_small"
                         data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                         data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                       >
-                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.buy_at_member_price | escape }}">
-                          {% if customer.id %}
-                            {{ section.settings.buy_at_member_price_after | escape }}
-                          {% else %}
-                            {{ section.settings.buy_at_member_price | escape }}
-                          {% endif %}
-                        </span>
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ buy_at_member_price_text | escape }}">{{ buy_at_member_price_text | escape }}</span>
+                      </button>
+                    {% endif %}
+                    {% if customer.id == blank and section.settings.buy_at_non_member_price != blank %}
+                      {%- assign product_href = '/cart/' | append: id | append: ':1?traffic_source=buy_now' -%}
+                      {%- assign new_href = request.origin | append: product_href -%}
+                      <button
+                        data-member-price-origin-buy-button
+                        class="w-full membership-price-button membership-price-origin-button"
+                        data-ga-event="membership_price_user_clicks"
+                        data-ga-action="click"
+                        data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                        data-ga-params-position="{{ title }}"
+                        data-ga-params-button_name="{{ section.settings.buy_at_non_member_price | escape }}"
+                        data-ga-params-type="pic_small"
+                        data-ga-params-link="{{ block.settings.learn_more_link | default: new_href }}"
+                        data-ga-params-status="tourist"
+                      >
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.buy_at_non_member_price | escape }}">{{ section.settings.buy_at_non_member_price | escape }}</span>
+                      </button>
+                    {% endif %}
+                    {% comment %} 新增按钮learn more {% endcomment %}
+                    {% if section.settings.learn_more != blank %}
+                      <button
+                        data-href="{{ block.settings.learn_more_link | default: origin_url }}"
+                        data-learn-more-button
+                        class="w-full membership-price-button learn-more-button"
+                        data-ga-event="membership_price_user_clicks"
+                        data-ga-action="click"
+                        data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                        data-ga-params-position="{{ title }}"
+                        data-ga-params-button_name="{{ section.settings.learn_more | escape }}"
+                        data-ga-params-type="pic_small"
+                        data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
+                        data-ga-params-status="tourist"
+                      >
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.learn_more | escape }}">{{ section.settings.learn_more | escape }}</span>
+                      </button>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </li>
+
+          {% elsif block.settings.item_display_style == 'card' %}
+            {% comment %} 一行3个 {% endcomment %}
+            <li
+              data-sku-id="{{ id }}"
+              data-full-row="3"
+              class="
+                card focus-zoom-container w-full flex items-center justify-center flex-col bg-transparent pt-1.25 overflow-hidden
+                lg:w-[calc(33.333%_-_1rem)] lg:pt-1
+                h-auto
+                {%if section.settings.open_swiper==true%} swiper-slide {% endif %}
+                {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %}
+              "
+              data-animation-dom
+            >
+              {% comment %} 促销角标 {% endcomment %}
+              {% if section.settings.promotional_icon_bg != blank %}
+                <div
+                  class="promotion-badge absolute left-1.5 top-0 lg:left-2 w-[4.84375rem] h-[3.375rem] lg:w-[5.375rem] lg:h-[3.6875rem] z-[1]"
+                  style="background: url({{ section.settings.promotional_icon_bg | image_url: width: 86 }}) center center / contain no-repeat"
+                >
+                  <div class="flex items-center justify-center flex-col text-white font-bold pt-2.5 gap-y-[0.15625rem] lg:pt-2.5 lg:gap-y-0.75">
+                    <span class="corner-top text-base lg:text-lg !leading-none" data-promotion-price>-</span>
+                    <span class="corner-bottom text-[0.6875rem] lg:text-[0.75rem] !leading-none">{{ section.settings.promotional_text | escape }}</span>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% comment %} image {% endcomment %}
+              <span
+                data-href="{{ block.settings.learn_more_link | default: origin_url }}"
+                class="img-box flex shrink-0 w-full h-[12.96875rem] lg:h-[17.5rem] relative cursor-pointer overflow-hidden"
+                style="background-color: #ffffff;"
+                data-ga-event="membership_price_user_clicks"
+                data-ga-action="click"
+                data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                data-ga-params-position="{{ title }}"
+                data-ga-params-button_name="image_area"
+                data-ga-params-type="pic_small"
+                data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
+                data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
+              >
+                {% render 'responsive-image',
+                  image: image,
+                  mimage: image,
+                  picture_class: 'w-full h-full object-cover',
+                  image_class: 'w-full h-[12.96875rem] lg:h-[17.5rem] object-contain focus-zoom'
+                %}
+              </span>
+
+              <div class="membership-product-bottom w-full flex-1 flex items-start justify-between flex-col px-5 pt-1.25 py-6 bg-white gap-y-4 lg:pt-2.5 lg:pb-[1.375rem] lg:px-6 lg:gap-y-6">
+                <div>
+                  <h2
+                    data-href="{{ block.settings.learn_more_link | default: origin_url }}"
+                    class="font-semibold text-[#1A1A1A] text-base leading-[1.4375rem] lg:text-[1.25rem] lg:leading-7 line-clamp-3 h-[4.3125rem] lg:h-[5.25rem] cursor-pointer"
+                    data-ga-event="membership_price_user_clicks"
+                    data-ga-action="click"
+                    data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                    data-ga-params-position="{{ title }}"
+                    data-ga-params-button_name="product_title"
+                    data-ga-params-type="pic_small"
+                    data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
+                    data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
+                  >{{ title | newline_to_br }}</h2>
+                  <div class="membership-product-bottom-sub font-normal text-[#666] text-xs mt-[0.46875rem] lg:text-sm lg:mt-1 line-clamp-2 h-8 lg:h-10">{{ block.settings.product_description | newline_to_br }}</div>
+                </div>
+                <div class="w-full flex-1 flex flex-col justify-between gap-y-0">
+                  <div class="w-full flex flex-col justify-between flex-1">
+                    <div class="w-full {%if section.settings.mb_colums_2==true%} h-[7.125rem] lg:h-fit lg:flex-1 {% else %} h-fit flex-1 {% endif %}"">
+                      <p class="membership-price w-full flex items-center gap-x-2" style="width:110%;">
+                        <em
+                          class="text-[1.71875rem] lg:text-[1.5rem] text-[#242F20] leading-none font-semibold lg:font-extrabold not-italic"
+                          data-product-price
+                          data-origin-price="{{ price }}"
+                          data-show-preheat-price = {{ show_preheat_price }}
+                          data-line-price="{{ linePrice }}"
+                          data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
+                        >{{ display_member_price }}</em>
+                        <span
+                          style="white-space:nowrap;word-break:keep-all;line-height:1;"
+                          class="
+                            arrow-text inline-flex items-center h-5 bg-[#FFE9B6] text-[#242F20] leading-none text-[0.8125rem] font-medium
+                            pl-[0.75rem] pr-1
+                            lg:h-6 lg:text-[0.875rem] lg:pl-[0.875rem] lg:pr-1
+                            [clip-path:polygon(0.5625rem_0,100%_0,100%_100%,0.5625rem_100%,0_50%)]
+                            lg:[clip-path:polygon(0.75rem_0,100%_0,100%_100%,0.75rem_100%,0_50%)]
+                          
+                          "
+                        >{{ section.settings.member_only_text | strip | truncate: 23 }}</span>
+                      </p>
+                      {%- if section.settings.show_current_price -%}
+                      <div class="origin-price text-[#666] font-normal mt-[0.78125rem] text-xs leading-[1.125rem] overflow-hidden lg:mt-1 lg:text-[0.875rem] lg:leading-5 lg:h-5 lg:inline-block">
+                        {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
+                          <span>{{ block.settings.preheat_non_member_price | money  }}</span>
+                        {% else %}
+                          <span>{{ price | money }}</span>
+                        {% endif %}
+                        {% if section.settings.non_member_price_text != blank %}
+                          <span>({{ section.settings.non_member_price_text | escape }})</span>
+                        {% endif %}
+                        {%- if section.settings.show_line_price -%}
+                          {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
+                            <span class="line-price text-[#666] font-normal text-xs leading-[1.125rem] overflow-hidden whitespace-nowrap lg:ml-3 lg:text-[0.875rem] lg:leading-5 lg:h-5">
+                              {{ linePrice | money }}
+                            </span>
+                          {%- endif -%}
+                        {%- endif -%}
+                      </div>
+                      {%- endif -%}
+                    </div>
+                    {% comment %} 分期付款 {% endcomment %}
+                    {%- assign price_num = price | plus: 0.0 -%}
+                    {%- if section.settings.installment_type == 'custom' -%}
+                      {%- if section.settings.installment_text != blank -%}
+                        {% if price_num < 20000 %}
+                          {% assign dividend = price_num | divided_by: 100.0 %}
+                          {% assign divisor = 4 %}
+                        {% else %}
+                          {% assign dividend = price_num | times: 1.1229 | divided_by: 100.0 | plus: 0.0 %}
+                          {% assign divisor = 18.0 %}
+                        {% endif %}
+                        {% assign per_affirm = dividend | divided_by: divisor | ceil %}
+                        <div class="installment-row min-h-5 lg:min-h-[1.875rem] flex items-baseline text-[#666] text-xs leading-4 gap-x-1.25 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1">
+                          {%- assign per_affirm_price = per_affirm | times:100 | money_without_trailing_zeros -%}
+                          {%- assign per_affirmplaceholder = "{Installment_per}" -%}
+                          <span>{{ section.settings.installment_text | replace: per_affirmplaceholder, per_affirm_price }}</span>
+                          {%- if section.settings.installment_img != blank -%}
+                            <img class="w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0" src="{{ section.settings.installment_img | image_url: width: 108 }}" width="54" height="21" alt="Installment" loading="lazy">
+                          {%- else -%}
+                            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0' }}
+                          {%- endif -%}
+                        </div>
+                      {%- endif -%}
+                    {%- elsif section.settings.installment_type == 'affirm' -%}
+                      <div class="installment-row min-h-fit row-affirm text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <p
+                          class="affirm-as-low-as"
+                          data-page-type="{{ affirm_page_type }}"
+                          data-amount="{{ price_num | round }}"
+                          data-affirm-color="blue"
+                          data-learnmore-show="true"
+                        ></p>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'klarna' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-klarna mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <klarna-placement data-key="credit-promotion-badge" data-locale="{{ data_local }}" data-purchase-amount="{{ price_num }}"><span></span></klarna-placement>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paypal' -%}
+                      <div
+                        class="installment-row min-h-5 lg:min-h-[1.875rem] row-paypal w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1"
+                        data-title="{{ title | escape }}"
+                        data-pp-message
+                        data-pp-placement="product"
+                        data-pp-amount="{{ price_num | money_without_currency }}"
+                        data-pp-style-layout="text"
+                        data-pp-style-logo-type="primary"
+                        data-pp-style-logo-position="left"
+                      ></div>
+                    {%- elsif section.settings.installment_type == 'alma' -%}
+                      {%- render 'pdp-alma-installments', block: block, installment_text: section.settings.alma_installment_text, purchase_amount: price -%}
+                    {%- elsif section.settings.installment_type == 'splitit' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-splitit w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <spt-one-liner
+                          installments="{{ section.settings.splitit_installments | default: 6 }}"
+                          text_custom="{{ section.settings.splitit_text_custom }}"
+                          learn_more_color="{{ section.settings.splitit_learn_more_color | default: '#4e8cfd' }}"
+                          hide_icon="{{ section.settings.splitit_hide_icon | default: true }}"
+                          logo_color="{{ section.settings.splitit_logo_color | default: '#39bca7' }}"
+                          amount="{{ price_num | money_without_currency | replace: ',', '' }}"
+                        ></spt-one-liner>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paidy' and paidy_enabled -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-paidy text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <div
+                          class="_paidy-promotional-messaging"
+                          data-amount="{{ price | money }}"
+                          data-alignment="start"
+                          data-font-size="13px"
+                          data-6-pay-enabled
+                          data-12-pay-enabled
+                        ></div>
+                      </div>
+                    {%- endif -%}
+                  </div>
+                  <div class="three-button w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:mt-3 lg:gap-y-2.5">
+                    {% if section.settings.product_detail_button != blank %}
+                      <button
+                        data-href="{{ product_detail_url }}"
+                        data-product-detail-button
+                        class="w-full membership-price-button product-detail-button"
+                        data-ga-event="membership_price_user_clicks"
+                        data-ga-action="click"
+                        data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                        data-ga-params-position="{{ title }}"
+                        data-ga-params-button_name="{{ section.settings.product_detail_button | escape }}"
+                        data-ga-params-type="pic_small"
+                        data-ga-params-link="{{ product_detail_url }}"
+                        data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
+                      >
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.product_detail_button | escape }}">{{ section.settings.product_detail_button | escape }}</span>
+                      </button>
+                    {% endif %}
+                    {% if section.settings.add_to_cart_button != blank %}
+                      <button
+                        data-href=""
+                        class="w-full membership-price-button add-to-cart-button"
+                        data-ga-event="membership_price_user_clicks"
+                        data-ga-action="click"
+                        data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                        data-ga-params-position="{{ title }}"
+                        data-ga-params-button_name="{{ section.settings.add_to_cart_button | escape }}"
+                        data-ga-params-type="pic_small"
+                        data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
+                      >
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.add_to_cart_button | escape }}">{{ section.settings.add_to_cart_button | escape }}</span>
+                      </button>
+                    {% endif %}
+                    {% if section.settings.buy_at_member_price != blank and  section.settings.buy_at_member_price_after != blank %}
+                      {%- capture buy_at_member_price_text -%}
+                        {%- if customer.id != blank -%}
+                          {{- section.settings.buy_at_member_price_after -}}
+                        {%- else -%}
+                          {{- section.settings.buy_at_member_price -}}
+                        {%- endif -%}
+                      {%- endcapture -%}
+                      <button
+                        class="w-full membership-price-button membership-price-highlight-button"
+                        data-member-price-buy-button
+                        data-ga-event="membership_price_user_clicks"
+                        data-ga-action="click"
+                        data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
+                        data-ga-params-position="{{ title }}"
+                        data-ga-params-button_name="{{ buy_at_member_price_text | escape }}"
+                        data-ga-params-type="pic_small"
+                        data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
+                        data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
+                      >
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ buy_at_member_price_text | escape }}">{{ buy_at_member_price_text | escape }}</span>
                       </button>
                     {% endif %}
                     {% if customer.id == blank and section.settings.buy_at_non_member_price != blank %}
@@ -606,11 +1233,10 @@
               data-sku-id="{{ id }}"
               data-full-row="4"
               class="
-                focus-zoom-container w-full flex-center flex-col bg-transparent rounded-16 pt-10 overflow-hidden
-                lg:j-w-313 lg:j-pt-5 lg:j-rounded-8
-                xl:a-w-313 xl:a-pt-5 xl:a-rounded-8
+                focus-zoom-container w-full flex items-center justify-center flex-col bg-transparent pt-1.25 overflow-hidden
+                lg:w-[calc(25%_-_1.125rem)] lg:pt-1
                 card_four
-                {% if customer.id == blank %} h-962 lg:j-h-536 xl:a-h-536 {% else %} h-962 lg:j-h-536 xl:a-h-536 {% endif %}
+                h-auto
                  {%if section.settings.open_swiper==true%} swiper-slide {% endif %}
                  {%if section.settings.mb_colums_2==true%} landing-grid--mb-2{% endif %}
               "
@@ -619,12 +1245,12 @@
               {% comment %} 促销角标 {% endcomment %}
               {% if section.settings.promotional_icon_bg != blank %}
                 <div
-                  class="membership-promotion-icon absolute left-12 top-0 lg:j-left-8 xl:a-left-8 w-155 h-108 lg:j-w-86 lg:j-h-59 xl:a-w-86 xl:a-h-59 z-1"
+                  class="membership-promotion-icon absolute left-1.5 top-0 lg:left-2 w-[4.84375rem] h-[3.375rem] lg:w-[5.375rem] lg:h-[3.6875rem] z-[1]"
                   style="background: url({{ section.settings.promotional_icon_bg | image_url: width: 86 }}) center center / contain no-repeat"
                 >
-                  <div class="flex-center flex-col text-white font-700 pt-20 gap-y-5 lg:j-pt-10 lg:j-gap-y-3 xl:a-pt-10 xl:a-gap-y-3">
-                    <span class="corner-top text-32 lg:j-text-18 xl:a-text-18 leading-none" data-promotion-price>-</span>
-                    <span class="corner-bottom text-22 lg:j-text-12 xl:a-text-12 leading-none">{{ section.settings.promotional_text | escape }}</span>
+                  <div class="flex items-center justify-center flex-col text-white font-bold pt-2.5 gap-y-[0.15625rem] lg:pt-2.5 lg:gap-y-0.75">
+                    <span class="corner-top text-base lg:text-lg !leading-none" data-promotion-price>-</span>
+                    <span class="corner-bottom text-[0.6875rem] lg:text-[0.75rem] !leading-none">{{ section.settings.promotional_text | escape }}</span>
                   </div>
                 </div>
               {% endif %}
@@ -632,7 +1258,7 @@
               {% comment %} image {% endcomment %}
               <span
                 data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                class="img-box block w-full h-415 rounded-tl-16 rounded-tr-16 lg:j-h-240 lg:j-rounded-tl-8 lg:j-rounded-tr-8 xl:a-h-240 xl:a-rounded-tl-8 xl:a-rounded-tr-8 relative cursor-pointer overflow-hidden"
+                class="img-box flex shrink-0 w-full h-[12.96875rem] lg:h-[17.5rem] relative cursor-pointer overflow-hidden"
                 style="background-color: #ffffff;"
                 data-ga-event="membership_price_user_clicks"
                 data-ga-action="click"
@@ -646,15 +1272,16 @@
                 {% render 'responsive-image',
                   image: image,
                   mimage: image,
-                  image_class: 'w-full h-415 lg:j-h-240 xl:a-h-240 object-contain focus-zoom'
+                  picture_class: 'w-full h-full object-cover',
+                  image_class: 'w-full h-[12.96875rem] lg:h-[17.5rem] object-contain focus-zoom'
                 %}
               </span>
 
-              <div class="membership-product-bottom w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-10 py-48 bg-white lg:j-pt-4 lg:j-pb-22 lg:j-px-24 xl:a-pt-4 xl:a-pb-22 xl:a-px-24">
+              <div class="membership-product-bottom w-full flex-1 flex items-start justify-between flex-col px-5 pt-1.25 py-6 bg-white gap-y-4 lg:pt-2.5 lg:pb-[1.375rem] lg:px-6 lg:gap-y-6">
                 <div>
                   <h2
                     data-href="{{ block.settings.learn_more_link | default: origin_url }}"
-                    class="font-semibold text-#1A1A1A text-32 leading-46 lg:j-text-20 lg:j-leading-28 xl:a-text-20 xl:a-leading-28 line-clamp-2 cursor-pointer"
+                    class="font-semibold text-[#1A1A1A] text-base leading-[1.4375rem] lg:text-[1.25rem] lg:leading-7 line-clamp-3 h-[4.3125rem] lg:h-[5.25rem] cursor-pointer"
                     data-ga-event="membership_price_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
@@ -664,57 +1291,127 @@
                     data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                     data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                   >{{ title | newline_to_br }}</h2>
-                  <div class="membership-product-bottom-sub font-normal text-#666 text-28 leading-36 mt-15 lg:j-text-14 lg:j-leading-24 lg:j-mt-4 xl:a-text-14 xl:a-leading-24 xl:a-mt-4 line-clamp-2">{{ block.settings.product_description | newline_to_br }}</div>
+                  <div class="membership-product-bottom-sub font-normal text-[#666] text-xs mt-[0.46875rem] lg:text-sm lg:mt-1 line-clamp-2 h-8 lg:h-10">{{ block.settings.product_description | newline_to_br }}</div>
                 </div>
-                <div class="w-full">
-                  <p class="membership-price w-full flex items-center" style="width:110%;">
-                    <em
-                      class="text-55 lg:j-text-32 xl:a-text-32 text-primary leading-none font-semibold not-italic"
-                      data-product-price
-                      data-origin-price="{{ price }}"
-                      data-show-preheat-price = {{ show_preheat_price }}
-                      data-line-price="{{ linePrice }}"
-                      data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
-                    >{{ price | money }}</em>
-                    <span
-                      style="white-space:nowrap;word-break:keep-all;"
-                      class="
-                        arrow-text text-#F98C2C leading-none border-solid border-#F98C2C text-26 relative
-                        border-2 border-l-0 py-6 px-16 rounded-8 ml-30
-                        lg:j-text-16 lg:j-py-4 lg:j-px-3 lg:j-rounded-4 lg:j-border-1 lg:j-border-l-0 lg:j-ml-20
-                        xl:a-text-16 xl:a-py-4 xl:a-px-3 xl:a-rounded-4 xl:a-border-1 xl:a-border-l-0 xl:a-ml-20
-                        before:block before:content-[''] before:bg-#F98C2C before:absolute before:rotate-40
-                        before:w-1 before:h-26 before:-left-5 before:-top-4
-                        before:lg:j-w-1 before:lg:j-h-16 before:-lg:j-left-4 before:-lg:j-top-2
-                        before:xl:a-w-1 before:xl:a-h-16 before:-xl:a-left-4 before:-xl:a-top-2
-                        after:block after:content-[''] after:bg-#F98C2C after:absolute after:rotate-140
-                        after:w-1 after:h-26 after:-left-5 after:-bottom-4
-                        after:lg:j-w-1 after:lg:j-h-16 after:-lg:j-left-4 after:-lg:j-bottom-2
-                        after:xl:a-w-1 after:xl:a-h-16 after:-xl:a-left-4 after:-xl:a-bottom-2
-                      "
-                    >{{ section.settings.member_only_text | escape | truncate: 23 }}</span>
-                  </p>
-                  {%- if section.settings.show_current_price -%}
-                    <p class="origin-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                      {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
-                        {{ block.settings.preheat_non_member_price | money  }}
-                      {% else %}
-                        {{ price | money }}
-                      {% endif %}
-                      {% if section.settings.non_member_price_text != blank %}
-                        ({{ section.settings.non_member_price_text | escape }})
-                      {% endif %}
-                    </p>
-                  {%- endif -%}
-                  {%- if section.settings.show_line_price -%}
-                    <span class="line-price text-#666 font-normal mt-25 text-24 lg:j-mt-10 lg:j-text-14 lg:j-leading-20 xl:a-mt-10 xl:a-text-14 xl:a-leading-20">
-                      {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
-                        {{ linePrice | money }}
+                <div class="w-full flex-1 flex flex-col justify-between gap-y-0">
+                  <div class="w-full flex flex-col justify-between flex-1">
+                    <div class="w-full {%if section.settings.mb_colums_2==true%} h-[7.125rem] lg:h-fit lg:flex-1 {% else %} h-fit flex-1 {% endif %}"">
+                      <p class="membership-price w-full flex items-center gap-x-2" style="width:110%;">
+                        <em
+                          class="text-[1.71875rem] lg:text-[1.25rem] text-[#242F20] leading-none font-semibold lg:font-extrabold not-italic"
+                          data-product-price
+                          data-origin-price="{{ price }}"
+                          data-show-preheat-price = {{ show_preheat_price }}
+                          data-line-price="{{ linePrice }}"
+                          data-preheat-non-member-price="{{ block.settings.preheat_non_member_price }}"
+                        >{{ price | money }}</em>
+                        <span
+                          style="white-space:nowrap;word-break:keep-all;"
+                          class="
+                            arrow-text inline-flex items-center h-5 bg-[#FFE9B6] text-[#242F20] leading-none text-[0.8125rem] font-medium
+                            pl-[0.75rem] pr-1
+                            lg:h-6 lg:text-[0.875rem] lg:pl-[0.875rem] lg:pr-1
+                            [clip-path:polygon(0.5625rem_0,100%_0,100%_100%,0.5625rem_100%,0_50%)]
+                            lg:[clip-path:polygon(0.75rem_0,100%_0,100%_100%,0.75rem_100%,0_50%)]
+                          
+                          "
+                        >{{ section.settings.member_only_text | strip | truncate: 23 }}</span>
+                      </p>
+                      {%- if section.settings.show_current_price -%}
+                        <div class="origin-price text-[#666] font-normal mt-1 text-xs leading-[1.125rem] overflow-hidden lg:mt-2 lg:text-[0.875rem] lg:leading-5 lg:h-5">
+                          {% if show_preheat_price == true and block.settings.preheat_non_member_price > block.settings.preheat_member_price%}
+                            <span>{{ block.settings.preheat_non_member_price | money  }}</span>
+                          {% else %}
+                            <span>{{ price | money }}</span>
+                          {% endif %}
+                          {% if section.settings.non_member_price_text != blank %}
+                            <span>({{ section.settings.non_member_price_text | escape }})</span>
+                          {% endif %}
+                          {%- if section.settings.show_line_price -%}
+                            {%- if linePrice > price and linePrice > block.settings.preheat_non_member_price  -%}
+                              <span class="line-price text-[#666] font-normal text-xs leading-[1.125rem] overflow-hidden whitespace-nowrap lg:text-[0.875rem] lg:leading-5 lg:h-5">
+                                {{ linePrice | money }}
+                              </span>
+                            {%- endif -%}
+                          {%- endif -%}
+                        </div>
                       {%- endif -%}
-                    </span>
-                  {%- endif -%}
-
-                  <div class="three-button w-full flex-between flex-col gap-y-20 mt-35 lg:j-mt-30 lg:j-gap-y-10 xl:a-mt-30 xl:a-gap-y-10">
+                    </div>
+                    {% comment %} 分期付款 {% endcomment %}
+                    {%- assign price_num = price | plus: 0.0 -%}
+                    {%- if section.settings.installment_type == 'custom' -%}
+                      {%- if section.settings.installment_text != blank -%}
+                        {% if price_num < 20000 %}
+                          {% assign dividend = price_num | divided_by: 100.0 %}
+                          {% assign divisor = 4 %}
+                        {% else %}
+                          {% assign dividend = price_num | times: 1.1229 | divided_by: 100.0 | plus: 0.0 %}
+                          {% assign divisor = 18.0 %}
+                        {% endif %}
+                        {% assign per_affirm = dividend | divided_by: divisor | ceil %}
+                        <div class="installment-row min-h-5 lg:min-h-[1.875rem] flex items-baseline text-[#666] text-xs leading-4 gap-x-1.25 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1">
+                          {%- assign per_affirm_price = per_affirm | times:100 | money_without_trailing_zeros -%}
+                          {%- assign per_affirmplaceholder = "{Installment_per}" -%}
+                          <span>{{ section.settings.installment_text | replace: per_affirmplaceholder, per_affirm_price }}</span>
+                          {%- if section.settings.installment_img != blank -%}
+                            <img class="w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0" src="{{ section.settings.installment_img | image_url: width: 108 }}" width="54" height="21" alt="Installment" loading="lazy">
+                          {%- else -%}
+                            {{ 'hero-apparel-1' | placeholder_svg_tag: 'w-[1.875rem] h-3 lg:w-[3.375rem] lg:h-[1.3125rem] object-contain shrink-0' }}
+                          {%- endif -%}
+                        </div>
+                      {%- endif -%}
+                    {%- elsif section.settings.installment_type == 'affirm' -%}
+                      <div class="installment-row min-h-fit row-affirm text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <p
+                          class="affirm-as-low-as"
+                          data-page-type="{{ affirm_page_type }}"
+                          data-amount="{{ price_num | round }}"
+                          data-affirm-color="blue"
+                          data-learnmore-show="true"
+                        ></p>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'klarna' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-klarna mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <klarna-placement data-key="credit-promotion-badge" data-locale="{{ data_local }}" data-purchase-amount="{{ price_num }}"><span></span></klarna-placement>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paypal' -%}
+                      <div
+                        class="installment-row min-h-5 lg:min-h-[1.875rem] row-paypal w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1"
+                        data-title="{{ title | escape }}"
+                        data-pp-message
+                        data-pp-placement="product"
+                        data-pp-amount="{{ price_num | money_without_currency }}"
+                        data-pp-style-layout="text"
+                        data-pp-style-logo-type="primary"
+                        data-pp-style-logo-position="left"
+                      ></div>
+                    {%- elsif section.settings.installment_type == 'alma' -%}
+                      {%- render 'pdp-alma-installments', block: block, installment_text: section.settings.alma_installment_text, purchase_amount: price -%}
+                    {%- elsif section.settings.installment_type == 'splitit' -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-splitit w-full mt-[0.46875rem] lg:text-[0.75rem] lg:mt-1" data-title="{{ title | escape }}">
+                        <spt-one-liner
+                          installments="{{ section.settings.splitit_installments | default: 6 }}"
+                          text_custom="{{ section.settings.splitit_text_custom }}"
+                          learn_more_color="{{ section.settings.splitit_learn_more_color | default: '#4e8cfd' }}"
+                          hide_icon="{{ section.settings.splitit_hide_icon | default: true }}"
+                          logo_color="{{ section.settings.splitit_logo_color | default: '#39bca7' }}"
+                          amount="{{ price_num | money_without_currency | replace: ',', '' }}"
+                        ></spt-one-liner>
+                      </div>
+                    {%- elsif section.settings.installment_type == 'paidy' and paidy_enabled -%}
+                      <div class="installment-row min-h-5 lg:min-h-[1.875rem] row-paidy text-[#666] text-xs leading-4 mt-[0.46875rem] lg:text-[0.75rem] lg:leading-5 lg:mt-1" data-title="{{ title | escape }}">
+                        <div
+                          class="_paidy-promotional-messaging"
+                          data-amount="{{ price | money }}"
+                          data-alignment="start"
+                          data-font-size="13px"
+                          data-6-pay-enabled
+                          data-12-pay-enabled
+                        ></div>
+                      </div>
+                    {%- endif -%}
+                  </div>
+                  <div class="three-button w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:mt-3 lg:gap-y-2.5">
                     {% if section.settings.product_detail_button != blank %}
                       <button
                         data-href="{{ product_detail_url }}"
@@ -742,13 +1439,19 @@
                         data-ga-params-position="{{ title }}"
                         data-ga-params-button_name="{{ section.settings.add_to_cart_button | escape }}"
                         data-ga-params-type="pic_small"
-                        data-ga-params-link="{{ add_to_cart_new_href }}"
                         data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                       >
                         <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.add_to_cart_button | escape }}">{{ section.settings.add_to_cart_button | escape }}</span>
                       </button>
                     {% endif %}
                     {% if section.settings.buy_at_member_price != blank and  section.settings.buy_at_member_price_after != blank %}
+                      {%- capture buy_at_member_price_text -%}
+                        {%- if customer.id != blank -%}
+                          {{- section.settings.buy_at_member_price_after -}}
+                        {%- else -%}
+                          {{- section.settings.buy_at_member_price -}}
+                        {%- endif -%}
+                      {%- endcapture -%}
                       <button
                         class="w-full membership-price-button membership-price-highlight-button"
                         data-member-price-buy-button
@@ -756,18 +1459,12 @@
                         data-ga-action="click"
                         data-ga-params-module="{% if section.settings.section_title != blank %}{{ section.settings.section_title }}{% else %}Product Display{% endif %}"
                         data-ga-params-position="{{ title }}"
-                        data-ga-params-button_name="{{ section.settings.buy_at_member_price | escape }}"
+                        data-ga-params-button_name="{{ buy_at_member_price_text | escape }}"
                         data-ga-params-type="pic_small"
                         data-ga-params-link="{{ block.settings.learn_more_link | default: origin_url }}"
                         data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
                       >
-                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ section.settings.buy_at_member_price | escape }}">
-                          {% if customer.id %}
-                            {{ section.settings.buy_at_member_price_after | escape }}
-                          {% else %}
-                            {{ section.settings.buy_at_member_price | escape }}
-                          {% endif %}
-                        </span>
+                        <span class="line-clamp-1" style="word-break:break-all;" title="{{ buy_at_member_price_text | escape }}">{{ buy_at_member_price_text | escape }}</span>
                       </button>
                     {% endif %}
                     {% if customer.id == blank and section.settings.buy_at_non_member_price != blank %}
@@ -819,39 +1516,38 @@
      {%- if section.settings.open_swiper==true -%}
           <div class="swiper-button-prev" data-ga-event="activity_page_user_clicks" data-ga-action="click" data-ga-params-module="Product Display" data-ga-params-content="{{cate.title | escape}}" data-ga-params-button_name="left" data-ga-params-type="{{sb_types}}"><div class="arrow-icon"></div></div>
           <div class="swiper-button-next" data-ga-event="activity_page_user_clicks" data-ga-action="click" data-ga-params-module="Product Display" data-ga-params-content="{{cate.title | escape}}" data-ga-params-button_name="right" data-ga-params-type="{{sb_types}}"><div class="arrow-icon"></div></div>
-          <div class="membership-pagination swiper-pagination flex justify-center gap-[0.375rem]"></div>
+          <div class="membership-pagination swiper-pagination flex justify-center gap-1.5"></div>
       {%- endif -%}
 
 
     {% comment %} 骨架屏 {% endcomment %}
     <ul
-      class="w-full {% if section.settings.show_skeleton %} flex {% else %} hidden {% endif %} items-start justify-start flex-wrap gap-y-24 lg:j-gap-x-18 lg:j-gap-y-24 xl:a-gap-x-18 xl:a-gap-y-24"
+      class="w-full {% if section.settings.show_skeleton %} flex {% else %} hidden {% endif %} items-stretch justify-start flex-wrap gap-y-3 lg:gap-x-6 lg:gap-y-6"
       data-skeleton-wrap
     >
       <li
         class="
-          w-full flex-center flex-col rounded-16 pt-10
-          lg:j-w-388 lg:j-pt-5 lg:j-rounded-8
-          xl:a-w-388 xl:a-pt-5 xl:a-rounded-8 bg-transparent overflow-hidden
-          {% if customer.id == blank %} h-962 lg:j-h-583 xl:a-h-583 {% else %} h-962 lg:j-h-539 xl:a-h-539 {% endif %}
+          w-full flex items-center justify-center flex-col pt-1.25
+          lg:w-[calc(33.333%_-_1rem)] lg:pt-1 bg-transparent overflow-hidden
+          h-auto
         "
         data-animation-dom
       >
-        <div class="w-full h-415 lg:j-h-240 xl:a-h-240 bg-[#EEE] skeleton"></div>
-        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-20 py-48 bg-white lg:j-pt-8 lg:j-pb-22 lg:j-px-24 xl:a-pt-8 xl:a-pb-22 xl:a-px-24">
+        <div class="w-full h-[12.96875rem] lg:h-[17.5rem] bg-[#EEE] skeleton"></div>
+        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-5 pt-2.5 py-6 bg-white lg:pt-2 lg:pb-[1.375rem] lg:px-6">
           <div class="w-full">
-            <div class="w-full h-46 lg:j-h-28 xl:a-h-28 bg-[#EEE] skeleton"></div>
-            <div class="w-3/4 h-36 mt-20 lg:j-h-24 lg:j-mt-8 xl:a-h-24 xl:a-mt-8 bg-[#EEE] skeleton"></div>
+            <div class="w-full h-[1.4375rem] lg:h-7 bg-[#EEE] skeleton"></div>
+            <div class="w-3/4 h-[1.125rem] mt-2.5 lg:h-6 lg:mt-2 bg-[#EEE] skeleton"></div>
           </div>
           <div class="w-full">
             <div class="w-full flex items-center">
-              <div class="w-1/2 h-55 lg:j-h-32 xl:a-h-32 bg-[#EEE] skeleton"></div>
+              <div class="w-1/2 h-[1.71875rem] lg:h-6 bg-[#EEE] skeleton"></div>
             </div>
-            <div class="w-3/5 mt-25 h-28 lg:j-mt-10 lg:j-h-20 xl:a-mt-10 xl:a-h-20 bg-[#EEE] skeleton"></div>
-            <div class="w-full flex-between flex-col gap-y-20 mt-35 lg:j-mt-30 lg:j-gap-y-10 xl:a-mt-30 xl:a-gap-y-10">
-              <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+            <div class="w-3/5 mt-[0.78125rem] h-3.5 lg:mt-2.5 lg:h-5 bg-[#EEE] skeleton"></div>
+            <div class="w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:mt-3 lg:gap-y-2.5">
+              <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% if customer.id == blank %}
-                <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+                <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% endif %}
             </div>
           </div>
@@ -859,28 +1555,27 @@
       </li>
       <li
         class="
-          w-full flex-center flex-col rounded-16
-          lg:j-w-388 lg:j-pt-5 lg:j-rounded-8
-          xl:a-w-388 xl:a-pt-5 xl:a-rounded-8 bg-transparent overflow-hidden
-          {% if customer.id == blank %} h-962 lg:j-h-583 xl:a-h-583 {% else %} h-962 lg:j-h-539 xl:a-h-539 {% endif %}
+          w-full flex items-center justify-center flex-col
+          lg:w-[calc(33.333%_-_1rem)] lg:pt-1 bg-transparent overflow-hidden
+          h-auto
         "
         data-animation-dom
       >
-        <div class="w-full h-415 lg:j-h-240 xl:a-h-240 bg-[#EEE] skeleton"></div>
-        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-20 py-48 bg-white lg:j-pt-8 lg:j-pb-22 lg:j-px-24 xl:a-pt-8 xl:a-pb-22 xl:a-px-24">
+        <div class="w-full h-[12.96875rem] lg:h-[17.5rem] bg-[#EEE] skeleton"></div>
+        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-5 pt-2.5 py-6 bg-white lg:pt-2 lg:pb-[1.375rem] lg:px-6">
           <div class="w-full">
-            <div class="w-full h-46 lg:j-h-28 xl:a-h-28 bg-[#EEE] skeleton"></div>
-            <div class="w-3/4 h-36 mt-20 lg:j-h-24 lg:j-mt-8 xl:a-h-24 xl:a-mt-8 bg-[#EEE] skeleton"></div>
+            <div class="w-full h-[1.4375rem] lg:h-7 bg-[#EEE] skeleton"></div>
+            <div class="w-3/4 h-[1.125rem] mt-2.5 lg:h-6 lg:mt-2 bg-[#EEE] skeleton"></div>
           </div>
           <div class="w-full">
             <div class="w-full flex items-center">
-              <div class="w-1/2 h-55 lg:j-h-32 xl:a-h-32 bg-[#EEE] skeleton"></div>
+              <div class="w-1/2 h-[1.71875rem] lg:h-6 bg-[#EEE] skeleton"></div>
             </div>
-            <div class="w-3/5 mt-25 h-28 lg:j-mt-10 lg:j-h-20 xl:a-mt-10 xl:a-h-20 bg-[#EEE] skeleton"></div>
-            <div class="w-full flex-between flex-col gap-y-20 mt-35 lg:j-mt-30 lg:j-gap-y-10 xl:a-mt-30 xl:a-gap-y-10">
-              <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+            <div class="w-3/5 mt-[0.78125rem] h-3.5 lg:mt-2.5 lg:h-5 bg-[#EEE] skeleton"></div>
+            <div class="w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:mt-3 lg:gap-y-2.5">
+              <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% if customer.id == blank %}
-                <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+                <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% endif %}
             </div>
           </div>
@@ -888,28 +1583,27 @@
       </li>
       <li
         class="
-          w-full flex-center flex-col rounded-16 pt-10
-          lg:j-w-388 lg:j-pt-5 lg:j-rounded-8
-          xl:a-w-388 xl:a-pt-5 xl:a-rounded-8 bg-transparent overflow-hidden
-          {% if customer.id == blank %} h-962 lg:j-h-583 xl:a-h-583 {% else %} h-962 lg:j-h-539 xl:a-h-539 {% endif %}
+          w-full flex items-center justify-center flex-col pt-1.25
+          lg:w-[calc(33.333%_-_1rem)] lg:pt-1 bg-transparent overflow-hidden
+          h-auto
         "
         data-animation-dom
       >
-        <div class="w-full h-415 lg:j-h-240 xl:a-h-240 bg-[#EEE] skeleton"></div>
-        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-40 pt-20 py-48 bg-white lg:j-pt-8 lg:j-pb-22 lg:j-px-24 xl:a-pt-8 xl:a-pb-22 xl:a-px-24">
+        <div class="w-full h-[12.96875rem] lg:h-[17.5rem] bg-[#EEE] skeleton"></div>
+        <div class="w-full flex-1 h-full flex items-start justify-between flex-col px-5 pt-2.5 py-6 bg-white lg:pt-2 lg:pb-[1.375rem] lg:px-6">
           <div class="w-full">
-            <div class="w-full h-46 lg:j-h-28 xl:a-h-28 bg-[#EEE] skeleton"></div>
-            <div class="w-3/4 h-36 mt-20 lg:j-h-24 lg:j-mt-8 xl:a-h-24 xl:a-mt-8 bg-[#EEE] skeleton"></div>
+            <div class="w-full h-[1.4375rem] lg:h-7 bg-[#EEE] skeleton"></div>
+            <div class="w-3/4 h-[1.125rem] mt-2.5 lg:h-6 lg:mt-2 bg-[#EEE] skeleton"></div>
           </div>
           <div class="w-full">
             <div class="w-full flex items-center">
-              <div class="w-1/2 h-55 lg:j-h-32 xl:a-h-32 bg-[#EEE] skeleton"></div>
+              <div class="w-1/2 h-[1.71875rem] lg:h-6 bg-[#EEE] skeleton"></div>
             </div>
-            <div class="w-3/5 mt-25 h-28 lg:j-mt-10 lg:j-h-20 xl:a-mt-10 xl:a-h-20 bg-[#EEE] skeleton"></div>
-            <div class="w-full flex-between flex-col gap-y-20 mt-35 lg:j-mt-30 lg:j-gap-y-10 xl:a-mt-30 xl:a-gap-y-10">
-              <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+            <div class="w-3/5 mt-[0.78125rem] h-3.5 lg:mt-2.5 lg:h-5 bg-[#EEE] skeleton"></div>
+            <div class="w-full flex items-center justify-between flex-col gap-y-2.5 mt-[1.09375rem] lg:mt-3 lg:gap-y-2.5">
+              <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% if customer.id == blank %}
-                <div class="w-full h-80 rounded-full lg:j-h-44 xl:a-h-44 bg-[#EEE] skeleton"></div>
+                <div class="w-full h-10 lg:h-12 bg-[#EEE] skeleton"></div>
               {% endif %}
             </div>
           </div>
@@ -919,8 +1613,9 @@
 
     <button
       class="
-        hidden appearance-none bg-transparent font-medium mt-48 text-30
-        lg:j-text-18 lg:j-px-20 lg:j-mt-32 xl:a-text-18 xl:a-px-20 xl:a-mt-32
+        hidden appearance-none bg-transparent font-medium mt-6 text-base
+        flex items-center justify-center gap-x-1.25
+        lg:text-lg lg:px-5 lg:mt-8
       "
       style="color:{{ section.settings.section_view_more_or_hide_color }}"
       data-product-expand-button
@@ -933,13 +1628,13 @@
       data-ga-params-status="{% if customer.id != blank %}logged_in{% else %}tourist{% endif %}"
     >
       {{ section.settings.section_view_more | escape }}
-      <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right inline-block text-base lg:text-xl -mt-3 -lg:j-mt-3 -xl:a-mt-3 rotate-90"></jds-icon>
+      <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right inline-block text-base lg:text-xl rotate-90 ml-1"></jds-icon>
     </button>
 
   </div>
 </membership-price-product>
 
-<script src="{{ 'section-membership-price-product.min.js' | asset_url }}" defer></script>
+<script src="{{ 'section-membership-price-product.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
   {
@@ -965,22 +1660,6 @@
             "label": "独立使用"
           },
         ]
-      },
-      {
-        "type": "select",
-        "id": "page_width",
-        "options": [
-          {
-            "value": "section_container",
-            "label": "版心/1200px"
-          },
-          {
-            "value": "section_container_lg",
-            "label": "大版心/1312px"
-          }
-        ],
-        "default": "section_container",
-        "label": "组件宽度"
       },
       {
         "type": "text",
@@ -1275,7 +1954,115 @@
         "id": "show_line_price",
         "label": "是否显示划线价",
         "default": true
-      }
+      },
+      { "type": "header", "content": "分期付款配置" },
+      {
+        "type": "select",
+        "id": "installment_type",
+        "label": "分期付款类型",
+        "default": "",
+        "info": "展示规则：PC端、MB端均展示，所有分期类型一致。",
+        "options": [
+          {
+            "label": "klarna",
+            "value": "klarna"
+          },
+          {
+            "label": "paypal",
+            "value": "paypal"
+          },
+          {
+            "label": "Splitit",
+            "value": "splitit"
+          },
+          {
+            "label": "Alma",
+            "value": "alma"
+          },
+          {
+            "label": "Affirm",
+            "value": "affirm"
+          },
+          {
+            "label": "paidy分期",
+            "value": "paidy"
+          },
+          {
+            "label": "自定义分期",
+            "value": "custom"
+          },
+          {
+            "label": "请选择",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "alma_installment_text",
+        "label": "Alma分期付款文案",
+        "default": "({price})/mo for 6 months at 0% APR",
+        "info": "{price}为分期金额变量",
+        "visible_if": "{{ section.settings.installment_type == 'alma' }}"
+      },
+      {
+        "type": "number",
+        "id": "splitit_installments",
+        "label": "Splitit分期付款数",
+        "default": 6,
+        "visible_if": "{{ section.settings.installment_type == 'splitit' }}"
+      },
+      {
+        "type": "text",
+        "id": "splitit_text_custom",
+        "label": "splitit分期付款文案",
+        "default": "({price})/mo for 6 months at 0% APR",
+        "visible_if": "{{ section.settings.installment_type == 'splitit' }}"
+      },
+      {
+        "type": "color",
+        "id": "splitit_learn_more_color",
+        "label": "learn more按钮颜色",
+        "default": "#4e8cfd",
+        "visible_if": "{{ section.settings.installment_type == 'splitit' }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "splitit_hide_icon",
+        "label": "隐藏按钮图标",
+        "default": true,
+        "visible_if": "{{ section.settings.installment_type == 'splitit' }}"
+      },
+      {
+        "type": "color",
+        "id": "splitit_logo_color",
+        "label": "logo颜色",
+        "default": "#39bca7",
+        "visible_if": "{{ section.settings.installment_type == 'splitit' }}"
+      },
+      {
+        "type": "text",
+        "id": "installment_paypal_client_id",
+        "label": "paypal分期付款clientId",
+        "default": "ARZonRAsVMfD8rt6AxLm-ykCYjzcNI7RE1DHtzk_FZNuYVQEBkdTaJ1l4oq4sciMofWaNM_owWP92VMz",
+        "visible_if": "{{ section.settings.installment_type == 'paypal' }}"
+      },
+      {
+        "type": "text",
+        "id": "affirm_public_api_key",
+        "label": "affirm分期付款public_api_key",
+        "default": "CG00QHEOOXN9D9NI",
+        "visible_if": "{{ section.settings.installment_type == 'affirm' }}"
+      },
+      {
+        "type": "text",
+        "id": "installment_text",
+        "label": "分期付款文案",
+        "default": "Starting at {Installment_per}/mo or 0% APR with",
+        "info": "{Installment_per}为分期金额变量",
+        "visible_if": "{{ section.settings.installment_type == 'custom' }}"
+      },
+      { "type": "image_picker", "id": "installment_img", "label": "分期付款icon", "info": "建议上传108px*42px的图片", "visible_if": "{{ section.settings.installment_type == 'custom' }}" }
     ],
     "blocks": [
       {
@@ -1290,6 +2077,10 @@
               {
                 "value": "full_row",
                 "label": "一行1个"
+              },
+              {
+                "value": "card_two",
+                "label": "一行2个"
               },
               {
                 "value": "card",

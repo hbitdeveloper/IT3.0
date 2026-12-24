@@ -1,0 +1,180 @@
+{% liquid
+  assign card = section.settings
+  assign game_dialog_color = card.game_dialog_color | default: '#091928'
+%}
+
+{% if card.game_js_url != blank %}
+  <link rel="modulepreload" href="{{ card.game_js_url | escape }}" crossorigin="anonymous">
+{% endif %}
+<script src="{{ 'blocks-v5-interactive-game-landing.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+
+<section class="game-entry game-card" data-game-card
+  data-game-section-id="{{ section.id | escape }}"
+  data-game-activity-id="{{ card.game_activity_id | strip | escape }}"
+  data-game-js-url="{{ card.game_js_url | escape }}"
+  style="background-color: {{ card.background_color }};"
+>
+  {% if request.design_mode %}
+    <label>
+      预览画面
+      <select id="game-card-editor-view-{{ section.id }}" data-game-editor-view>
+        <option value="landing">活动卡片</option>
+        <option value="completed">完赛结算</option>
+      </select>
+    </label>
+  {% endif %}
+  <v5-interactive-game-landing data-game-landing>
+    <div class="game-card__inner section-container-lg">
+      {% content_for 'block', type: '_game-card-heading', id: 'card-heading' %}
+      {% content_for 'block', type: '_game-card-panel', id: 'card-panel' %}
+    </div>
+  </v5-interactive-game-landing>
+  {% capture game_content %}
+    <div data-game-root hidden tabindex="-1"></div>
+  {% endcapture %}
+  {% content_for 'block', type: '_game-card-game-container-dialog', id: 'card-game-dialog', dialog_kind: 'game', dialog_content: game_content, fallback_color: game_dialog_color %}
+  {% capture results_content %}
+    {% content_for 'block', type: 'v5-interactive-game-leaderboard', id: 'game-card-results' %}
+  {% endcapture %}
+  {% content_for 'block', type: '_game-card-results-dialog', id: 'card-results-dialog', dialog_content: results_content %}
+</section>
+
+{% style %}
+  #shopify-section-{{ section.id }} .game-card {
+    --game-card-max-width: {{ card.content_max_width | default: '1450px' }};
+    --section-top: {{ card.section_top | default: 48 }}px;
+    --section-bottom: {{ card.section_bottom | default: 64 }}px;
+  }
+  @media (max-width: 600px) {
+    #shopify-section-{{ section.id }} .game-card {
+      --section-top: {{ card.section_top_mobile | default: 40 }}px;
+      --section-bottom: {{ card.section_bottom_mobile | default: 40 }}px;
+    }
+  }
+{% endstyle %}
+
+{% stylesheet %}
+  .game-card { scroll-margin-top: var(--header-height, 0px); }
+  .game-card > [data-game-landing],
+  .game-card__dialog-content > .interactive-game-results { --game-container-content-width: 100%; --game-container-content-gutter: 0px; }
+  .game-card [data-game-landing]:not([hidden]) { display: block; }
+  .game-card__inner { max-width: min(100%, var(--game-card-max-width)); margin-inline: auto; padding-block: var(--section-top) var(--section-bottom); }
+  .game-card__inner > h2 { margin: 0; color: white; font-size: 36px; line-height: 1.15; }
+  .game-card__panel {
+    display: flex;
+    background-size: cover;
+    background-position: center;
+    padding: var(--panel-top) var(--panel-right) var(--panel-bottom) var(--panel-left);
+    border: var(--panel-border);
+    border-radius: var(--panel-radius);
+    color: #243123;
+  }
+  .game-card__panel--rounded { overflow: clip; }
+  .game-card__media { display: block; flex: 0 0 47%; width: 47%; align-self: start; aspect-ratio: 1.86; }
+  .game-card__media img { display: block; width: 100%; aspect-ratio: 1.86; object-fit: cover; }
+  .game-card__body { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: start; padding: var(--body-top) var(--body-right) var(--body-bottom) var(--body-left); font-size: 16px; line-height: 1.4; }
+  .game-card__body p, .game-card__body h3 { margin: 0; }
+  .game-card__body h3 { font-size: 24px; line-height: 1.2; }
+  .game-card__mobile-description { display: none; }
+  .game-card__badge { font-size: 13px; }
+  .game-card__rules { appearance: none; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+  .game-card__rules:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .game-card__rules span { text-decoration: underline; }
+  .game-card__rules-dialog .interactive-game-how-to-play__title { padding-right: 44px; }
+  .game-card__rules-dialog :is(.interactive-game-how-to-play__inner, .interactive-game-faq__groups) {
+    width: 100%;
+    padding-inline: 4%;
+  }
+  .game-card [data-game-entry-form] {
+    margin-top: auto;
+    padding-top: var(--form-top);
+    padding-bottom: var(--form-bottom);
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .game-card .interactive-game-banner__type { font-size: var(--game-text-size-desktop); }
+  .game-card .interactive-game-banner__check { display: flex; align-items: baseline; gap: 8px; }
+  .game-card [data-game-activity-retry][hidden] { display: none; }
+  .game-card [data-game-entry-form] > :is(.interactive-game-banner__agreements, [role="status"], [data-game-activity-retry]) { grid-column: 1 / -1; }
+  .game-card [data-entry-mode="subscription"] [data-game-start] { grid-column: 2; grid-row: 1; align-self: end; }
+  .game-card [data-entry-mode="subscription"] [data-game-start] [aria-hidden="true"] { display: none; }
+  .game-card [data-entry-mode="account"] { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .game-card [data-entry-mode="account"] [data-game-start] { min-width: min(100%, 200px); }
+  .game-card [data-game-entry-form] :focus-visible, .game-card [data-game-start]::part(button):focus-visible { outline: 2px solid #145b92; outline-offset: 2px; }
+  @media (max-width: 600px) {
+    .game-card__rules-dialog { --game-container-content-gutter: 16px; }
+    .game-card__rules-dialog :is(.interactive-game-how-to-play__inner, .interactive-game-faq__groups) { padding-inline: 0; }
+    .game-card .game-card__inner { width: auto; margin-inline: 16px; }
+    .game-card__inner > h2 { font-size: 32px; }
+    .game-card__panel { display: block; }
+    .game-card__media { width: 100%; }
+    .game-card__body h3 { font-size: 22px; }
+    .game-card__desktop-description { display: none; }
+    .game-card__mobile-description { display: block; }
+    .game-card [data-game-entry-form] { width: 100%; grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+    .game-card .interactive-game-banner__type { font-size: var(--game-text-size-mobile); }
+    .game-card [data-entry-mode="subscription"] [data-game-start] { grid-area: auto; }
+    .game-card [data-game-activity-retry] { width: 100%; --jds-btn-display: block; }
+    .game-card [data-game-activity-retry]::part(button) { width: 100%; justify-content: center; }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "互动游戏活动卡片",
+  "settings": [
+    {"type": "checkbox", "id": "is_interactive_game_card", "label": "互动游戏活动卡片标识", "default": true, "visible_if": "{{ false }}"},
+    {"type": "header", "content": "游戏资源"},
+    {"type": "text", "id": "game_activity_id", "label": "游戏活动 ID"},
+    {"type": "url", "id": "game_js_url", "label": "游戏 JS 预加载地址", "info": "填写后，页面打开时会预加载此地址的游戏 JS。留空时，只有在开始游戏时才会加载活动后台配置的游戏 JS。"},
+    {"type": "header", "content": "区块"},
+    {"type": "select", "id": "content_max_width", "label": "核心内容宽度", "default": "1450px", "options": [
+      {"value": "1200px", "label": "版心/1200px"},
+      {"value": "1320px", "label": "大版心/1320px"},
+      {"value": "1450px", "label": "默认"}
+    ]},
+    {"type": "color", "id": "background_color", "label": "区块背景色", "default": "#091928"},
+    {"type": "range", "id": "section_top", "label": "桌面端标题上方留白", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 48},
+    {"type": "range", "id": "section_bottom", "label": "桌面端卡片下方留白", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 64},
+    {"type": "range", "id": "section_top_mobile", "label": "移动端标题上方留白", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 40},
+    {"type": "range", "id": "section_bottom_mobile", "label": "移动端卡片下方留白", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 40}
+  ],
+  "presets": [{
+    "name": "互动游戏活动卡片",
+    "blocks": [{
+      "type": "_game-card-panel",
+      "static": true,
+      "id": "card-panel",
+      "settings": { "body_top_mobile": 24, "body_bottom_mobile": 32, "badge_top_mobile": 0, "panel_bottom_mobile": 0 },
+      "blocks": [{
+        "type": "v5-interactive-game-banner-form",
+        "static": true,
+        "id": "game-card-form",
+        "settings": {
+          "start_text": "Subscribe & play",
+          "email_label": "",
+          "form_max_width": 600,
+          "form_gap": 16,
+          "input_radius": 0,
+          "retry_background_color": "#fd5000",
+          "input_background_color": "#ffffff",
+          "button_color": "#fd5000",
+          "privacy_color": "#454545",
+          "notice_color": "#a12a20",
+          "privacy_text": "<p>I agree to Jackery's <a href='/policies/terms-of-service'>Terms of Service</a> and <a href='/policies/privacy-policy'>Privacy policy</a>.</p>"
+        }
+      }, {
+        "type": "_game-card-rules-dialog",
+        "static": true,
+        "id": "card-rules-dialog",
+        "settings": { "desktop_width_basis": "content", "background_color": "#091928" }
+      }]
+    }, {
+      "type": "_game-card-game-container-dialog",
+      "static": true,
+      "id": "card-game-dialog",
+      "settings": { "desktop_width_basis": "viewport", "background_color": "#091928" }
+    }]
+  }]
+}
+{% endschema %}

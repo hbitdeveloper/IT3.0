@@ -4,10 +4,25 @@
     {% if section.settings.background_image != blank %}
         .jky-v5-header--top {
             background-image: url({{ section.settings.background_image | image_url }});
+            background-repeat: no-repeat;
+            background-size: cover;
+            background-position: center;
+        }
+        @media (min-width: 1440px) and (max-width: 1919px) {
+            .jky-v5-header--top {
+                background-position: calc(50% - 2vw) center;
+            }
+        }
+        @media (min-width: 1024px) and (max-width: 1439px) {
+            .jky-v5-header--top {
+                background-position: calc(50% - 1vw) center;
+            }
         }
     {% else %}
         .jky-v5-header--top {
             background-color: {{ section.settings.background_color | default: 'transparent' }}; 
+            background-repeat: no-repeat;
+            background-size: cover;
         }
     {% endif %}
 
@@ -19,10 +34,14 @@
         {% if section.settings.background_image_mobile != blank %}
             .jky-v5-header--top {
                 background-image: url({{ section.settings.background_image_mobile | image_url }});
+                background-repeat: no-repeat;
+                background-size: cover;
             }
         {% else %}
             .jky-v5-header--top {
                 background-color: {{ section.settings.background_color | default: 'transparent' }}; 
+                background-repeat: no-repeat;
+                background-size: cover;
             }
         {% endif %}
     }
@@ -43,6 +62,15 @@
     # 判断当前所有block中的开始事件是否大于服务器时间
     # 如果开始时间小于等于服务器时间并且结束时间大于等于服务器时间，则展示该通知栏
     # 需要判断出来是否要展示倒计时 根据block中show_count_down判断,如果为true,则展示
+    assign hide_on_mobile = false
+    assign hidden_paths = section.settings.mobile_hidden_paths | split: ','
+    for hidden_path in hidden_paths
+        assign path = hidden_path | strip
+        if path != blank and path == request.path
+            assign hide_on_mobile = true
+            break
+        endif
+    endfor
     assign announce_blocks = section.blocks | where: 'type', 'announcement_bar'
     assign show_announcement_bar = false
     assign show_count_down = false
@@ -64,11 +92,21 @@
     endfor
 -%}
 
+{% if hide_on_mobile %}
+    <style>
+        @media (max-width: 1023.98px) {
+            #shopify-section-{{ section.id }} {
+                display: none;
+            }
+        }
+    </style>
+{% endif %}
+
 <jky-v5-header style="--v5-top-menu-text: {{ section.settings.text_color | default: '#FFFFFF' }};">
     <div 
         class="
             v5-header-announce section-container-lg lg:h-12 items-center lg:gap-x-8 bg-cover bg-no-repeat bg-center text-white hidden lg:grid
-            {% if show_count_down == true and announce_blocks.size > 0 %} h-14 {% else %} h-8 {% endif %}    
+            {% if show_count_down == true and announce_blocks.size > 0 %} h-[4.1875rem] {% else %} h-8 {% endif %}
         ">
         <div class="v5-header-navigation h-full lg:flex hidden items-center"> 
             {%- if navigation_block != blank -%}
@@ -76,21 +114,21 @@
                     <ul {{ navigation_block.shopify_attributes }} class="flex items-center h-full">
                         {%- for link in navigation_block.settings.menu_list.links -%}
                             {%- unless forloop.first -%}
-                                <div style="background: {{ section.settings.text_color | default: '#FFFFFF' }};" class="w-px h-2.5"></div>
+                                <li style="background: {{ section.settings.text_color | default: '#FFFFFF' }};" class="w-px h-2.5" aria-hidden="true"></li>
                             {%- endunless -%}
   
                             <li class="underline-animate v5-header-navigation-item text-white font-normal text-sm h-full flex items-center relative" data-links="{{ link.links | size }}">
                                 {%- capture menu_li -%}
-                                  {%- if link.url != '#' -%}
-                                    <a class="jky-v5-header-text break-keep whitespace-nowrap" href="{{ link.url }}">
-                                    {%- else -%}
-                                    <div class="break-keep whitespace-nowrap">
-                                    {%- endif -%}
-                                        {{ link.title }}
                                     {%- if link.url != '#' -%}
-                                    </a>
+                                        <a class="jky-ipad-text jky-v5-header-text break-keep whitespace-nowrap" href="{{ link.url }}">
                                     {%- else -%}
-                                    </div>
+                                        <div class="jky-ipad-text break-keep whitespace-nowrap">
+                                    {%- endif -%}
+                                    {{ link.title }}
+                                    {%- if link.url != '#' -%}
+                                        </a>
+                                    {%- else -%}
+                                        </div>
                                     {%- endif -%}
                                 {%- endcapture -%}
                                 {%- assign menu_li_childs = link.links | size -%}
@@ -168,7 +206,7 @@
             %}
         {% endif %}
 
-        <div class="v5-header-actions lg:flex hidden justify-self-end gap-x-10 h-full">
+        <div class="v5-header-actions lg:flex hidden justify-self-end gap-x-10 h-full [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:-outline-offset-2 [&_:focus-visible]:outline-blue-600">
             <div class="header-icon-actions flex justify-self-end h-full">
                 {%- for block in section.blocks -%}
                     {%- case block.type -%}
@@ -184,13 +222,14 @@
                                 data-ga-params-button_name="NULL"
                                 data-ga-params-link="NULL"
                             >
-                                {%- render 'icon-search', class: 'header__section_search w-6 h-6 cursor-pointer', width: 24, height: 24, color: 'var(--v5-top-menu-text)' -%}
+                                {%- render 'icon-search', class: 'header__section_search cursor-pointer', width: 24, height: 24, color: 'var(--v5-top-menu-text)' -%}
                             </div>
                         {%- when 'user' -%}
                             <div {{ block.shopify_attributes }} class="h-full flex items-center">
                                 <menu-down class="text-white relative px-3 select-none">
                                     <div 
-                                        trigger 
+                                        trigger
+                                        role="button" tabindex="0" aria-expanded="false" aria-label="{{ 'customer.account.title' | t | escape }}"
                                         class="lg:h-12 flex items-center list-none cursor-pointer relative"
                                         data-ga-event="5.0_top_nav_user_clicks"
                                         data-ga-action="mouseenter"
@@ -210,33 +249,59 @@
                                                 <h3 class="color-text-main font-semibold text-sm mb-2">{{ block.settings.user_menu_title | escape }}</h3>
                                             {%- endif -%}
 
+                                            <ul class="m-0 p-0 list-none">
                                             {%- for i in (0..4) -%}
                                                 {%- assign user_info_index = 'user_menu_info_' | append: forloop.index -%}
                                                 {%- if block.settings[user_info_index] != blank -%}
                                                     <li style="list-style: inside;" class="color-text-weak list-inside text-sm font-medium">{{block.settings[user_info_index] | escape}}</li>
                                                 {%- endif -%}
                                             {%- endfor -%}
+                                            </ul>
 
-                                            <div class="menu-down--header-user_actions mt-6 flex flex-col gap-y-2">
-                                                {%- if customer == blank -%}
-                                                    {% comment %} 快捷登录 {% endcomment %}
-                                                    {%- if settings.quick_login == true -%}
-                                                        <a role="button" aria-label="{{'sections.header.free_password_login' | t}}" href="javascript:void(0);" class="header-v5-btn v5-btn--password-free text-sm w-full rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'password-free-login'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{'sections.header.free_password_login' | t}}</a>
+                                            {%- if settings.use_new_account == true -%}
+                                                <div class="menu-down--header-user_actions mt-6 flex flex-row gap-x-2.5">
+                                                    {%- if customer == blank -%}
+                                                        {% comment %} 注册 {% endcomment %}
+                                                        <div style="border: solid 1px transparent;" data-register-act="Account-Register" on:click="#jky-account/open?content=register" role="button" tabindex="0" class="header-v5-btn text-sm h-9 flex justify-center items-center flex-1 text-white bg-primary cursor-pointer px-2 font-semibold"><span class="line-clamp-1">{{ 'customer.register.title' | t }}</span></div>
+
+                                                        {% comment %} 登录 {% endcomment %}
+                                                        <div style="border: solid 1px var(--brand-color);" data-register-act="Account-Register" on:click="#jky-account/open?content=login" role="button" tabindex="0" class="header-v5-btn text-sm h-9 flex justify-center items-center flex-1 bg-white text-primary cursor-pointer px-2"><span class="line-clamp-1">{{ 'customer.log_in' | t }}</span></div>
+                                                    {%- else -%}
+                                                        {% comment %} 跳转用户中心 {% endcomment %}
+                                                        <a data-account style="border: solid 1px transparent;" role="link" aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm h-9 flex justify-center items-center flex-1 text-white bg-primary cursor-pointer px-2">{{ 'customer.account.title' | t }}</a>
+
+                                                        {% comment %} 退出登录 {% endcomment %}
+                                                        <a style="border: solid 1px var(--brand-color);" role="link" aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm h-9 flex justify-center items-center flex-1 bg-white text-primary cursor-pointer px-2">{{ 'customer.log_out' | t }}</a>
                                                     {%- endif -%}
+                                                </div>
+                                            {%- else -%}
+                                                <div class="menu-down--header-user_actions mt-6 flex flex-col gap-y-2">
+                                                    {%- if customer == blank -%}
+                                                        {% comment %} 快捷登录 {% endcomment %}
+                                                        {%- if settings.quick_login == true -%}
+                                                            <a role="button" aria-label="{{'sections.header.free_password_login' | t}}" href="javascript:void(0);" class="header-v5-btn v5-btn--password-free text-sm w-full rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'password-free-login'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{'sections.header.free_password_login' | t}}</a>
+                                                        {%- endif -%}
 
-                                                    {% comment %} 跳转account登录 {% endcomment %}
-                                                     <a role="link" aria-label="{{ 'customer.log_in' | t }}" href='{{ account_url | append: "/login?cr=" | append: shop_cr | append: "&redirect_url=" | append: account_url | append: "/account/overview" }}' class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'account-login'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{ 'customer.log_in' | t }}</a>
+                                                        {% comment %} 跳转account登录 {% endcomment %}
+                                                        <a role="link" aria-label="{{ 'customer.log_in' | t }}" href='{{ account_url | append: "/login?cr=" | append: shop_cr | append: "&redirect_url=" | append: account_url | append: "/account/overview" }}' class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'account-login'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{ 'customer.log_in' | t }}</a>
 
-                                                     {% comment %} 跳转account注册 {% endcomment %}
-                                                      <a role="link" aria-label="{{ 'customer.register.title' | t }}" href='{{ account_url | append: "/register?cr=" | append: shop_cr }}' class="header-v5-btn text-sm w-full  rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'account-sign'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{ 'customer.register.title' | t }}</a>
-                                                {%- else -%}
-                                                    {% comment %} 跳转用户中心 {% endcomment %}
-                                                     <a role="link" aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak header-v5-btn--secondery">{{ 'customer.account.title' | t }}</a>
+                                                        {% comment %} 跳转account注册 {% endcomment %}
+                                                        <a role="link" aria-label="{{ 'customer.register.title' | t }}" href='{{ account_url | append: "/register?cr=" | append: shop_cr }}' class="header-v5-btn text-sm w-full  rounded h-9 flex justify-center items-center {%if block.settings.primary_button == 'account-sign'%}bg-primary text-white font-semibold {% else %}header-v5-btn--secondery color-text-weak{% endif %}">{{ 'customer.register.title' | t }}</a>
+                                                    {%- else -%}
+                                                        {% comment %} 跳转用户中心 {% endcomment %}
+                                                        <a role="link" aria-label="{{ 'customer.account.title' | t | escape}}" href="{{account_url | append: "?cr=" | append: shop_cr}}" class="header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak header-v5-btn--secondery">{{ 'customer.account.title' | t }}</a>
 
-                                                    {% comment %} 退出登录 {% endcomment %}
-                                                    <a role="link" aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak header-v5-btn--secondery">{{ 'customer.log_out' | t }}</a>
-                                                {%- endif -%}
-                                            </div>
+                                                        {% comment %} 退出登录 {% endcomment %}
+                                                        <a role="link" aria-label="{{ 'customer.log_out' | t }}" href="{{ routes.account_logout_url }}?return_url={{request.path}}" class="header-v5__logout header-v5-btn text-sm w-full rounded h-9 flex justify-center items-center color-text-weak header-v5-btn--secondery">{{ 'customer.log_out' | t }}</a>
+                                                    {%- endif -%}
+                                                </div>
+                                            {%- endif -%}
+
+                                            {%- if customer == blank and block.settings.privacy_notice != blank -%}
+                                                <div class="mt-2 lg:max-w-[23rem] break-words color-text-info text-xs [&_p]:m-0 [&_a]:underline">
+                                                    {{ block.settings.privacy_notice }}
+                                                </div>
+                                            {%- endif -%}
                                         </div>
                                     </div>
                                 </menu-down>
@@ -246,44 +311,50 @@
 
                 {%- unless settings.hide_cart_icon -%}
                     <div class="h-full flex items-center">
-                        {% if settings.cart_type == 'page' %}
-                            <a 
-                                href="{{ routes.cart_url }}" 
-                                class="v5-header-actions--cart header-actions-item header-actions--cart__top relative px-3" id="cart-icon-v5-menu-top"
-                                data-ga-event="5.0_top_nav_user_clicks"
-                                data-ga-action="click"
-                                data-ga-params-module="Function Menu"
-                                data-ga-params-position="cart"
-                                data-ga-params-button_name="NULL"
-                                data-ga-params-link="{{ routes.cart_url }}"
-                            >
-                        {% else %}
-                            <div 
-                                class="v5-header-actions--cart header-actions-item header-actions--cart__top relative px-3" id="cart-icon-v5-menu-top"
-                                data-ga-event="5.0_top_nav_user_clicks"
-                                data-ga-action="click"
-                                data-ga-params-module="Function Menu"
-                                data-ga-params-position="cart"
-                                data-ga-params-button_name="NULL" 
-                                data-ga-params-link="NULL" 
-                            >
-                        {% endif %}
-                            {%- render 'icon-cart', width: 29, height: 22, color: 'var(--v5-top-menu-text)' -%}
-                            {%- if cart != empty -%}
-                                <div style="left: unset;" class="cart-count-bubble absolute rounded-lg flex text-xs h-4 min-w-4 bg-black justify-center items-center right-2 -top-1">
-                                    {%- if cart.item_count < 100 -%}
-                                        <span aria-hidden="true">{{ cart.item_count }}</span>
-                                    {%- else -%}
-                                        <span aria-hidden="true">99+</span>
-                                    {%- endif -%}
-                                    <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+                        {%- if settings.cart_type == 'drawer' and settings.use_new_cart == true -%}
+                            {%- render 'jky-cart-icon', color: 'var(--v5-top-menu-text, #fff)', class: 'px-3' -%}
+                        {%- else -%}
+                            {% if settings.cart_type == 'page' %}
+                                <a 
+                                    href="{{ routes.cart_url }}" 
+                                    class="v5-header-actions--cart header-actions-item header-actions--cart__top relative px-3" id="cart-icon-v5-menu-top"
+                                    data-ga-event="5.0_top_nav_user_clicks"
+                                    data-ga-action="click"
+                                    data-ga-params-module="Function Menu"
+                                    data-ga-params-position="cart"
+                                    data-ga-params-button_name="NULL"
+                                    data-ga-params-link="{{ routes.cart_url }}"
+                                    aria-label="{{ 'sections.header.cart_count' | t: count: cart.item_count }}"
+                                >
+                            {% else %}
+                                <div 
+                                    class="v5-header-actions--cart header-actions-item header-actions--cart__top relative px-3" id="cart-icon-v5-menu-top"
+                                    role="button" tabindex="0" aria-label="{{ 'sections.header.cart_count' | t: count: cart.item_count }}"
+                                    data-ga-event="5.0_top_nav_user_clicks"
+                                    data-ga-action="click"
+                                    data-ga-params-module="Function Menu"
+                                    data-ga-params-position="cart"
+                                    data-ga-params-button_name="NULL" 
+                                    data-ga-params-link="NULL" 
+                                >
+                            {% endif %}
+                                {%- render 'icon-cart', width: 29, height: 22, color: 'var(--v5-top-menu-text)' -%}
+                                {%- if cart != empty -%}
+                                    <div style="left: unset;" class="cart-count-bubble absolute rounded-lg flex text-xs h-4 min-w-4 bg-black justify-center items-center right-2 -top-1">
+                                        {%- if cart.item_count < 100 -%}
+                                            <span aria-hidden="true">{{ cart.item_count }}</span>
+                                        {%- else -%}
+                                            <span aria-hidden="true">99+</span>
+                                        {%- endif -%}
+                                        <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+                                    </div>
+                                {%- endif -%}
+                            {% if settings.cart_type == 'page' %}
+                                </a>
+                            {% else %}
                                 </div>
-                            {%- endif -%}
-                        {% if settings.cart_type == 'page' %}
-                            </a>
-                        {% else %}
-                            </div>
-                        {% endif %}
+                            {% endif %}
+                        {%- endif -%}
                     </div>
                 {%- endunless -%}
             </div>
@@ -291,6 +362,7 @@
             {%- if area_block != blank -%}
                 <div 
                     class="v5-header-actions--global h-full lg:flex hidden items-center cursor-pointer gap-x-1"
+                    role="button" tabindex="0" aria-label="{{ 'general.action_text.local_change_heading' | t | escape }}" aria-haspopup="dialog"
                     data-ga-event="5.0_top_nav_user_clicks"
                     data-ga-action="click"
                     data-ga-params-module="Function Menu"
@@ -400,6 +472,7 @@
         {
             "type": "header", "content": "通知栏"
         },
+        { "type": "textarea", "id": "mobile_hidden_paths", "label": "移动端隐藏通知栏的页面路径", "info": "填写路径，多个路径用英文逗号分隔，例如 /pages/activity,/products/example；不填写域名、查询参数或锚点。" },
         { "type": "header", "content": "顶部通知栏信息配置"},
         { "type": "text", "id": "ends_in", "label": "Ends in", "default": "Ends in", "info": "截至展示文案" },
         { "type": "text", "id": "days", "label": "天", "default": "Days", "info": "天的展示文案" },
@@ -486,7 +559,8 @@
                 { "type": "text", "id": "user_menu_info_2", "label": "用户菜单信息列表-2", "default": "Memership Price (Up to $XXX off)" },
                 { "type": "text", "id": "user_menu_info_3", "label": "用户菜单信息列表-3" },
                 { "type": "text", "id": "user_menu_info_4", "label": "用户菜单信息列表-4" },
-                { "type": "text", "id": "user_menu_info_5", "label": "用户菜单信息列表-5" }
+                { "type": "text", "id": "user_menu_info_5", "label": "用户菜单信息列表-5" },
+                { "type": "richtext", "id": "privacy_notice", "label": "隐私告知文案" }
             ]
         },
         {
@@ -513,7 +587,10 @@
                 { "type": "url", "id": "link",  "label": "通知栏跳转地址" },
                 { "type": "text", "id": "text", "label": "PC通知栏文本信息" },
                 { "type": "text", "id": "text_mb", "label": "MB通知栏文本信息" },
-                { "type": "color", "id": "text_color", "label": "通知栏文本颜色", "default": "#FFFFFF" }
+                { "type": "color", "id": "text_color", "label": "通知栏文本颜色", "default": "#FFFFFF" },
+                { "type": "color", "id": "countdown_bg_color", "label": "倒计时数字背景色", "default": "#FFFFFF" },
+                { "type": "color", "id": "countdown_text_color", "label": "倒计时数字文字颜色", "default": "#242F20" },
+                { "type": "color", "id": "countdown_label_color", "label": "倒计时辅助文字颜色", "default": "#FFFFFF", "info": "统一控制时间单位、冒号和 Ends in 提示文字颜色" }
             ]
         }
     ],

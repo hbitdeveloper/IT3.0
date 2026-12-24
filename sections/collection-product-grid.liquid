@@ -1,4 +1,4 @@
-<script src="{{ 'collections.min.js' | asset_url }}" defer></script>
+<script src="{{ 'collections.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 {{ 'collections.min.css' | asset_url | stylesheet_tag }}
 <style>
     .collection-product-main {
@@ -50,6 +50,8 @@
     data-start-time="{{ collection.metafields.custom.promotions_start_time.value | escape }}"
     data-end-time="{{ collection.metafields.custom.promotions_end_time.value  | escape }}"
     data-freetax="{{ section.settings.freetax }}"
+    role="region"
+    aria-label="Collection products"
 >
     {% if collection.handle == 'all' or collection.handle == blank and template == 'collection' %}
         {% render 'collection-tabs', list: section.settings.collection_list  %}
@@ -68,7 +70,7 @@
             </div>
 
             <div class="product-grid__list section-container" data-collection="{{col.handle}}">
-                <div class="grid">
+                <ul class="grid" role="list">
                     {%- for product in col.products -%}
                         {%- assign product_index = forloop.index -%}
                         {%- assign fcp = false -%}
@@ -76,14 +78,25 @@
                             {%- assign fcp = true -%}
                         {%- endif -%}
                         <li class="grid__item">
-                            {% render 'product-card', product: product, fcp: fcp, sectionTitle: col.title, position: product_index, cardClick: section.settings.collection_card_click %}
+                            {%- assign render_sectionTitle = col.title | escape -%}
+                            {% 
+                                render 'product-card', 
+                                product: product,
+                                fcp: fcp,
+                                sectionTitle: render_sectionTitle,
+                                position: product_index,
+                                cardClick: section.settings.collection_card_click
+                            %}
                         </li>
                     {%- endfor -%}
-                </div>
+                </ul>
 
                 {% if col.products.size > section.settings.collection_size %}
                     <div
                         class="z-button-fill-middle view-all_mobile"
+                        role="button"
+                        tabindex="0"
+                        aria-expanded="false"
                         data-collection="{{col.handle}}"
                         data-title="{{col.title | escape}}"
                         data-see-more="{{ 'sections.collection_template.see_more' | t }}"
@@ -113,7 +126,7 @@
         </div>
 
         <div class="product-grid__list section-container" data-collection="{{collection.handle}}">
-            <div class="grid">
+            <ul class="grid" role="list">
                 {%- for product in collection.products -%}
                     {%- assign product_index = forloop.index -%}
                     {%- assign fcp = false -%}
@@ -121,13 +134,28 @@
                         {%- assign fcp = true -%}
                     {%- endif -%}
                     <li class="grid__item">
-                        {% render 'product-card', product: product, fcp: fcp, sectionTitle: collection.title, position: product_index, cardClick: section.settings.collection_card_click, startTime: collection.metafields.custom.promotions_start_time.value, endTime: collection.metafields.custom.promotions_end_time.value %}
+                        {%- assign render_sectionTitle = collection.title | escape -%}
+                        {%- assign render_startTime = collection.metafields.custom.promotions_start_time.value  | escape -%}
+                        {%- assign render_endTime = collection.metafields.custom.promotions_end_time.value  | escape -%}
+                        {%
+                            render 'product-card', 
+                            product: product,
+                            fcp: fcp,
+                            sectionTitle: render_sectionTitle, 
+                            position: product_index,
+                            cardClick: section.settings.collection_card_click,
+                            startTime: render_startTime,
+                            endTime: render_endTime
+                        %}
                     </li>
                 {%- endfor -%}
-            </div>
+                </ul>
             {% if collection.products.size > section.settings.collection_size %}
                 <div
                     class="z-button-fill-middle view-all_mobile"
+                    role="button"
+                    tabindex="0"
+                    aria-expanded="false"
                     data-collection="{{collection.handle}}"
                     data-title="{{col.title | escape}}"
                     data-see-more="{{ 'sections.collection_template.see_more' | t }}"
@@ -180,7 +208,7 @@
 }
 {% endschema %}
 
-<script>
+<script type="module">
 (function () {
   function onReady(fn) {
     if (document.readyState === 'loading') {
@@ -209,30 +237,3 @@
   });
 })();
 </script>
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: "{% \n                                render 'product-card', \n                                product:
-    product,\n                                fcp: fcp,\n                                sectionTitle:
-    col.title | escape,\n                                position: product_index,\n
-    \                               cardClick: section.settings.collection_card_click\n
-    \                           %}"
-  to: "{% render 'product-card', product: product, fcp: fcp, sectionTitle: col.title,
-    position: product_index, cardClick: section.settings.collection_card_click %}"
-  position: 3345..3501
-- from: "{%\n                            render 'product-card', \n                            product:
-    product,\n                            fcp: fcp,\n                            sectionTitle:
-    collection.title | escape, \n                            position: product_index,\n
-    \                           cardClick: section.settings.collection_card_click,\n
-    \                           startTime: collection.metafields.custom.promotions_start_time.value
-    \ | escape,\n                            endTime: collection.metafields.custom.promotions_end_time.value
-    \ | escape\n                        %}"
-  to: "{% render 'product-card', product: product, fcp: fcp, sectionTitle: collection.title,
-    position: product_index, cardClick: section.settings.collection_card_click, startTime:
-    collection.metafields.custom.promotions_start_time.value, endTime: collection.metafields.custom.promotions_end_time.value
-    %}"
-  position: 5701..5998
-{% endcomment %}

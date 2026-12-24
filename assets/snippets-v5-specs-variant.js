@@ -1,1 +1,13 @@
-document.addEventListener("variantChangeEvent",(t=>{if(t?.detail?.variant?.id){const e=document.querySelectorAll(".pdp-specs-v5-specs-variant"),a=t.detail.variant.id;if(!document.querySelector(`.pdp-specs-v5-specs-variant[variant_id="${a}"]`))return;e.forEach((t=>{const e=t.getAttribute("variant_id")===a.toString();t.classList.toggle("hidden",!e)}))}}));
+document.addEventListener('variantChangeEvent', (v) => {
+    if(v?.detail?.variant?.id) {
+        const allVariants = document.querySelectorAll('.pdp-specs-v5-specs-variant');
+        const variantId = v.detail.variant.id;
+        const targetElement = document.querySelector(`.pdp-specs-v5-specs-variant[variant_id="${variantId}"]`);
+        if(!targetElement) return
+
+        allVariants.forEach(element => {
+            const isTarget = element.getAttribute('variant_id') === variantId.toString();
+            element.classList.toggle('hidden', !isTarget);
+        });
+    }
+});

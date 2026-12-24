@@ -12,9 +12,10 @@
   @param {number} [pc_img_width] - PC端图片宽度（默认1920，会自动生成响应式srcset）
   @param {number} [mb_img_width] - 移动端图片宽度（默认750，会自动生成响应式srcset）
   @param {string} [placeholder_name] - Shopify占位图名
+  @param {string} [placeholder_id_prefix] - Shopify占位图内部SVG唯一前缀，避免重复渲染时ID冲突
   @param {string} [placeholder_pc_font_size] - 占位图字号（仅 placeholder_name=jackery 生效）
   @param {string} [alt] - 图片替代文本，支持自动降级读取图片自带alt
-  @param {string} [load_scene] - 业务场景（lcp/default/defer），控制加载优先级与渲染策略
+  @param {string} [load_scene] - 业务场景（lcp/eager/default/defer），控制加载优先级与渲染策略
 
   @example
   {%- comment -%} 使用Shopify图片对象 {%- endcomment -%} 
@@ -55,8 +56,12 @@
   assign pc_class = img_class | append: ' hidden lg:block'
   assign mb_class = img_class | append: ' lg:hidden'
   assign placeholder_name = placeholder_name | default: 'hero-apparel-1'
+  assign placeholder_id_prefix = placeholder_id_prefix | default: ''
   assign placeholder_pc_font_size = placeholder_pc_font_size | default: '5rem'
   assign picture_class_base = 'flex justify-center items-center ' | append: picture_class
+  assign placeholder_id_attr_prefix = 'id="' | append: placeholder_id_prefix
+  assign placeholder_url_prefix = 'url(#' | append: placeholder_id_prefix
+  assign placeholder_href_prefix = 'href="#' | append: placeholder_id_prefix
 
   # --- 2. 性能与加载策略配置 ---
   assign scene_key = load_scene | default: 'default' | downcase
@@ -71,6 +76,9 @@
     assign loading_value = 'eager'
     # LCP 元素需要同步解码以最快上屏
     assign decoding_value = 'sync' 
+  elsif scene_key == 'eager'
+    # 立即加载但不抢占 LCP 优先级（适用于初始隐藏、稍后由 JS 揭开的容器内图片）
+    assign loading_value = 'eager'
   elsif scene_key == 'defer'
     assign fetchpriority_value = 'low'
     assign loading_value = 'lazy'
@@ -222,7 +230,14 @@
   {%- if placeholder_name == 'jackery' -%}
     <div class="placeholder-jackery hidden lg:block" style="--jackery-pc-font-size: {{ placeholder_pc_font_size }};"></div>
   {%- else -%}
-    {{ placeholder_name | placeholder_svg_tag: pc_class }}
+    {%- capture raw_pc_placeholder_markup -%}
+      {{ placeholder_name | placeholder_svg_tag: pc_class }}
+    {%- endcapture -%}
+    {{ raw_pc_placeholder_markup
+      | replace: 'id="', placeholder_id_attr_prefix
+      | replace: 'url(#', placeholder_url_prefix
+      | replace: 'href="#', placeholder_href_prefix
+    }}
   {%- endif -%}
 {%- endcapture -%}
 
@@ -230,7 +245,14 @@
   {%- if placeholder_name == 'jackery' -%}
     <div class="placeholder-jackery lg:hidden"></div>
   {%- else -%}
-    {{ placeholder_name | placeholder_svg_tag: mb_class }}
+    {%- capture raw_mb_placeholder_markup -%}
+      {{ placeholder_name | placeholder_svg_tag: mb_class }}
+    {%- endcapture -%}
+    {{ raw_mb_placeholder_markup
+      | replace: 'id="', placeholder_id_attr_prefix
+      | replace: 'url(#', placeholder_url_prefix
+      | replace: 'href="#', placeholder_href_prefix
+    }}
   {%- endif -%}
 {%- endcapture -%}
 

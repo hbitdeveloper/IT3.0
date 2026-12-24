@@ -117,6 +117,12 @@
       padding-bottom: 90px;
     }
   }
+  
+  @media only screen and (min-width: 1178px) and (max-width: 1182px) and (orientation: landscape)  and (-webkit-min-device-pixel-ratio: 2) {
+    .product-main-block .product-media-container {
+        margin-right: 10px;
+    }
+  }
 
   .section-product-main-new {
     padding-top: 40px;
@@ -235,6 +241,11 @@
   .product-main-block .product-info-container .product-info_block,
   .product-main-block .product-info-container .shopify-app-block {
     margin-bottom: 18px
+  }
+  html[lang="ja"] .product-main-block .product-info-container .product-form__input,
+  html[lang="ja"] .product-main-block .product-info-container .product-info_block,
+  html[lang="ja"] .product-main-block .product-info-container .shopify-app-block {
+    margin-bottom: 10px;
   }
 
   .product-main-block .product-info-container>.product-info_block:last-child {
@@ -385,6 +396,8 @@
     padding: 10px 16px 16px;
     color: #666666;
   }
+  /* a11y [link-in-text-block]: 产品描述区链接需有下划线以区分正文文本 */
+  .product-main-block .product-info-container .product__description a { text-decoration: underline; }
 
   .product-main-block .product-info-container .product__description h1 strong,
   .product-main-block .product-info-container .product__description h2 strong,
@@ -642,6 +655,9 @@
     .product-main-block .product-info-container .product-info_block {
       margin-bottom: 6.4vw
     }
+    html[lang="ja"] .product-main-block .product-info-container .product-info_block {
+      margin-bottom: 3.2vw
+    }
 
     .product-main-block .product-info-container .product__price {
       gap: 4px 12px
@@ -697,6 +713,8 @@
     .product-main-block .product-info-container .product__description {
       padding: 4.26666666666667vw 3.2vw;
     }
+    /* a11y [link-in-text-block]: 产品描述区链接需有下划线以区分正文文本 */
+  .product-main-block .product-info-container .product__description a { text-decoration: underline; }
 
     .product-main-block .product-info-container .product__description h1 strong,
     .product-main-block .product-info-container .product__description h2 strong,
@@ -1176,7 +1194,29 @@
 
   {% comment %} 图片、视频、3D、延保信息 {% endcomment %}
   <div class="gallery product-media-container w-full mr-0 {% if first_video_media == blank and model_3d.size < 1 %}product-media-container-half{% endif %}">
-    {%- render "product-gllerry", photos_i18n: section.settings.product_photos_i18n, video_i18n: section.settings.product_video_i18n, model_i18n: section.settings.product_3d_model_i18n, show_3d_model_unfold: section.settings.product_3d_model_show_unfold, unfolded_i18n: section.settings.product_unfolded_i18n, folded_i18n: section.settings.product_folded_i18n, first_video_media: first_video_media, model_3d: model_3d, warranty_list: warranty_list, position: position, first_icon_list: first_icon_list, pay_enable: pay_enable, warranty_enable: warranty_enable -%}
+    {%- assign render_photos_i18n = section.settings.product_photos_i18n | escape -%}
+    {%- assign render_video_i18n = section.settings.product_video_i18n | escape -%}
+    {%- assign render_model_i18n = section.settings.product_3d_model_i18n | escape -%}
+    {%- assign render_unfolded_i18n = section.settings.product_unfolded_i18n | escape -%}
+    {%- assign render_folded_i18n = section.settings.product_folded_i18n | escape -%}
+    {%- render
+      "product-gllerry",
+        photos_i18n: render_photos_i18n,
+        video_i18n: render_video_i18n,
+        model_i18n: render_model_i18n,
+
+        show_3d_model_unfold: section.settings.product_3d_model_show_unfold,
+        unfolded_i18n: render_unfolded_i18n,
+        folded_i18n: render_folded_i18n,
+
+        first_video_media: first_video_media,
+        model_3d: model_3d,
+        warranty_list: warranty_list,
+        position: position,
+        first_icon_list: first_icon_list,
+        pay_enable: pay_enable,
+        warranty_enable: warranty_enable
+    -%}
   </div>
 
   {% comment %} 商品信息 {% endcomment %}
@@ -1184,6 +1224,8 @@
   <div class="product-info-container">
     {%- for block in section.blocks -%}
       {%- case block.type -%}
+        {%- when 'alma_installments' -%}
+          {% render 'pdp-alma-installments', product: product, block: block, pdp_version: '4' %}
         {%- when '@app' -%}
           <div class="main-product--app-box product-info_block" {{ block.shopify_attributes }}>{% render block %}</div>
 
@@ -1216,8 +1258,8 @@
               {{ block.shopify_attributes }}
               id="price-{{ section.id }}"
               class="product-info_block product__price !flex flex-wrap {% if msrp != blank %}items-center lg:items-end lg:gap-x-1{% else %}items-end{% endif %} mb-6 lg:gap-y-2 lg:gap-x-3
-              {%- if available == false %} price--sold-out {% endif -%}
-              {%- if compare_at_price > price %} price--on-sale {% endif -%}
+              {% if available == false %} price--sold-out {% endif %}
+              {% if compare_at_price > price %} price--on-sale {% endif %}
             ">
               {%- liquid
                 assign target = product.selected_or_first_available_variant
@@ -1260,7 +1302,7 @@
               {%- endif -%}
 
               {%- if section.settings.product_extras_msg != blank -%}
-                <span style="color:626262;" class="product--price__discount font-normal inline-block lg:text-lg text-sm lg:mt-1 mt-2 lg:mb-0 -mb-px" data-full-product-price-discount="{{display_discount_amount}}">{{section.settings.product_extras_msg}}</span>
+                <span style="color:#626262;" class="product--price__discount font-normal inline-block lg:text-lg text-sm lg:mt-1 mt-2 lg:mb-0 -mb-px" data-full-product-price-discount="{{display_discount_amount}}">{{section.settings.product_extras_msg}}</span>
               {%- endif -%}
             </div>
             {%- if section.settings.tax_fee_explanation != blank -%}
@@ -1281,10 +1323,14 @@
             {% endunless %}
            {%- endif -%}
 
+        {% comment %} 特性文案 {% endcomment %}
+        {%- when 'product_feature_text' -%}
+          {%- render 'v5-app-pdp-product-feature-text', product: product, block: block -%}
+
         {%- when 'paypal_message' -%}
           {% comment %} paypal 分期显示 {% endcomment %}
           {%- if settings.paypal_clientId -%}
-            <script src="https://www.paypal.com/sdk/js?client-id={{ settings.paypal_clientId }}&components=messages" defer></script>
+            <script src="https://www.paypal.com/sdk/js?client-id={{ settings.paypal_clientId }}&components=messages" data-cookieconsent="ignore" defer></script>
             <div
               class="product-info_block"
               data-pp-message
@@ -1300,6 +1346,9 @@
         {%- when 'coupon_new' -%}
           {% comment %} 新优惠券 {% endcomment %}
           {% render 'app-coupon-new', block: block %}
+
+        {%- when 'member_price' -%}
+          {%- render 'v5-app-pdp-member-price', product: product, block: block -%}
 
         {%- when 'membership_price' -%}
           {% comment %} 会员价 {% endcomment %}
@@ -1346,8 +1395,8 @@
                 {%- if forloop.last -%}
                   {%- assign last_index = true -%}
                 {%- endif -%}
-                <div class="product-form__input">
-                    <div class="form__label">{{ option.name }}</div>
+                <div class="product-form__input" role="radiogroup" aria-labelledby="form-label-{{ section.id }}-{{ forloop.index0 }}">
+                    <div class="form__label" id="form-label-{{ section.id }}-{{ forloop.index0 }}">{{ option.name }}</div>
                     {%- liquid
                       assign variants_available_arr = product.variants | map: 'available'
                       assign variants_option1_arr = product.variants | map: 'option1'
@@ -1566,10 +1615,10 @@
         {%- when 'quantity' -%}
           {% comment %} 数量选择器 {% endcomment %}
           <div {{ block.shopify_attributes }} class="product-info_block w-full flex items-center justify-between" style="display:flex;">
-            <label style="color:1A1A1A;" class="quantity-label font-medium lg:text-base text-sm">{{ block.settings.product_quantity_label | escape }}</label>
+            <label style="color:#1A1A1A;" class="quantity-label font-medium lg:text-base text-sm" for="Quantity-{{ section.id }}">{{ block.settings.product_quantity_label | escape }}</label>
             <quantity-input class="max-w-fit flex border border-solid" data-mian-product-quantity class="quantity" data-url="{{ product.url }}" data-section="{{ section.id }}">
               <button
-                aria-label="minus"
+                aria-label="{{ 'products.product.quantity.decrease' | t: product: product.title | escape }}"
                 class="quantity__button no-js-hidden cursor-pointer m-0 bg-gray-100 lg:w-10 w-9 lg:h-10 h-9"
                 name="minus"
                 type="button"
@@ -1606,7 +1655,7 @@
                 form="{{ product_form_id }}"
               />
               <button
-                aria-label="plus"
+                aria-label="{{ 'products.product.quantity.increase' | t: product: product.title | escape }}"
                 class="quantity__button no-js-hidden cursor-pointer m-0 bg-gray-100 lg:w-10 w-9 lg:h-10 h-9"
                 name="plus"
                 type="button"
@@ -1684,19 +1733,21 @@
             <div class="product-info_block" {{ block.shopify_attributes }}>
               <product-description class="text-sm">
                 <div class="product__description rounded-lg">
-                  <div class="description-content overflow-hidden">{{product.description}}</div>
+                  <div class="description-content overflow-hidden" id="product-description-content-{{ section.id }}">{{product.description}}</div>
                   <button
+                    type="button"
                     style="display:none;"
                     class="font-normal text-primary bg-transparent text-sm pt-2.5"
                     data-show-all-des="{{ block.settings.show_description }}"
                     data-view-more-text="{{ block.settings.learn_more_text | escape }}"
                     data-hide-text="{{ block.settings.learn_less_text | escape }}"
+                    aria-expanded="false" aria-controls="product-description-content-{{ section.id }}"
                   ><span>{{ block.settings.learn_more_text | escape }}</span> <jds-icon name="arrow-right" class="iconfont jackery-icon-arrow-right"></jds-icon></button>
                 </div>
               </product-description>
             </div>
           {%- endif -%}
-
+       
         {%- when 'app_coupon' -%}
           {% comment %} 旧优惠券 {% endcomment %}
           {%- unless settings.hide_cart_icon -%}
@@ -1725,10 +1776,16 @@
         {%- when 'poidy' -%}
           {% comment %} 日站Poidy分期信息 {% endcomment %}
           {% if settings.open_poidy == true %}
+            <style>
+              ._paidy-promotional-messaging > div > div {padding: 0!important}
+              @media screen and (max-width:1023.98px) {
+                ._paidy-promotional-messaging > div > div {padding: 1rem!important}
+              }
+            </style>
             <div {{ block.shopify_attributes }}>
               <span class="_paidy-promotional-messaging" data-amount="{{ target.price | money }}" data-alignment="start" data-font-size="13px" data-6-pay-enabled data-12-pay-enabled></span>
             </div>
-            <script src="{{ 'poidy.js' | asset_url }}" defer></script>
+            <script src="{{ 'poidy.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
           {% endif %}
 
         {% comment %} custom_liquid {% endcomment %}
@@ -1764,6 +1821,11 @@
         {%- when 'pay_wrannty' -%}
           {% comment %} 商详页支付icon与延保信息 {% endcomment %}
               {% if both_enable %}
+                {% if shop.id == 10015375438 or shop.id == 56124375224 %}
+                  <div class="px-4 lg:px-0">
+                    <zipchat-pdp-questions> </zipchat-pdp-questions>
+                  </div>
+                {% endif %}
                 {% assign block_classes = 'mobile-block' %}
                 {% if position == 'right' %}
                   {% assign block_classes = block_classes | append: ',pc-block' %}
@@ -1791,12 +1853,16 @@
     {%- endfor -%}
 
     {% comment %} 支付icon和延保在右侧默认位置 {% endcomment %}
-    {%- if pay_wrannty.size == 0 and position == 'right' and both_enable -%}
-        {% render 'pay-warranty-v4', block_class: 'pc-block', first_icon_list: first_icon_list, warranty_list:warranty_list, warranty_enable:warranty_enable, pay_enable:pay_enable %}
-    {%- endif -%}
-
     {%- if pay_wrannty.size == 0 and both_enable -%}
-        {% render 'pay-warranty-v4', block_class: 'mobile-block', first_icon_list: first_icon_list, warranty_list:warranty_list, warranty_enable:warranty_enable, pay_enable:pay_enable %}
+      {% if shop.id == 10015375438 or shop.id == 56124375224 %}
+        <div class="px-4 lg:px-0">
+          <zipchat-pdp-questions> </zipchat-pdp-questions>
+        </div>
+      {% endif %}
+      {%- if position == 'right' -%}
+        {% render 'pay-warranty-v4', block_class: 'pc-block', first_icon_list: first_icon_list, warranty_list:warranty_list, warranty_enable:warranty_enable, pay_enable:pay_enable %}
+      {%- endif -%}
+      {% render 'pay-warranty-v4', block_class: 'mobile-block', first_icon_list: first_icon_list, warranty_list:warranty_list, warranty_enable:warranty_enable, pay_enable:pay_enable %}
     {%- endif -%}
 
     {%- if product.has_only_default_variant == true -%}
@@ -1823,7 +1889,7 @@
 
 {% render "product-appld-json" %}
 {{ 'new-product.min.css' | asset_url | stylesheet_tag }}
-<script src="{{ 'new-product.min.js' | asset_url }}" defer></script>
+<script src="{{ 'new-product.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
   {
@@ -1885,7 +1951,7 @@
       {"type": "select", "id": "pc_pay_position",
           "options": [
             { "value": "left", "label": "左侧" },
-            { "value": "right", "label": "右侧" },
+            { "value": "right", "label": "右侧" }
           ],
           "default": "left",
           "label": "PC端位置",
@@ -1899,6 +1965,25 @@
     "blocks": [
       {
         "type": "@app"
+      },
+      {
+        "type": "alma_installments",
+        "name": "Alma",
+        "limit": 1,
+        "settings": [
+          {
+            "type": "select",
+            "id": "installments",
+            "label": "分期月数",
+            "default": "12",
+            "options": [
+              { "value": "4", "label": "4" },
+              { "value": "6", "label": "6" },
+              { "value": "10", "label": "10" },
+              { "value": "12", "label": "12" }
+            ]
+          }
+        ]
       },
       {
         "type": "warranty_item",
@@ -1916,7 +2001,7 @@
           {
             "type": "header",
             "content": "内容配置",
-            "info":"说明：未配置内容（图片和文案）时，则展示【元对象-3.0&4.0商详页-商品积分文案版块】配置数据",
+            "info":"说明：未配置内容（图片和文案）时，则展示【元对象-3.0&4.0商详页-商品积分文案版块】配置数据"
           },
           {
             "type": "image_picker",
@@ -1982,6 +2067,29 @@
         "limit": 1
       },
       {
+        "type": "product_feature_text",
+        "name": "特性文案block",
+        "limit": 1,
+        "settings": [
+          { "type": "header", "content": "PC边距" },
+          { "type": "range", "id": "padding_top", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 24 },
+          { "type": "range", "id": "padding_bottom", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 24 },
+          { "type": "header", "content": "MB边距" },
+          {
+            "type": "select",
+            "id": "mb_padding_type",
+            "options": [
+              { "value": "default", "label": "默认" },
+              { "value": "custom", "label": "自定义" }
+            ],
+            "default": "default",
+            "label": "MB边距"
+          },
+          { "type": "range", "id": "padding_top_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 24, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" },
+          { "type": "range", "id": "padding_bottom_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 24, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" }
+        ]
+      },
+      {
         "type": "delivery_instructions",
         "name": "配送与服务说明设置",
         "limit": 1,
@@ -1989,6 +2097,8 @@
           {"type": "text", "id": "freight_title", "label": "运费说明标题"},
           {"type": "text", "id": "time_sensitive_title", "label": "时效标题"},
           {"type": "text", "id": "delivery_areas_title", "label": "配送地区标题"},
+          {"type": "color", "id": "delivery_instructions_color", "label": "字体颜色", "default": "#fd5000"},
+          {"type": "checkbox", "id": "is_show_delivery_instructions_underline", "label": "是否显示下划线", "default": true}
         ]
       },
       {
@@ -2040,7 +2150,7 @@
         "settings": [
           { "type": "checkbox", "id": "show_description", "label": "是否默认展开", "default": false },
           { "type": "text", "id": "learn_more_text", "label": "\"展开\"多语言", "default": "Learn More" },
-          { "type": "text", "id": "learn_less_text", "label": "\"收起\"多语言", "default": "Learn Less" },
+          { "type": "text", "id": "learn_less_text", "label": "\"收起\"多语言", "default": "Learn Less" }
         ]
       },
       {
@@ -2052,6 +2162,23 @@
         "type": "poidy",
         "name": "日站Paidy分期付款",
         "limit": 1
+      },
+      {
+        "type": "member_price",
+        "name": "会员到手价",
+        "limit": 1,
+        "settings": [
+          { "type": "header", "content": "PC边距" },
+          { "type": "range", "id": "padding_top", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 8 },
+          { "type": "range", "id": "padding_bottom", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 8 },
+          { "type": "header", "content": "MB边距" },
+          { "type": "select", "id": "mb_padding_type", "options": [{ "value": "default", "label": "默认" }, { "value": "custom", "label": "自定义" }], "default": "default", "label": "MB边距" },
+          { "type": "range", "id": "padding_top_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "上边距", "default": 8, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" },
+          { "type": "range", "id": "padding_bottom_mb", "min": 0, "max": 100, "step": 1, "unit": "px", "label": "下边距", "default": 8, "visible_if": "{{ block.settings.mb_padding_type == 'custom' }}" },
+          { "type": "paragraph", "content": "读取变体元字段 custom.member_price，随变体切换；未配置或价格小于等于0时隐藏。" },
+          { "type": "image_picker", "id": "icon", "label": "ICON图片" },
+          { "type": "text", "id": "price_text", "label": "会员价文案", "default": "会員登録＆クーポン利用で、こちらの商品が特別価格 {price}円に！", "info": "{price} 为当前变体的会员到手价。" }
+        ]
       },
       {
         "type": "membership_price",
@@ -2092,7 +2219,7 @@
           { "type": "text", "id": "valid_time_text", "label": "有效期文案", "default": "有効期間"},
           { "type": "inline_richtext", "id": "effective_date_text", "label": "生效日期文案【斜体=高亮】", "default": "受領および配布後 <em>$start</em> 日後に有効となり、$day 日間有効です。", "info": "$start为会员价生效日期变量插值，按照当前SKU配置的会员价生效日期自动换算，$day为会员价有效期变量插值，按照当前SKU配置的会员价有效期自动换算" },
           { "type": "inline_richtext", "id": "effective_date_specific_text", "label": "生效日期特定文案【斜体=高亮】", "default": "受領および配布後<em>当日から</em>有効となり、$day 日間有効です。", "info": "$start=0 时，【生效日期文案】将以此为准。$day为会员价有效期变量插值，按照当前SKU配置的会员价有效期自动换算" },
-          { "type": "color", "id": "effective_date_highlight_color", "label": "生效日期文案高亮颜色", "default": "#FD5000" },
+          { "type": "color", "id": "effective_date_highlight_color", "label": "生效日期文案高亮颜色", "default": "#FD5000" }
         ]
       },
       {
@@ -2489,6 +2616,16 @@
             "type": "price"
           },
           {
+            "type": "product_feature_text",
+            "settings": {
+              "padding_top": 24,
+              "padding_bottom": 24,
+              "mb_padding_type": "default",
+              "padding_top_mb": 24,
+              "padding_bottom_mb": 24
+            }
+          },
+          {
             "type": "product_points_text"
           },
           {
@@ -2526,37 +2663,3 @@
     ]
   }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {%- render
-          "product-gllerry",
-            photos_i18n: section.settings.product_photos_i18n | escape,
-            video_i18n: section.settings.product_video_i18n | escape,
-            model_i18n: section.settings.product_3d_model_i18n | escape,
-
-            show_3d_model_unfold: section.settings.product_3d_model_show_unfold,
-            unfolded_i18n: section.settings.product_unfolded_i18n | escape,
-            folded_i18n: section.settings.product_folded_i18n | escape,
-
-            first_video_media: first_video_media,
-            model_3d: model_3d,
-            warranty_list: warranty_list,
-            position: position,
-            first_icon_list: first_icon_list,
-            pay_enable: pay_enable,
-            warranty_enable: warranty_enable
-        -%}
-  to: '{%- render "product-gllerry", photos_i18n: section.settings.product_photos_i18n,
-    video_i18n: section.settings.product_video_i18n, model_i18n: section.settings.product_3d_model_i18n,
-    show_3d_model_unfold: section.settings.product_3d_model_show_unfold, unfolded_i18n:
-    section.settings.product_unfolded_i18n, folded_i18n: section.settings.product_folded_i18n,
-    first_video_media: first_video_media, model_3d: model_3d, warranty_list: warranty_list,
-    position: position, first_icon_list: first_icon_list, pay_enable: pay_enable,
-    warranty_enable: warranty_enable -%}'
-  position: 35844..36403
-{% endcomment %}

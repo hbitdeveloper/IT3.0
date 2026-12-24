@@ -1,0 +1,551 @@
+<style>
+  v5-product-feature-banner .feature-banner-slide { display: flex; height: auto; background: var(--banner-background-mb); }
+  v5-product-feature-banner .feature-banner-features > div + div { border-left: 1px solid rgba(255, 255, 255, 0.5); }
+  v5-product-feature-banner .feature-banner-arrow {
+    --jds-btn-disabled-opacity: 1;
+    color: #FFFFFF;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+  }
+  v5-product-feature-banner .feature-banner-arrow::part(button),
+  v5-product-feature-banner .feature-banner-page::part(button) {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  v5-product-feature-banner jds-button::part(button):focus:not(:focus-visible) {
+    outline: none;
+  }
+  v5-product-feature-banner jds-button::part(button):focus-visible {
+    outline: 0.125rem solid currentColor;
+    outline-offset: 0.25rem;
+  }
+  @media (min-width: 1023.98px) {
+    v5-product-feature-banner .feature-banner-slide { background: var(--banner-background-pc); }
+    v5-product-feature-banner .feature-banner-link::part(button) {
+      font-size: 1.25rem;
+    }
+  }
+</style>
+
+{%- liquid
+  assign pc_height = section.settings.pc_height
+  assign mb_height = section.settings.mb_height
+  if pc_height == 'custom'
+    assign pc_height = section.settings.custom_pc_height | default: 600 | at_least: 1
+  endif
+  if mb_height == 'custom'
+    assign mb_height = section.settings.custom_mb_height | default: 750 | at_least: 1
+  endif
+-%}
+
+<v5-product-feature-banner class="swiper relative block text-ink [&_*]:box-border [&_p]:m-0 [&_p+p]:mt-[0.5em] [&_em]:not-italic [&_em]:text-[color:var(--active-color)]" style="--banner-pc-height: {{ pc_height | divided_by: 16.0 }}rem; --banner-mb-height: {{ mb_height | divided_by: 16.0 }}rem;" role="region" aria-roledescription="carousel" aria-label="Product highlights">
+  <div class="feature-banner-slides swiper-wrapper" id="feature-banner-slides-{{ section.id }}" aria-live="polite">
+    {%- for block in section.blocks -%}
+      {%- liquid
+        assign show_features = false
+        if block.type == 'v5-banner-selling'
+          assign show_features = true
+          assign product_image = block.settings.image_pc | default: block.settings.image_mb
+        endif
+        assign background = block.settings.background_pc | default: block.settings.background_mb
+        assign image_loading = 'lazy'
+        assign first_block = section.blocks.first
+        if first_block.id == block.id and section.index == 1
+          assign image_loading = 'eager'
+        endif
+      -%}
+
+      <div class="feature-banner-slide swiper-slide relative flex min-h-[var(--banner-mb-height)] items-start pb-6 pt-10 lg:pb-10 lg:min-h-[var(--banner-pc-height)] lg:items-center lg:pt-10" data-block-id="{{ block.id }}" role="group" aria-roledescription="slide" aria-label="{{ block.settings.heading }}" {{ block.shopify_attributes }} style="--banner-background-pc: {{ block.settings.background_color_pc | default: 'transparent' }}; --banner-background-mb: {{ block.settings.background_color_mb | default: 'transparent' }}; --banner-heading-color: {{ block.settings.heading_color }}; --banner-description-color: {{ block.settings.description_color }};{% if show_features %} --banner-feature-color: {{ block.settings.feature_color }}; --active-color: {{ block.settings.highlight_color }};{% endif %}">
+        {%- if background != blank -%}
+          <div class="absolute inset-0 overflow-hidden" aria-hidden="true">
+            {% render 'responsive-image', image: background, mimage: block.settings.background_mb, width: 1920, picture_class: 'block h-full w-full', image_class: 'block h-full w-full object-cover', loading: image_loading %}
+          </div>
+        {%- elsif block.settings.background_color_pc == blank or block.settings.background_color_mb == blank -%}
+          <div class="absolute inset-0 overflow-hidden {% if block.settings.background_color_mb != blank %}hidden lg:block{% elsif block.settings.background_color_pc != blank %}lg:hidden{% endif %}" aria-hidden="true">
+            {{ 'hero-apparel-1' | placeholder_svg_tag: 'placeholder-svg block h-full w-full object-cover' }}
+          </div>
+        {%- endif -%}
+        <div class="relative mx-auto grid w-[calc(100%_-_2rem)] max-w-[82.5rem] grid-cols-1 items-center gap-3 lg:w-[calc(100%_-_7.5rem)] lg:grid-cols-[44%_51%] lg:gap-[5%]">
+          <div class="min-w-0">
+            {%- if block.settings.logo != blank -%}
+              {% render 'responsive-image', image: block.settings.logo, width: 160, picture_class: 'mb-3 block w-[7.125rem] lg:mb-6 lg:w-40', image_class: 'block h-auto w-full' %}
+            {%- endif -%}
+            {%- if block.settings.heading != blank -%}
+              <{{ block.settings.heading_tag }} class="m-0 text-[1.75rem] font-bold leading-[1.2] text-[color:var(--banner-heading-color)] [overflow-wrap:anywhere] lg:text-5xl">{{ block.settings.heading }}</{{ block.settings.heading_tag }}>
+            {%- endif -%}
+            {%- if block.settings.description != blank -%}
+              <div class="mt-3 text-base leading-[1.4] text-[color:var(--banner-description-color)] lg:mt-6 lg:text-xl">{{ block.settings.description }}</div>
+            {%- endif -%}
+            {%- if block.settings.button_label != blank -%}
+              <jds-button class="feature-banner-link mt-0 inline-block [--jds-btn-large-padding-horizontal:0rem] [--jds-btn-label-underline-display:none] [--jds-btn-underline-display:none] lg:mt-2" variant="text" kind="custom" style="--jds-btn-custom-color: {{ block.settings.button_color | default: '#FD5000' }};" icon="arrow-right-long" iconposition="next" href="{{ block.settings.button_link }}" label="{{ block.settings.button_label }}">{{ block.settings.button_label }}</jds-button>
+            {%- endif -%}
+          </div>
+          {%- if show_features -%}
+            <div class="min-w-0 lg:-mt-8">
+              {%- if product_image != blank -%}
+                {% render 'responsive-image', image: product_image, mimage: block.settings.image_mb, width: 672, picture_class: 'block', image_class: 'lg:mb-4 mb-2 block h-auto max-h-[12.625rem] w-full object-contain lg:max-h-[24.625rem]', loading: image_loading %}
+              {%- endif -%}
+              {%- if show_features -%}
+              {%- capture features -%}
+                {%- for index in (1..2) -%}
+                  {%- liquid
+                    assign title_key = 'feature_' | append: index | append: '_title'
+                    assign description_key = 'feature_' | append: index | append: '_description'
+                  -%}
+                  {%- if block.settings[title_key] != blank or block.settings[description_key] != blank -%}
+                    <div class="min-w-0 flex-1 px-3 text-center [overflow-wrap:anywhere] lg:px-5 flex flex-col justify-between">
+                      {%- if block.settings[title_key] != blank -%}
+                        <div class="min-h-6 text-sm font-bold !leading-[1.2] lg:min-h-[2.875rem] lg:text-[1.75rem]" data-feature-highlight>{{ block.settings[title_key] }}</div>
+                      {%- endif -%}
+                      {%- if block.settings[description_key] != blank -%}
+                        <div class="text-xs !leading-[1.4] lg:text-base" data-feature-highlight>{{ block.settings[description_key] }}</div>
+                      {%- endif -%}
+                    </div>
+                  {%- endif -%}
+                {%- endfor -%}
+                {%- if block.settings.feature_3_title != blank or block.settings.feature_3_image != blank -%}
+                  <div class="min-w-0 flex-1 px-3 text-center [overflow-wrap:anywhere] lg:px-5 flex flex-col justify-between">
+                    {%- if block.settings.feature_3_image != blank -%}
+                      {% render 'responsive-image', image: block.settings.feature_3_image, width: 70, picture_class: 'mx-auto block w-9 lg:w-[4.375rem]', image_class: 'block h-6 w-full object-contain lg:h-[2.875rem]' %}
+                    {%- endif -%}
+                    {%- if block.settings.feature_3_title != blank -%}
+                      <div class="text-xs !leading-[1.4] lg:text-base" data-feature-highlight>{{ block.settings.feature_3_title }}</div>
+                    {%- endif -%}
+                  </div>
+                {%- endif -%}
+              {%- endcapture -%}
+              {%- if features != blank -%}
+                <div class="feature-banner-features mt-1 flex flex-row text-[color:var(--banner-feature-color)] lg:mt-0 lg:-mx-5">{{ features }}</div>
+              {%- endif -%}
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        </div>
+      </div>
+    {%- endfor -%}
+  </div>
+  {%- if section.blocks.size > 1 -%}
+    <div class="feature-banner-navigation absolute z-10 bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-8 lg:bottom-6 lg:gap-6" role="group" aria-label="Slideshow controls">
+      <jds-button class="feature-banner-arrow block h-8 w-8 rounded-full border border-current [--jds-btn-custom-color:currentColor] [&[disabled]]:opacity-[0.4] lg:h-10 lg:w-10" data-banner-prev variant="secondary" kind="custom" label="Previous slide" aria-label="Previous slide" aria-controls="feature-banner-slides-{{ section.id }}" disabled><span slot="icon" class="flex items-center justify-center [&_svg]:block">{% render 'icon-v5-arrow-left', width: 40, height: 40, color: 'currentColor' %}</span></jds-button>
+      <div class="flex items-center gap-1.5" role="group" aria-label="Choose slide">
+        {%- for block in section.blocks -%}
+          <jds-button class="feature-banner-page relative block h-8 w-6 before:pointer-events-none before:absolute before:inset-x-0 before:top-[0.9375rem] before:h-[0.1875rem] before:bg-white before:content-[''] [&[aria-current=true]]:w-10 [&[aria-current=true]]:before:bg-[#ff5000]" data-banner-page="{{ forloop.index0 }}" variant="text" label="Slide {{ forloop.index }}" aria-label="Slide {{ forloop.index }}" aria-controls="feature-banner-slides-{{ section.id }}" aria-current="{% if forloop.first %}true{% else %}false{% endif %}"></jds-button>
+        {%- endfor -%}
+      </div>
+      <jds-button class="feature-banner-arrow block h-8 w-8 rounded-full border border-current [--jds-btn-custom-color:currentColor] [&[disabled]]:opacity-[0.4] lg:h-10 lg:w-10" data-banner-next variant="secondary" kind="custom" label="Next slide" aria-label="Next slide" aria-controls="feature-banner-slides-{{ section.id }}"><span slot="icon" class="flex items-center justify-center [&_svg]:block">{% render 'icon-v5-arrow-right', width: 40, height: 40, color: 'currentColor' %}</span></jds-button>
+    </div>
+  {%- endif -%}
+</v5-product-feature-banner>
+
+<script type="module" data-cookieconsent="ignore">
+if (!customElements.get('v5-product-feature-banner')) {
+  customElements.define('v5-product-feature-banner', class extends HTMLElement {
+    connectedCallback() {
+      queueMicrotask(() => {
+        if (this.isConnected) this.init();
+      });
+    }
+
+    init() {
+      if (this.controller) return;
+      this.controller = new AbortController();
+      const options = { signal: this.controller.signal };
+      this.slides = Array.from(this.querySelectorAll('.feature-banner-slide'));
+      this.pages = Array.from(this.querySelectorAll('[data-banner-page]'));
+      this.previous = this.querySelector('[data-banner-prev]');
+      this.next = this.querySelector('[data-banner-next]');
+      this.highlight();
+      this.swiper = new Swiper(this, {
+        slidesPerView: 1,
+        navigation: { prevEl: this.previous, nextEl: this.next },
+        keyboard: { enabled: true, onlyInViewport: true },
+        on: {
+          init: swiper => this.updateControls(swiper),
+          slideChange: swiper => this.updateControls(swiper)
+        }
+      });
+      this.pages.forEach((page, index) => page.addEventListener('click', () => this.swiper.slideTo(index), options));
+      document.addEventListener('shopify:block:select', (event) => {
+        const index = this.slides.findIndex(slide => slide.dataset.blockId === event.detail.blockId);
+        if (index !== -1) this.swiper.slideTo(index);
+      }, options);
+    }
+
+    updateControls(swiper) {
+      this.slides.forEach((slide, position) => {
+      });
+      this.pages.forEach((page, position) => page.setAttribute('aria-current', String(position === swiper.activeIndex)));
+      this.previous?.toggleAttribute('disabled', swiper.isBeginning);
+      this.next?.toggleAttribute('disabled', swiper.isEnd);
+    }
+
+    highlight() {
+      this.querySelectorAll('[data-feature-highlight]').forEach(element => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(node => {
+          const text = node.textContent;
+          const pattern = /\/([^/]+)\//g;
+          const matches = Array.from(text.matchAll(pattern));
+          if (!matches.length) return;
+          const fragment = document.createDocumentFragment();
+          let offset = 0;
+          matches.forEach(match => {
+            fragment.append(document.createTextNode(text.slice(offset, match.index)));
+            const span = document.createElement('span');
+            span.className = 'text-[color:var(--active-color)]';
+            span.textContent = match[1];
+            fragment.append(span);
+            offset = match.index + match[0].length;
+          });
+          fragment.append(document.createTextNode(text.slice(offset)));
+          node.replaceWith(fragment);
+        });
+      });
+    }
+
+    disconnectedCallback() {
+      this.swiper?.destroy(true, true);
+      this.swiper = null;
+      this.controller?.abort();
+      this.controller = null;
+    }
+  });
+}
+</script>
+
+{% schema %}
+{
+  "name": "v5-全屏产品卖点banner",
+  "tag": "section",
+  "class": "section-v5-product-feature-banner",
+  "settings": [
+    {
+      "type": "select",
+      "id": "pc_height",
+      "label": "PC端图片高度",
+      "options": [
+        {
+          "value": "600",
+          "label": "600px"
+        },
+        {
+          "value": "800",
+          "label": "800px"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ],
+      "default": "600"
+    },
+    {
+      "type": "number",
+      "id": "custom_pc_height",
+      "label": "自定义PC高度（px）",
+      "default": 600,
+      "visible_if": "{{ section.settings.pc_height == 'custom' }}"
+    },
+    {
+      "type": "select",
+      "id": "mb_height",
+      "label": "MB端图片高度",
+      "options": [
+        {
+          "value": "750",
+          "label": "750px"
+        },
+        {
+          "value": "800",
+          "label": "800px"
+        },
+        {
+          "value": "custom",
+          "label": "自定义"
+        }
+      ],
+      "default": "750"
+    },
+    {
+      "type": "number",
+      "id": "custom_mb_height",
+      "label": "自定义MB高度（px）",
+      "default": 750,
+      "visible_if": "{{ section.settings.mb_height == 'custom' }}"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "v5-product-banner-image",
+      "name": "图片banner",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "logo",
+          "label": "顶部图片（可选）"
+        },
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "banner标题",
+          "default": "Pair with a Generator to Extend Backup"
+        },
+        {
+          "type": "select",
+          "id": "heading_tag",
+          "label": "标题标签",
+          "options": [
+            {
+              "value": "h2",
+              "label": "H2"
+            },
+            {
+              "value": "h3",
+              "label": "H3"
+            }
+          ],
+          "default": "h2"
+        },
+        {
+          "type": "richtext",
+          "id": "description",
+          "label": "banner描述",
+          "default": "<p>HomePower 3600 Plus delivers 3.6kWh of clean, quiet power for indoor and nighttime use, as well as enclosed spaces where fuel generators aren’t suitable due to fumes. It keeps communications, medical, and rescue equipment</p>"
+        },
+        {
+          "type": "color_background",
+          "id": "background_color_pc",
+          "label": "PC端背景色",
+          "info": "背景图片优先于背景色显示。"
+        },
+        {
+          "type": "color_background",
+          "id": "background_color_mb",
+          "label": "MB端背景色",
+          "info": "背景图片优先于背景色显示。"
+        },
+        {
+          "type": "image_picker",
+          "id": "background_pc",
+          "label": "PC端背景图片"
+        },
+        {
+          "type": "image_picker",
+          "id": "background_mb",
+          "label": "MB端背景图片"
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "按钮文本（可选）",
+          "default": "button text"
+        },
+        {
+          "type": "url",
+          "id": "button_link",
+          "label": "按钮链接"
+        },
+        {
+          "type": "color",
+          "id": "button_color",
+          "label": "按钮颜色",
+          "default": "#FD5000"
+        },
+        {
+          "type": "header",
+          "content": "颜色配置"
+        },
+        {
+          "type": "color",
+          "id": "heading_color",
+          "label": "Banner 标题颜色",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "description_color",
+          "label": "Banner 描述颜色",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "type": "v5-banner-selling",
+      "name": "产品卖点banner",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "logo",
+          "label": "顶部图片（可选）"
+        },
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "banner标题",
+          "default": "Pair with a Generator to Extend Backup"
+        },
+        {
+          "type": "select",
+          "id": "heading_tag",
+          "label": "标题标签",
+          "options": [
+            {
+              "value": "h2",
+              "label": "H2"
+            },
+            {
+              "value": "h3",
+              "label": "H3"
+            }
+          ],
+          "default": "h2"
+        },
+        {
+          "type": "richtext",
+          "id": "description",
+          "label": "banner描述",
+          "default": "<p>HomePower 3600 Plus delivers 3.6kWh of clean, quiet power for indoor and nighttime use, as well as enclosed spaces where fuel generators aren’t suitable due to fumes. It keeps communications, medical, and rescue equipment</p>"
+        },
+        {
+          "type": "color_background",
+          "id": "background_color_pc",
+          "label": "PC端背景色",
+          "info": "背景图片优先于背景色显示。"
+        },
+        {
+          "type": "color_background",
+          "id": "background_color_mb",
+          "label": "MB端背景色",
+          "info": "背景图片优先于背景色显示。"
+        },
+        {
+          "type": "image_picker",
+          "id": "background_pc",
+          "label": "PC端背景图片"
+        },
+        {
+          "type": "image_picker",
+          "id": "background_mb",
+          "label": "MB端背景图片"
+        },
+        {
+          "type": "image_picker",
+          "id": "image_pc",
+          "label": "右侧PC端图片"
+        },
+        {
+          "type": "image_picker",
+          "id": "image_mb",
+          "label": "右侧MB端图片"
+        },
+        {
+          "type": "richtext",
+          "id": "feature_1_title",
+          "label": "右侧卖点1标题",
+          "info": "使用 /文字/ 或斜体标记高亮文字。",
+          "default": "<p>≈ 30 dB</p>"
+        },
+        {
+          "type": "richtext",
+          "id": "feature_1_description",
+          "label": "右侧卖点1描述",
+          "info": "使用 /文字/ 或斜体标记高亮文字。",
+          "default": "<p>Quiet OperationQuiet Operation</p>"
+        },
+        {
+          "type": "richtext",
+          "id": "feature_2_title",
+          "label": "右侧卖点2标题",
+          "info": "使用 /文字/ 或斜体标记高亮文字。",
+          "default": "<p>≈ 30 dB</p>"
+        },
+        {
+          "type": "richtext",
+          "id": "feature_2_description",
+          "label": "右侧卖点2描述",
+          "info": "使用 /文字/ 或斜体标记高亮文字。",
+          "default": "<p>Quiet OperationQuiet Operation</p>"
+        },
+        {
+          "type": "image_picker",
+          "id": "feature_3_image",
+          "label": "右侧卖点3图片"
+        },
+        {
+          "type": "richtext",
+          "id": "feature_3_title",
+          "label": "右侧卖点3描述",
+          "info": "使用 /文字/ 或斜体标记高亮文字。",
+          "default": "<p>Quiet OperationQuiet Operation</p>"
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "按钮文本（可选）",
+          "default": "button text"
+        },
+        {
+          "type": "url",
+          "id": "button_link",
+          "label": "按钮链接"
+        },
+        {
+          "type": "color",
+          "id": "button_color",
+          "label": "按钮颜色",
+          "default": "#FD5000"
+        },
+        {
+          "type": "header",
+          "content": "颜色配置"
+        },
+        {
+          "type": "color",
+          "id": "heading_color",
+          "label": "Banner 标题颜色",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "description_color",
+          "label": "Banner 描述颜色",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "feature_color",
+          "label": "卖点字体颜色",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "highlight_color",
+          "label": "卖点高亮字体颜色",
+          "default": "#FF5000"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "v5-全屏产品卖点banner",
+      "category": "V5.0",
+      "blocks": [
+        {
+          "type": "v5-product-banner-image"
+        },
+        {
+          "type": "v5-banner-selling"
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

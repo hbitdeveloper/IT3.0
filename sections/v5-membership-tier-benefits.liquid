@@ -1,0 +1,448 @@
+{%- capture style -%}
+  {% render 'spacing-padding', settings: section.settings %}
+{%- endcapture -%}
+
+{%- comment -%} 无障碍文案（读屏器专用）{%- endcomment -%}
+{%- liquid
+  assign tier_blocks = section.blocks | where: 'type', 'tier'
+  assign member_name = customer.first_name | default: section.settings.subtitle_default_name | default: 'Jackery Member'
+  assign progress_label = 'Membership level progress'
+  assign points_unit = 'points'
+  assign loading_text = 'Loading member tier benefits'
+  assign cards_label = section.settings.title | default: 'Member tier benefits'
+-%}
+{%- capture name_placeholder -%}{% raw %}{0}{% endraw %}{%- endcapture -%}
+
+<style>
+  v5-membership-tier-benefits .tier-dot {
+    transition: background-color .3s ease;
+  }
+  v5-membership-tier-benefits .tier-active .tier-dot {
+    background: var(--tier-active-color) !important;
+  }
+  v5-membership-tier-benefits .tier-name-item.tier-active .tier-name,
+  v5-membership-tier-benefits .tier-threshold-item.tier-active {
+    color: var(--tier-active-color) !important;
+  }
+  v5-membership-tier-benefits .tier-card {
+    transition: box-shadow .3s ease, transform .3s ease;
+  }
+  v5-membership-tier-benefits .skeleton {
+    display: block;
+    background: linear-gradient(90deg, #ededed 25%, #f6f6f6 37%, #ededed 63%);
+    background-size: 400% 100%;
+    animation: v5-tier-skeleton 1.4s ease infinite;
+    border-radius: 4px;
+  }
+  @keyframes v5-tier-skeleton {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+  }
+  /* 无障碍：横滑容器为可聚焦的滚动区域，键盘聚焦时给出可见焦点圈（tabindex 由 JS 在真正可滚动时添加） */
+  v5-membership-tier-benefits .js-tier-cards:focus-visible {
+    outline: 2px solid var(--tier-active-color, #F9793F);
+    outline-offset: 4px;
+  }
+  /* 无障碍：尊重系统「减少动态效果」偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    v5-membership-tier-benefits .js-tier-cards {
+      scroll-behavior: auto;
+    }
+    v5-membership-tier-benefits .skeleton {
+      animation: none;
+    }
+    v5-membership-tier-benefits .tier-progress-fill,
+    v5-membership-tier-benefits .tier-card,
+    v5-membership-tier-benefits .tier-dot {
+      transition: none;
+    }
+  }
+  /* 等级权益图片高度：取配置项，按设计稿尺寸换算（MB 750 稿 / PC 1440 稿） */
+  v5-membership-tier-benefits .tier-card-img {
+    height: calc({{ section.settings.member_level_mb_height | default: 1424 }} / 32 * 1rem);
+  }
+  @media (min-width: 1024px) {
+    v5-membership-tier-benefits .tier-card-img {
+      height: calc({{ section.settings.member_level_pc_height | default: 836 }} / 16 * 1rem);
+    }
+  }
+  /* 权益卡片布局：移动端(<640) 左右滑动，>=640 换行平铺居中（原生 CSS，不依赖 Tailwind 按需生成） */
+  v5-membership-tier-benefits .js-tier-cards {
+    display: flex;
+    gap: 1rem;
+    margin-top: 2.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  v5-membership-tier-benefits .js-tier-cards::-webkit-scrollbar {
+    display: none;
+  }
+  v5-membership-tier-benefits .js-tier-cards .tier-card {
+    flex: 0 0 18.4375rem;
+    width: 18.5rem;
+    scroll-snap-align: center;
+  }
+  v5-membership-tier-benefits .js-tier-cards .tier-card:first-of-type {
+    margin-left: 1rem;
+  }
+  v5-membership-tier-benefits .js-tier-cards .tier-card:last-of-type {
+    margin-right: 1rem;
+  }
+  @media (min-width: 640px) {
+    v5-membership-tier-benefits .js-tier-cards {
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      overflow-x: visible;
+      scroll-snap-type: none;
+    }
+    v5-membership-tier-benefits .js-tier-cards .tier-card {
+      flex: 0 0 auto;
+      width: calc((100% - 1.5rem) / 2);
+    }
+  }
+  @media (min-width: 1024px) {
+    v5-membership-tier-benefits .js-tier-cards {
+      gap: 1.5rem;
+    }
+    v5-membership-tier-benefits .js-tier-cards .tier-card {
+      width: calc((100% - 3rem) / 3);
+    }
+    v5-membership-tier-benefits .js-tier-cards .tier-card:first-of-type,
+    v5-membership-tier-benefits .js-tier-cards .tier-card:last-of-type {
+      margin-left: 0;
+      margin-right: 0;
+    }
+  }
+</style>
+
+<v5-membership-tier-benefits
+  class="v5-membership-tier-benefits section-padding block"
+  data-logged-in="{% if customer %}true{% else %}false{% endif %}"
+  data-points-unit="{{ points_unit | escape }}"
+  role="region"
+  {% if section.settings.title != blank %}
+    aria-labelledby="v5-tier-benefits-title-{{ section.id }}"
+  {% else %}
+    aria-label="Member tier benefits"
+  {% endif %}
+  aria-busy="true"
+  {{ section.shopify_attributes }}
+  {% if section.settings.anchor != blank %}
+    anchor-target="{{ section.settings.anchor | escape }}"
+  {% endif %}
+  style="{{ style }}--tier-active-color:{{ section.settings.progress_color | default: '#F9793F' }};--tier-track-color:{{ section.settings.progress_track_color | default: '#B3B3B3' }};--tier-track-opacity:{{ section.settings.progress_track_opacity | default: 60 | divided_by: 100.0 }};background:{{ section.settings.bg_color | default: 'linear-gradient(90deg, #FFF9E6 15%, #FFEDC0 100%)' }}"
+>
+  <div class="w-full lg:w-[82.5rem] mx-auto">
+    {% comment %} 标题 + 问候语 + 等级里程碑 {% endcomment %}
+    <div class="w-full mx-auto lg:max-w-[71.25rem] px-4 lg:px-0">
+      {%- if section.settings.title != blank -%}
+        <h2
+          id="v5-tier-benefits-title-{{ section.id }}"
+          class="text-center font-semibold text-[#242F20] text-[1.75rem] leading-8 lg:text-[3rem] lg:leading-[3.75rem]"
+        >
+          {{ section.settings.title | escape }}
+        </h2>
+      {%- endif -%}
+      {%- if section.settings.subtitle != blank -%}
+        {%- comment -%} 登录后问候语中的会员名由 JS 替换为 pullBalanceAmount 返回的 nickname，数据返回前显示骨架屏 {%- endcomment -%}
+        <p
+          class="js-tier-greeting mt-2 text-center font-medium text-[#242F20] text-sm lg:mt-4 lg:text-xl lg:leading-7"
+          data-greeting-template="{{ section.settings.subtitle | escape }}"
+          data-greeting-default="{{ member_name | escape }}"
+        >
+          {%- if request.design_mode or customer == nil -%}
+            {{ section.settings.subtitle | replace: name_placeholder, member_name | escape }}
+          {%- else -%}
+            <span class="flex w-80 h-5 mx-auto lg:w-1/2 lg:h-7 skeleton" aria-hidden="true"></span>
+          {%- endif -%}
+        </p>
+      {%- endif -%}
+
+      {% comment %} 无障碍：数据加载期间的读屏提示，渲染完成后由 JS 移除 {% endcomment %}
+      <p class="sr-only js-tier-loading-text">{{ loading_text | escape }}</p>
+
+      {%- comment -%} 等级里程碑：徽章/名称/门槛完全来自接口，由 JS 渲染；数据未返回前显示骨架屏 {%- endcomment -%}
+      <div class="tier-progress mt-10 lg:mt-7 js-tier-milestone">
+        {%- if request.design_mode -%}
+          {% comment %} 编辑器：静态预览占位（Level 1~3） {% endcomment %}
+          <div class="flex">
+            {%- for i in (1..3) -%}
+              <div class="flex-1 flex flex-col items-center">
+                <span class="flex w-8 h-8 lg:w-14 lg:h-14" style="background:#d9d9d9" aria-hidden="true"></span>
+                <span class="mt-2 lg:mt-2.5 text-center font-semibold text-base leading-6 lg:text-xl lg:leading-7" style="color:#2D2B28">Level {{ i }}</span>
+              </div>
+            {%- endfor -%}
+          </div>
+          <div class="relative mt-2 lg:mt-3 h-4">
+            <div class="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full" style="background:var(--tier-track-color);opacity:var(--tier-track-opacity)" aria-hidden="true"></div>
+            <div
+              class="tier-progress-fill absolute left-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full transition-all duration-300"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="{{ section.settings.progress_percent | default: 25 }}"
+              aria-label="{{ progress_label | escape }}"
+              style="width:{{ section.settings.progress_percent | default: 25 }}%;background:var(--tier-active-color)"
+            ></div>
+            <div class="relative flex items-center h-full" aria-hidden="true">
+              {%- for i in (1..3) -%}
+                <div class="flex-1 flex justify-center">
+                  <span class="tier-dot block w-2 h-2 rounded-full"
+                    {% if forloop.index == 3 %}
+                      style="background:#B88716"
+                    {% else %}
+                      style="background:#2D2B28"
+                    {% endif %}
+                  ></span>
+                </div>
+              {%- endfor -%}
+            </div>
+          </div>
+          <div class="flex mt-1 lg:mt-2">
+            {%- for i in (1..3) -%}
+              <div class="flex-1 text-center text-xs leading-5 lg:text-sm" style="color:#2D2B28">0</div>
+            {%- endfor -%}
+          </div>
+        {%- else -%}
+          {% comment %} 前台骨架屏：接口数据返回前占位（最多3个等级），加载中，对读屏器隐藏 {% endcomment %}
+          <div class="flex" aria-hidden="true">
+            {%- for i in (1..3) -%}
+              <div class="flex-1 flex flex-col items-center gap-y-2">
+                <span class="skeleton w-8 h-8 lg:w-14 lg:h-14"></span>
+                <span class="skeleton w-20 h-5 lg:h-7"></span>
+              </div>
+            {%- endfor -%}
+          </div>
+          <div class="relative mt-2 lg:mt-3 h-4">
+            <div class="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full" style="background:var(--tier-track-color);opacity:var(--tier-track-opacity)" aria-hidden="true"></div>
+            <div
+              class="tier-progress-fill absolute left-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full transition-all duration-300"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              aria-label="{{ progress_label | escape }}"
+              style="width:0;background:var(--tier-active-color)"
+            ></div>
+            <div class="relative flex items-center h-full" aria-hidden="true">
+              {%- for i in (1..3) -%}
+                <div class="flex-1 flex justify-center">
+                  <span class="tier-dot block w-2 h-2 rounded-full" 
+                    {% if forloop.index == 3 %}
+                      style="background:#B88716"
+                    {% else %}
+                      style="background:#2D2B28"
+                    {% endif %}
+                  ></span>
+                </div>
+              {%- endfor -%}
+            </div>
+          </div>
+          <div class="flex mt-1 lg:mt-2" aria-hidden="true">
+            {%- for i in (1..3) -%}
+              <div class="flex-1 flex justify-center"><span class="skeleton w-12 h-4"></span></div>
+            {%- endfor -%}
+          </div>
+        {%- endif -%}
+      </div>
+    </div>
+
+    {% comment %} 等级权益卡片：数量/顺序由接口等级决定（最多3个），图片来自组件配置（PC/MB × 激活前/后） {% endcomment %}
+    {% comment %} 无障碍：横滑容器为可滚动区域，role/roledescription 便于识别，tabindex 由 JS 在真正可滚动时添加 {% endcomment %}
+    <div class="js-tier-cards" role="region" aria-roledescription="carousel" aria-label="{{ cards_label | escape }}">
+      {%- if request.design_mode -%}
+        {%- for block in tier_blocks -%}
+          <div class="tier-card flex flex-col bg-white overflow-hidden" role="group" aria-label="{{ 'Level ' | append: forloop.index | escape }}">
+            {%- assign design_img = block.settings.card_image_pc_before | default: block.settings.card_image_mb_before -%}
+            {%- if design_img != blank -%}
+              <img
+                class="tier-card-img w-full object-cover"
+                src="{{ design_img | image_url: width: 424 }}"
+                alt=""
+                width="424"
+                height="836"
+                loading="lazy"
+              >
+            {%- else -%}
+              <div class="w-full">{{ 'image' | placeholder_svg_tag: 'placeholder-svg w-full h-auto' }}</div>
+            {%- endif -%}
+          </div>
+        {%- endfor -%}
+      {%- else -%}
+        {%- for i in (1..3) -%}
+          <div class="tier-card flex flex-col bg-white overflow-hidden">
+            <span class="skeleton tier-card-img w-full" aria-hidden="true"></span>
+          </div>
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+
+    {% comment %} 权益图片配置：按配置块顺序对应接口返回的等级（每项含 PC/MB × 激活前/后 4 张），供 JS 渲染 {% endcomment %}
+    {%- capture card_config -%}
+      [
+        {%- for block in tier_blocks -%}
+          {%- assign pc_before = '' -%}
+          {%- assign pc_after = '' -%}
+          {%- assign mb_before = '' -%}
+          {%- assign mb_after = '' -%}
+          {%- if block.settings.card_image_pc_before != blank -%}{%- assign pc_before = block.settings.card_image_pc_before | image_url: width: 424 -%}{%- endif -%}
+          {%- if block.settings.card_image_pc_after != blank -%}{%- assign pc_after = block.settings.card_image_pc_after | image_url: width: 424 -%}{%- endif -%}
+          {%- if block.settings.card_image_mb_before != blank -%}{%- assign mb_before = block.settings.card_image_mb_before | image_url: width: 590 -%}{%- endif -%}
+          {%- if block.settings.card_image_mb_after != blank -%}{%- assign mb_after = block.settings.card_image_mb_after | image_url: width: 590 -%}{%- endif -%}
+          {"pcBefore":{{ pc_before | json }},"pcAfter":{{ pc_after | json }},"mbBefore":{{ mb_before | json }},"mbAfter":{{ mb_after | json }},"alt":{{ block.settings.card_image_alt | json }}}{%- unless forloop.last -%},{%- endunless -%}
+        {%- endfor -%}
+      ]
+    {%- endcapture -%}
+    <script type="application/json" class="js-tier-card-config">{{ card_config }}</script>
+
+    {% comment %} 未配置权益图片时的占位 SVG（供 JS 渲染卡片使用）；纯装饰，对读屏器隐藏 {% endcomment %}
+    <template class="js-tier-card-placeholder"><div aria-hidden="true">{{ 'image' | placeholder_svg_tag: 'placeholder-svg w-full h-auto' }}</div></template>
+  </div>
+</v5-membership-tier-benefits>
+
+<script src="{{ 'section-v5-membership-tier-benefits.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+
+{% schema %}
+{
+  "name": "V5-会员-等级权益",
+  "tag": "section",
+  "class": "v5-membership-tier-benefits-section",
+  "limit": 1,
+  "settings": [
+    { "type": "header", "content": "基础配置" },
+    { "type": "text", "id": "anchor", "label": "锚点定位ID(确保唯一性,禁止空格和-符号)" },
+    { "type": "color_background", "id": "bg_color", "label": "版块背景色", "default": "linear-gradient(90deg, #FFF9E6 15%, #FFEDC0 100%)" },
+    { "type": "text", "id": "title", "label": "标题", "default": "Member Exclusive Benefits" },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "问候语",
+      "default": "Hi {0}, Welcome to the Jackery Membership Program",
+      "info": "{0}是会员名占位符"
+    },
+    { "type": "text", "id": "subtitle_default_name", "label": "默认会员名", "default": "Jackery Member", "info": "未登录或未取到会员名时展示" },
+
+    { "type": "header", "content": "等级进度条配置" },
+    { "type": "color", "id": "progress_color", "label": "进度条颜色", "default": "#F9793F" },
+    { "type": "color", "id": "progress_track_color", "label": "进度条底色", "default": "#B3B3B3" },
+    { "type": "range", "id": "progress_track_opacity", "min": 0, "max": 100, "step": 5, "unit": "%", "label": "进度条底色透明度", "default": 60 },
+    { "type": "range", "id": "progress_percent", "min": 0, "max": 100, "step": 1, "unit": "%", "label": "编辑器预览进度(仅主题编辑器生效)", "default": 25 },
+
+    { "type": "header", "content": "等级权益图片高度配置" },
+    { "type": "number", "id": "member_level_pc_height", "label": "PC端，图片高度", "default": 836 },
+    { "type": "number", "id": "member_level_mb_height", "label": "MB端，图片高度", "default": 1424, "info": "设计稿尺寸按750计算" },
+
+    { "type": "header", "content": "PC边距", "visible_if": "{{ settings.customize_vcomponents == true }}" },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "上边距",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "下边距",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_left",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "左边距",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding_right",
+      "visible_if": "{{ settings.customize_vcomponents == true }}",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "右边距",
+      "default": 0
+    },
+
+    { "type": "header", "content": "MB边距", "visible_if": "{{ settings.customize_vcomponents == true }}" },
+    {
+      "type": "select",
+      "id": "mb_padding_type",
+      "options": [
+        { "value": "default", "label": "默认" },
+        { "value": "custom", "label": "自定义" }
+      ],
+      "default": "default",
+      "label": "MB边距",
+      "visible_if": "{{ settings.customize_vcomponents == true }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mb",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "上边距",
+      "default": 64,
+      "visible_if": "{{ settings.customize_vcomponents == true and section.settings.mb_padding_type == 'custom' }}"
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mb",
+      "min": 0,
+      "max": 200,
+      "step": 2,
+      "unit": "px",
+      "label": "下边距",
+      "default": 64,
+      "visible_if": "{{ settings.customize_vcomponents == true and section.settings.mb_padding_type == 'custom' }}"
+    }
+  ],
+  "max_blocks": 3,
+  "blocks": [
+    {
+      "type": "tier",
+      "name": "会员等级",
+      "settings": [
+        { "type": "paragraph", "content": "等级徽章、等级名称、等级门槛均来自会员等级接口，无需在此配置。下方仅配置该等级的权益图片，按配置块顺序对应接口返回的等级（最多 3 个）。" },
+        { "type": "header", "content": "权益卡片图片（按 PC/MB × 激活前/后）" },
+        { "type": "image_picker", "id": "card_image_pc_before", "label": "PC端-激活前卡片图片" },
+        { "type": "image_picker", "id": "card_image_pc_after", "label": "PC端-激活后卡片图片" },
+        { "type": "image_picker", "id": "card_image_mb_before", "label": "MB端-激活前卡片图片" },
+        { "type": "image_picker", "id": "card_image_mb_after", "label": "MB端-激活后卡片图片" },
+        { "type": "text", "id": "card_image_alt", "label": "权益图片替代文本(无障碍)", "info": "用于描述该等级的权益内容；留空时回退为接口返回的等级名称" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "V5-会员-等级权益",
+      "category": "V5",
+      "blocks": [
+        { "type": "tier" },
+        { "type": "tier" },
+        { "type": "tier" }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -21,22 +21,22 @@
 </style>
 <link rel="preload" as="image" href="{{ subscript.settings.pc_image | image_url }}">
 <link rel="preload" as="image" href="{{ subscript.settings.mb_image | image_url }}">
-<img src="{{ subscript.settings.pc_image | image_url }}" style="display:none;" width="1" height="1" alt="预加载PC图">
-<img src="{{ subscript.settings.mb_image | image_url }}" style="display:none;" width="1" height="1" alt="预加载移动图">
+<img src="{{ subscript.settings.pc_image | image_url }}" style="display:none;" width="1" height="1" alt="">
+<img src="{{ subscript.settings.mb_image | image_url }}" style="display:none;" width="1" height="1" alt="">
 
 <div class="index-subscipt-banner">
   <div class="banner-big-box {{subscript.settings.pc_position}}" data-direction="{{subscript.settings.pc_position}}">
     {% comment %} 订阅部分 {% endcomment %}
       <div class="banner-subscride-box">
-        <div class="title">{{ subscript.settings.subcribe_title }}</div>
+        <div class="title" role="heading" aria-level="3">{{ subscript.settings.subcribe_title }}</div>
         <div class="sub-title">{{ subscript.settings.subcribe_sub_title }}</div>
         <div class="subscribe-main">
           <jky-form
-            onsubmitcall="(e)=>toSubGA(e)"
+            onsubmitcall="(e)=>toInSubGA(e)"
             jky-form-id="footer-email-subscribe"
             class="subscribe-email footer-subscribe-box"
           >
-            <form data-action="/osconsumerapi/v1/notice/subscribe">
+            <form data-action="/osconsumerapi/v1/notice/subscribe" aria-label="{{ subscript.settings.subcribe_title | strip_html }}">
               <div class="form-container newbee-form newbee-form_{{section.id}}">
                 {% comment %} 邮箱 {% endcomment %}
                 <div class="form-row flex  full">
@@ -46,6 +46,8 @@
                       id="email"
                       name="email"
                       placeholder="{{'newsletter.email_placeholder' | t}}"
+                      aria-label="{{'newsletter.email_placeholder' | t}}"
+                      aria-required="true"
                       data-error="{{'newsletter.email_empty_info' | t}}"
                       data-value="email"
                       data-reg="email"
@@ -63,7 +65,8 @@
                     class="form-item"
                     data-field="phone_input"
                   >
-                    {% render "jky-formField-phoneSelect", id: section.id, required: true, error_text: newsletter.phone_error_info, value: 'phone' %}
+                    {%- assign render_error_text = 'newsletter.phone_error_info' | t -%}
+                    {% render "jky-formField-phoneSelect", id: section.id, required: true, error_text: render_error_text, value: 'phone' %}
                   </div>
                 </div>
                 {% comment %} 隐私协议 {% endcomment %}
@@ -154,7 +157,7 @@
   </div>
 </div>
 
-<script defer>
+<script type="module">
   (function () {
     function onReady(fn) {
       if (document.readyState === 'loading') {
@@ -185,7 +188,7 @@
       ensureLoadingStyle(loadingBtn);
     });
   })();
-  function toSubGA(data) {
+  function toInSubGA(data) {
     if (data.response && data.response.code === 200) {
       const btnEl = document.querySelector('.index-subscipt-banner .newbee-form_submit button');
       const msg = (btnEl && btnEl.getAttribute('data-success')) || data.response.message;
@@ -200,16 +203,5 @@
       gaPushDataLayer('home_page_banner4.0', params);
     }
   }
+  window.toInSubGA = toInSubGA;
 </script>
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: '{% render "jky-formField-phoneSelect", id: section.id, required: true, error_text:
-    {{''newsletter.phone_error_info'' | t}}, value: ''phone'' %}'
-  to: '{% render "jky-formField-phoneSelect", id: section.id, required: true, error_text:
-    newsletter.phone_error_info, value: ''phone'' %}'
-  position: 2735..2864
-{% endcomment %}

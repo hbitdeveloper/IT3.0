@@ -1,1 +1,33 @@
-!function(){function e(e){if(!e||"true"===e.dataset.initialized)return;e.dataset.initialized="true";const t=e.getAttribute("data-default-search-base-url")||"",n=e.querySelector(".js-support-banner-input"),o=e.querySelectorAll(".js-support-banner-search");o.length>0&&o.forEach((e=>{e.addEventListener("click",(function(){const e=n&&n.value||"";window.location.href=t+"/search?q="+encodeURIComponent(e)+"&options%5Bprefix%5D=last&type=support&page=1"}))}))}function t(){document.querySelectorAll(".v5-support-index-banner").forEach(e)}"loading"===document.readyState?document.addEventListener("DOMContentLoaded",t):t()}();
+
+(function () {
+    function initSupportSearchBanner(root) {
+        if (!root || root.dataset.initialized === 'true') {
+            return;
+        }
+
+        root.dataset.initialized = 'true';
+
+        const searchBaseUrl = root.getAttribute('data-default-search-base-url') || '';
+        const input = root.querySelector('.js-support-banner-input');
+        const buttons = root.querySelectorAll('.js-support-banner-search');
+
+        if (buttons.length > 0) {
+            buttons.forEach(button => {
+                button.addEventListener('click', function () {
+                    const keyword = input ? input.value || '' : '';
+                    window.location.href = searchBaseUrl + '/search?q=' + encodeURIComponent(keyword) + '&options%5Bprefix%5D=last&type=support&page=1';
+                });
+            })
+        }
+    }
+
+    function initAll() {
+        document.querySelectorAll('.v5-support-index-banner').forEach(initSupportSearchBanner);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
+    }
+})();

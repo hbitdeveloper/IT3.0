@@ -94,6 +94,31 @@
                           </div>
 
                           <div class="cart-item__quantity" headers="CartDrawer-ColumnQuantity">
+                            {%- liquid
+                              # 与购物车页(main-cart-items)、PDP(v5-app-pdp-quantity) 口径一致：
+                              # 数量上限取「购买上限 / 可售库存」的较小值，交给 quantity-input
+                              # 自动禁用加号并把输入值收敛到上限内
+                              assign item_quantity_max = item.variant.quantity_rule.max
+                              assign item_quantity_step = item.variant.quantity_rule.increment | default: 1
+                              assign item_check_inventory = true
+
+                              if item.variant.inventory_management != 'shopify' or item.variant.inventory_policy == 'continue'
+                                assign item_check_inventory = false
+                              endif
+
+                              if item_check_inventory and item.variant.inventory_quantity != null
+                                if item_quantity_max != null
+                                  assign item_quantity_max = item_quantity_max | at_most: item.variant.inventory_quantity
+                                else
+                                  assign item_quantity_max = item.variant.inventory_quantity
+                                endif
+                              elsif item_quantity_max == null
+                                assign item_quantity_max = 1000000
+                              endif
+
+                              # 已在购物车中的数量不应被上限收窄，否则用户一输入就会被清零
+                              assign item_quantity_max = item_quantity_max | at_least: item.quantity
+                            -%}
                             <div class="cart-item__quantity-wrapper">
                               <quantity-input class="quantity">
                                 <button class="quantity__button no-js-hidden" name="minus" type="button">
@@ -105,11 +130,15 @@
                                   name="updates[]"
                                   value="{{ item.quantity }}"
                                   min="0"
+                                  data-min="0"
+                                  max="{{ item_quantity_max }}"
+                                  data-max="{{ item_quantity_max }}"
+                                  step="{{ item_quantity_step }}"
                                   aria-label="{{ 'products.product.quantity.input_label' | t: product: item.product.title | escape }}"
                                   id="Drawer-quantity-{{ item.index | plus: 1 }}"
                                   data-index="{{ item.index | plus: 1 }}"
                                 >
-                                <button class="quantity__button no-js-hidden" name="plus" type="button">
+                                <button class="quantity__button no-js-hidden" name="plus" type="button"{% if item.quantity >= item_quantity_max %} disabled{% endif %}>
                                   <span class="visually-hidden">{{ 'products.product.quantity.increase' | t: product: item.product.title | escape }}</span>
                                   {% render 'icon-plus' %}
                                 </button>
@@ -222,7 +251,7 @@
   </div>
 </cart-drawer>
 
-<script defer>
+<script type="module">
   document.addEventListener('DOMContentLoaded', function() {
     function isIE() {
       const ua = window.navigator.userAgent;

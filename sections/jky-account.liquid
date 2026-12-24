@@ -1,0 +1,630 @@
+{%- comment -%}
+  账号 modal 组件（jky-account）
+
+  外部 DOM 触发打开（无需写在组件内部）：
+    1. 声明式：在任意元素上加 on:click 属性
+       <button type="button" on:click="#jky-account/open?content=login">登录</button>
+       <button type="button" on:click="#jky-account/open?content=register">注册</button>
+       <button type="button" on:click="#jky-account/close">关闭</button>
+    2. 命令式：document.querySelector('jky-account').open('register')
+
+  登录/注册接口要带的业务参数（register_act / tag / return_url / act_params）由调用方给出，不在主题里配置：
+    - 命令式：.open({ content: 'register', register_act: 'MB-Register', tag: 'vip',
+                     act_params: { join_token: 'xxx' } })
+    - 声明式：写在触发元素上，组件自动按同名采集
+      <button type="button" on:click="#jky-account/open?content=register"
+              data-register-act="MB-Register" data-tag="vip">注册</button>
+  act_params 是对象：命令式直接传对象；声明式的 data-* 只能放字符串，需写成 JSON，
+  例如 data-act-params='{"join_token":"xxx"}'，组件会解析成对象再随接口提交。
+  return_url 未传时默认当前页面路径。
+{%- endcomment -%}
+
+{%- if settings.use_new_account == true -%}
+    <script src="{{ 'jky-account.js' | asset_url }}" type="module" fetchpriority="low"></script>
+    <link rel="stylesheet" href="{{ 'jky-account.css' | asset_url }}" media="print" onload="this.media='all'">
+    <noscript>{{ 'jky-account.css' | asset_url | stylesheet_tag }}</noscript>
+
+    {%- comment -%}
+        全局账号配置：section.settings 序列化给内联表单（v5-login）使用。
+        jky-account.js 读取后按 data-jky-config 标记填充文案与默认值，modal 本身仍由 Liquid 直出。
+        放在组件外、只用 data-* 标记，避免与内联骨架产生重复 id；
+        两个 block 的文案已由下方各自的 JSON script 输出给登录态模块，这里不重复序列化。
+    {%- endcomment -%}
+    <script type="application/json" data-jky-account-config>
+        {
+            "default_content": {{ section.settings.default_content | json }},
+            "login_heading": {{ section.settings.login_heading | json }},
+            "password_login_txt": {{ section.settings.password_login_txt | json }},
+            "log_in": {{ section.settings.log_in | json }},
+            "forgot_password": {{ section.settings.forgot_password | json }},
+            "or_text": {{ section.settings.or_text | json }},
+            "sign_in_heading": {{ section.settings.sign_in_heading | json }},
+            "privacy_policy": {{ section.settings.privacy_policy | json }},
+            "subscribe_actived": {{ section.settings.subscribe_actived | json }},
+            "sign_btn": {{ section.settings.sign_btn | json }},
+            "already_signed": {{ section.settings.already_signed | json }},
+            "login_here_txt": {{ section.settings.login_here_txt | json }},
+            "password_reset_heading": {{ section.settings.password_reset_heading | json }},
+            "rest_verify_btn": {{ section.settings.rest_verify_btn | json }},
+            "password_change_heading": {{ section.settings.password_change_heading | json }},
+            "password_label": {{ section.settings.password_label | json }},
+            "new_password_label": {{ section.settings.new_password_label | json }},
+            "password_change_btn": {{ section.settings.password_change_btn | json }},
+            "obtain_code": {{ section.settings.obtain_code | json }},
+            "code_label": {{ section.settings.code_label | json }},
+            "privacy_default_checked": {{ section.settings.privacy_default_checked | json }},
+            "subscribe_default_checked": {{ section.settings.subscribe_default_checked | json }},
+            "social_facebook_enabled": {{ section.settings.social_facebook_enabled | json }},
+            "social_twitter_enabled": {{ section.settings.social_twitter_enabled | json }},
+            "social_google_enabled": {{ section.settings.social_google_enabled | json }},
+            "social_apple_enabled": {{ section.settings.social_apple_enabled | json }},
+            "social_line_enabled": {{ section.settings.social_line_enabled | json }},
+            "social_amazon_enabled": {{ section.settings.social_amazon_enabled | json }},
+            "fieldRules": {
+                "email": {
+                    "required": {{ section.settings.error_email_required | json }},
+                    "email": {{ section.settings.error_email_format | json }}
+                },
+                "code": {
+                    "required": {{ section.settings.error_code_required | json }}
+                },
+                "password": {
+                    "required": {{ section.settings.error_password_required | json }},
+                    "format": {{ section.settings.error_password_format | json }}
+                },
+                "currentPassword": {
+                    "required": {{ section.settings.error_current_password_required | json }},
+                    "format": {{ section.settings.error_password_format | json }}
+                },
+                "newPassword": {
+                    "required": {{ section.settings.error_new_password_required | json }},
+                    "format": {{ section.settings.error_password_format | json }}
+                },
+                "agreement": {
+                    "required": {{ section.settings.error_agreement_required | json }}
+                },
+                "loginErrors": {
+                    "userNotRegistered": {{ section.settings.error_email_not_registered | json }}
+                },
+                "resetErrors": {
+                    "passwordMismatch": {{ section.settings.error_password_mismatch | json }}
+                }
+            }
+        }
+    </script>
+
+    <jky-account
+        id="jky-account"
+        class="jky-account relative z-100"
+        data-section-id="{{ section.id }}"
+        data-default-content="{{ section.settings.default_content }}"
+    >
+        {% render 'jky-account-content' %}
+
+        {%- assign need_logined_css = false -%}
+        {%- for block in section.blocks -%}
+            {%- if block.type == 'logined_coupon_text' -%}
+                {%- assign need_logined_css = true -%}
+                <script id="jky-account-coupon-text-json" type="application/json">
+                    {
+                        "title": {{ block.settings.title | json }},
+                        "count": {{ block.settings.count | json }},
+                        "code": {{ block.settings.code_label | json }},
+                        "expiry": {{ block.settings.expiry_label | json }},
+                        "rules": {{ block.settings.rules_label | json }},
+                        "more": {{ block.settings.more | json }},
+                        "ok": {{ block.settings.ok | json }},
+                        "note": [
+                            {{ block.settings.note_1 | json }},
+                            {{ block.settings.note_2 | json }}
+                        ],
+                        "close": {{ block.settings.close | json }},
+                        "copyLabel": {{ block.settings.copy_label | json }},
+                        "copySuccess": {{ block.settings.copy_success | json }}
+                    }
+                </script>
+                <script src="{{ 'jky-account-logined.js' | asset_url }}" type="module" fetchpriority="low"></script>
+            {%- endif -%}
+
+            {%- if block.type == 'social_bind_text' -%}
+                {%- assign need_logined_css = true -%}
+                <script id="jky-account-social-bind-text-json" type="application/json">
+                    {
+                        "notice": {{ block.settings.notice | json }},
+                        "title": {{ block.settings.title | json }},
+                        "desc": {{ block.settings.desc | json }},
+                        "email": {{ block.settings.email_placeholder | json }},
+                        "code": {{ block.settings.code_placeholder | json }},
+                        "obtain": {{ block.settings.obtain | json }},
+                        "terms": {{ block.settings.terms | json }},
+                        "subscribe": {{ block.settings.subscribe | json }},
+                        "submit": {{ block.settings.submit | json }},
+                        "close": {{ block.settings.close | json }},
+                        "requestError": {{ block.settings.error_request | json }},
+                        "errors": {
+                            "emailRequired": {{ block.settings.error_email_required | json }},
+                            "emailInvalid": {{ block.settings.error_email_invalid | json }},
+                            "codeRequired": {{ block.settings.error_code_required | json }},
+                            "agreementRequired": {{ block.settings.error_agreement_required | json }}
+                        }
+                    }
+                </script>
+                <script src="{{ 'jky-social-logined.js' | asset_url }}" type="module" fetchpriority="low"></script>
+            {%- endif -%}
+        {%- endfor -%}
+        {%- if need_logined_css == true -%}
+            <link rel="stylesheet" href="{{ 'jky-account-logined.css' | asset_url }}">
+        {%- endif -%}
+    </jky-account>
+{%- endif -%}
+
+{% schema %}
+{
+    "name": "V5用户登录注册",
+    "enabled_on": {
+        "groups": ["aside"]
+    },
+    "settings": [
+        {
+            "type": "select",
+            "id": "default_content",
+            "label": "默认显示的内容",
+            "options": [
+                { "value": "login", "label": "登录" },
+                { "value": "register", "label": "注册" }
+            ],
+            "default": "login"
+        },
+        { "type": "header", "content": "用户登录内容" },
+        {
+            "type": "text",
+            "id": "login_heading",
+            "label": "用户登录标题",
+            "default": "Login to Jackery"
+        },
+        {
+            "type": "text",
+            "id": "password_login_txt",
+            "label": "密码登录Label",
+            "default": "Login with Password"
+        },
+        {
+            "type": "text",
+            "id": "log_in",
+            "label": "登录按钮",
+            "default": "log in"
+        },
+        {
+            "type": "text",
+            "id": "forgot_password",
+            "label": "忘记密码按钮",
+            "default": "Forgot Password?"
+        },
+        {
+            "type": "text",
+            "id": "or_text",
+            "label": "或",
+            "default": "or"
+        },
+        {
+            "type": "header",
+            "content": "三方登录渠道",
+            "info": "关闭后该渠道将不显示"
+        },
+        {
+            "type": "checkbox",
+            "id": "social_facebook_enabled",
+            "label": "启用 Facebook 登录",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "social_twitter_enabled",
+            "label": "启用 X（Twitter）登录",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "social_google_enabled",
+            "label": "启用 Google 登录",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "social_apple_enabled",
+            "label": "启用 Apple 登录",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "social_line_enabled",
+            "label": "启用 LINE 登录",
+            "default": false
+        },
+        {
+            "type": "checkbox",
+            "id": "social_amazon_enabled",
+            "label": "启用 Amazon 登录",
+            "default": false
+        },
+        { "type": "header", "content": "用户注册内容" },
+        {
+            "type": "checkbox",
+            "id": "privacy_default_checked",
+            "label": "是否默认勾选隐私协议",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "subscribe_default_checked",
+            "label": "是否默认勾选同意订阅",
+            "default": true
+        },
+        {
+            "type": "textarea",
+            "id": "sign_in_heading",
+            "label": "用户注册标题",
+            "default": "Sign Up for Exclusive Offers\nUp to $20 or Get 15% Off"
+        },
+        {
+            "type": "image_picker",
+            "id": "sign_in_background",
+            "label": "用户注册福利背景"
+        },
+        {
+            "type": "color",
+            "id": "sign_heading_color",
+            "label": "用户注册福利标题颜色",
+            "default": "#242F40"
+        },
+        {
+            "type": "richtext",
+            "id": "privacy_policy",
+            "label": "隐私协议",
+            "default": "<p>I agree to Jackery's Privacy Policy and Terms of Service.</p>"
+        },
+        {
+            "type": "richtext",
+            "id": "subscribe_actived",
+            "label": "接受订阅",
+            "default": "<p>I agree to receive Jackery's latest news, promotion and product information.</p>"
+        },
+        {
+            "type": "text",
+            "id": "sign_btn",
+            "default": "sign up",
+            "label": "注册按钮Label"
+        },
+        {
+            "type": "text",
+            "id": "already_signed",
+            "label": "已经是注册用户文案",
+            "default": "Already signed up?"
+        },
+        {
+            "type": "text",
+            "id": "login_here_txt",
+            "label": "点击登录按钮文案",
+            "default": "Log in here"
+        },
+        { "type": "header", "content": "重置密码内容" },
+        {
+            "type": "text",
+            "id": "password_reset_heading",
+            "label": "重置密码Heading",
+            "default": "Verify your identity"
+        },
+        {
+            "type": "text",
+            "id": "rest_verify_btn",
+            "label": "重置密验证按钮",
+            "default": "Next"
+        },
+        {
+            "type": "text",
+            "id": "password_change_heading",
+            "label": "更改密码Heading",
+            "default": "Change your password"
+        },
+        {
+            "type": "text",
+            "id": "password_label",
+            "label": "密码",
+            "default": "Password *"
+        },
+        {
+            "type": "text",
+            "id": "new_password_label",
+            "label": "新密码（确认密码）",
+            "default": "New password *"
+        },
+        {
+            "type": "text",
+            "id": "password_change_btn",
+            "label": "更改密码提交按钮",
+            "default": "Submit"
+        },
+        { "type": "header", "content": "多语言文案" },
+        {
+            "type": "text",
+            "id": "obtain_code",
+            "label": "获取验证码",
+            "default": "Obtain your verification code"
+        },
+        {
+            "type": "text",
+            "id": "code_label",
+            "label": "验证码Label",
+            "default": "Code*"
+        },
+        { "type": "header", "content": "表单校验信息" },
+        {
+            "type": "text",
+            "id": "error_email_required",
+            "label": "邮箱未填写提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter your email address."
+        },
+        {
+            "type": "text",
+            "id": "error_email_format",
+            "label": "邮箱格式错误提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter a valid email address."
+        },
+        {
+            "type": "text",
+            "id": "error_email_not_registered",
+            "label": "邮箱未注册提示（验证码登录 10200）",
+            "info": "被 $$ 包裹的内容是注册跳转文案，会渲染成带下划线的可点击文字，点击后切换到注册内容并带上已填邮箱，例如：Email not Registered. $$Please Create Account.$$；请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Email not Registered. $$Please Create Account.$$"
+        },
+        {
+            "type": "text",
+            "id": "error_code_required",
+            "label": "验证码未填写提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter the verification code."
+        },
+        {
+            "type": "text",
+            "id": "error_password_required",
+            "label": "密码未填写提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter your password."
+        },
+        {
+            "type": "text",
+            "id": "error_password_format",
+            "label": "密码格式错误提示",
+            "info": "密码要求 6-16 位且同时包含字母和数字；请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Your password requires 6-16 digits, and must contain letters and numbers."
+        },
+        {
+            "type": "text",
+            "id": "error_password_mismatch",
+            "label": "两次密码不一致提示",
+            "info": "修改密码时两次输入不一致的提示，回显在新密码框下方；请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Passwords do not match."
+        },
+        {
+            "type": "text",
+            "id": "error_current_password_required",
+            "label": "当前密码未填写提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter your current password."
+        },
+        {
+            "type": "text",
+            "id": "error_new_password_required",
+            "label": "新密码未填写提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please enter your new password."
+        },
+        {
+            "type": "text",
+            "id": "error_agreement_required",
+            "label": "协议未勾选提示",
+            "info": "请勿输入半角双引号 \" 与反斜杠 \\，会导致表单校验整体失效",
+            "default": "Please agree to the Terms of Use and Privacy Policy."
+        }
+    ],
+    "blocks": [
+        {
+            "type": "logined_coupon_text",
+            "name": "新用户弹窗文案",
+            "limit": 1,
+            "settings": [
+                {
+                    "type": "paragraph",
+                    "content": "登录后注册成功时的优惠券弹窗文案。移除这个 block 后弹窗改用 JS 内置的默认文案。"
+                },
+                {
+                    "type": "text",
+                    "id": "title",
+                    "label": "弹窗标题",
+                    "default": "Hey New Jackery Member"
+                },
+                {
+                    "type": "text",
+                    "id": "count",
+                    "label": "券数量文案",
+                    "info": "用 {count} 表示券的数量，例如 Your Coupons ({count})",
+                    "default": "Your Coupons ({count})"
+                },
+                {
+                    "type": "text",
+                    "id": "code_label",
+                    "label": "券码前缀",
+                    "default": "Code:"
+                },
+                {
+                    "type": "text",
+                    "id": "expiry_label",
+                    "label": "有效期前缀",
+                    "default": "有効期限:"
+                },
+                {
+                    "type": "text",
+                    "id": "rules_label",
+                    "label": "使用规则前缀",
+                    "default": "Rules:"
+                },
+                {
+                    "type": "text",
+                    "id": "more",
+                    "label": "规则展开按钮",
+                    "default": "More"
+                },
+                {
+                    "type": "text",
+                    "id": "ok",
+                    "label": "确认按钮",
+                    "default": "OK"
+                },
+                {
+                    "type": "text",
+                    "id": "note_1",
+                    "label": "说明第 1 条",
+                    "default": "1. Your initial password, and your coupon, have been sent to you by email."
+                },
+                {
+                    "type": "text",
+                    "id": "note_2",
+                    "label": "说明第 2 条",
+                    "default": "2. Verify your email for account security and to receive future AnkerCredits"
+                },
+                {
+                    "type": "text",
+                    "id": "close",
+                    "label": "关闭按钮（无障碍朗读）",
+                    "default": "Close"
+                },
+                {
+                    "type": "text",
+                    "id": "copy_label",
+                    "label": "Copy button label",
+                    "default": "Copy coupon code"
+                },
+                {
+                    "type": "text",
+                    "id": "copy_success",
+                    "label": "Copy success message",
+                    "default": "Coupon code copied."
+                }
+            ]
+        },
+        {
+            "type": "social_bind_text",
+            "name": "三方登录绑定邮箱文案",
+            "limit": 1,
+            "settings": [
+                {
+                    "type": "paragraph",
+                    "content": "三方登录没拿到邮箱时的「绑定邮箱」弹窗文案"
+                },
+                {
+                    "type": "text",
+                    "id": "notice",
+                    "label": "渠道未返回邮箱提示",
+                    "info": "用 {channel} 表示三方渠道名，例如 {channel} didn't share an email address with us.",
+                    "default": "{channel} didn't share an email address with us."
+                },
+                {
+                    "type": "text",
+                    "id": "title",
+                    "label": "弹窗标题",
+                    "default": "Add your email"
+                },
+                {
+                    "type": "text",
+                    "id": "desc",
+                    "label": "说明文案",
+                    "default": "Enter your email and verify it to finish signing in."
+                },
+                {
+                    "type": "text",
+                    "id": "email_placeholder",
+                    "label": "邮箱输入框占位符",
+                    "default": "Email address*"
+                },
+                {
+                    "type": "text",
+                    "id": "code_placeholder",
+                    "label": "验证码输入框占位符",
+                    "default": "Code*"
+                },
+                {
+                    "type": "text",
+                    "id": "obtain",
+                    "label": "获取验证码按钮",
+                    "default": "Obtain your verification code"
+                },
+                {
+                    "type": "richtext",
+                    "id": "terms",
+                    "label": "协议勾选文案",
+                    "default": "<p>By signing up, you agree to Jackery's Terms of Use and Privacy Policy.</p>"
+                },
+                {
+                    "type": "richtext",
+                    "id": "subscribe",
+                    "label": "订阅勾选文案",
+                    "default": "<p>Send me news and special offers. I can unsubscribe at any time.</p>"
+                },
+                {
+                    "type": "text",
+                    "id": "submit",
+                    "label": "提交按钮",
+                    "default": "Continue"
+                },
+                {
+                    "type": "text",
+                    "id": "close",
+                    "label": "关闭按钮（无障碍朗读）",
+                    "default": "Close"
+                },
+                {
+                    "type": "text",
+                    "id": "error_request",
+                    "label": "请求失败提示",
+                    "default": "Oops, something went wrong, Please try again later."
+                },
+                {
+                    "type": "text",
+                    "id": "error_email_required",
+                    "label": "邮箱未填写提示",
+                    "default": "Please enter your email address."
+                },
+                {
+                    "type": "text",
+                    "id": "error_email_invalid",
+                    "label": "邮箱格式错误提示",
+                    "default": "Please enter a valid email address."
+                },
+                {
+                    "type": "text",
+                    "id": "error_code_required",
+                    "label": "验证码未填写提示",
+                    "default": "Please enter the verification code."
+                },
+                {
+                    "type": "text",
+                    "id": "error_agreement_required",
+                    "label": "协议未勾选提示",
+                    "default": "Please agree to Jackery's Terms of Use and Privacy Policy."
+                }
+            ]
+        }
+    ],
+    "presets": [
+        {
+            "name": "V5用户登录注册",
+            "blocks": [
+                { "type": "logined_coupon_text" },
+                { "type": "social_bind_text" }
+            ]
+        }
+    ]
+}
+{% endschema %}

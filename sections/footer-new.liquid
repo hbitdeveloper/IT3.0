@@ -1,6 +1,26 @@
 {{ 'common-footer.min.css' | asset_url | stylesheet_tag }}
 {{ 'sections-footer-new.css' | asset_url | stylesheet_tag }}
 
+<style>
+  #shopify-section-{{ section.id }} .footer-privacy-notice * {
+    color: #242f20 !important;
+  }
+  @media screen and (max-width: 1023.98px) {
+    #shopify-section-{{ section.id }} .footer-privacy-notice,
+    #shopify-section-{{ section.id }} .footer-privacy-notice * {
+      color: #fff !important;
+    }
+  }
+  #shopify-section-{{ section.id }} .footer-privacy-notice a,
+  #shopify-section-{{ section.id }} .footer-policy-des a:is(
+    [href$="/policies/terms-of-service"],
+    [href$="/policies/privacy-policy"],
+    [href$="/pages/cookie-policy"]
+  ) {
+    text-decoration: underline;
+  }
+</style>
+
 {%- if settings.open_delivery_instructions != true -%}
 <style>
   a[href="#delivery-instructions-freight"],
@@ -14,6 +34,22 @@
   }
 </style>
 {%- endif -%}
+
+{% comment %} target-size 修复：触控目标不足 24x24px（WCAG 2.5.8）
+   - Klaviyo 弹窗关闭按钮（原 20x20px）
+   - footer 菜单链接（含 mailto 邮箱链接，文本行高不足 24px） {% endcomment %}
+<style>
+  button[aria-label="Close teaser"],
+  .needsclick.klaviyo-close {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .footer-column a {
+    display: inline-block;
+    min-height: 24px;
+    line-height: 24px;
+  }
+</style>
 {%- assign footer_menu = linklists[section.settings.footer_link_list] -%}
 <footer class="section-footer-container footer-new {%- if settings.open_footerSubscribe == false -%}section-footer-no-subscribe{% endif %}">
   {%- if settings.open_footerSubscribe == true -%}
@@ -40,6 +76,7 @@
                         id="email"
                         name="email"
                         placeholder="{{'newsletter.email_placeholder' | t}}"
+                        aria-label="{{'newsletter.email_placeholder' | t}}"
                         data-error="{{'newsletter.email_empty_info' | t}}"
                         data-value="email"
                         data-reg="email"
@@ -57,7 +94,8 @@
                       class="form-item bg-white"
                       data-field="phone_input"
                     >
-                      {% render "jky-formField-phoneSelect", id: section.id, required: true, error_text: newsletter.phone_error_info, value: 'phone' %}
+                      {%- assign render_error_text = 'newsletter.phone_error_info' | t -%}
+                      {% render "jky-formField-phoneSelect", id: section.id, required: true, error_text: render_error_text, value: 'phone' %}
                     </div>
                   </div>
                   {% comment %} 隐私协议 {% endcomment %}
@@ -73,6 +111,11 @@
                       %}
                     </div>
                   </div>
+                  {%- if section.settings.privacy_notice != blank -%}
+                    <div class="form-row full text-xs !text-[#242f20]  footer-privacy-notice">
+                      {{ section.settings.privacy_notice }}
+                    </div>
+                  {%- endif -%}
 
                   <div style="display: none;" class="form-row flex  full">
                     <div class="form-item form-item_const" data-field="input">
@@ -80,6 +123,7 @@
                         type="text"
                         id="tags"
                         name="tags"
+                        aria-label="tags"
                         data-error=""
                         data-value="tags"
                         data-reg=""
@@ -92,9 +136,10 @@
                   <div class="newbee-form_submit flex full" data-loading="{{section.settings.loading_btn}}">
                     <button
                       class="form_sub_btn z-button-middle footer-new-submit"
+                      aria-label="{{ section.settings.subcribe_btn | strip | default: 'Subscribe' }}"
                       data-success="{{'newsletter.success' | t}}"
                     >
-                      {{ section.settings.subcribe_btn }}
+                      {{ section.settings.subcribe_btn | strip }}
                     </button>
                   </div>
                 </div>
@@ -124,7 +169,7 @@
                     {% if childlink.url == '#' %}
                       <span class="jky-text-xs">{{ childlink.title }}</span>
                     {% else %}
-                      <a href="{{childlink.url}}" class="jky-text-xs font-500">{{ childlink.title }}</a>
+                      <a href="{{childlink.url}}" class="jky-ipad-text jky-text-xs font-500">{{ childlink.title }}</a>
                     {% endif %}
                   </li>
                 {% endfor %}
@@ -150,7 +195,7 @@
                   {% if childlink.url == '#' %}
                     <span class="jky-text-xs font-500">{{ childlink.title }}</span>
                   {% else %}
-                    <a href="{{childlink.url}}" class="jky-text-xs font-500">{{ childlink.title }}</a>
+                    <a href="{{childlink.url}}" class="jky-text-xs font-500d">{{ childlink.title }}</a>
                   {% endif %}
                 </li>
               {% endfor %}
@@ -179,6 +224,7 @@
                 <a
                   href="{{ settings.social_facebook_link }}"
                   title="jackery on Facebook"
+                  aria-label="Facebook"
                   data-name="Facebook"
                   class="iconfont"
                 >
@@ -197,6 +243,7 @@
                 <a
                   href="{{ settings.social_instagram_link }}"
                   title="jackery on Instagram"
+                  aria-label="Instagram"
                   data-name="Instagram"
                   class="iconfont"
                 >
@@ -212,7 +259,7 @@
 
             {%- if settings.social_twitter_link != blank -%}
               <div class="footer-media-item icon-twitter-box">
-                <a href="{{ settings.social_twitter_link }}" title="jackery on X" data-name="X" class="iconfont">
+                <a href="{{ settings.social_twitter_link }}" title="jackery on X" aria-label="X (Twitter)" data-name="X" class="iconfont">
                   {% render 'icon-twitter-new',
                     class: 'iconfont icon-twitter-new',
                     width: 32,
@@ -228,6 +275,7 @@
                 <a
                   href="{{ settings.social_linkedin_link }}"
                   title="jackery on LinkedIn"
+                  aria-label="LinkedIn"
                   data-name="LinkedIn"
                   class="iconfont"
                 >
@@ -246,6 +294,7 @@
                 <a
                   href="{{ settings.social_youtube_link }}"
                   title="jackery on YouTube"
+                  aria-label="YouTube"
                   data-name="YouTube"
                   class="iconfont"
                 >
@@ -264,6 +313,7 @@
                 <a
                   href="{{ settings.social_tiktok_link }}"
                   title="jackery on TikTok"
+                  aria-label="TikTok"
                   data-name="TikTok"
                   class="iconfont"
                 >
@@ -282,6 +332,7 @@
                 <a
                   href="{{ settings.social_pinterest_link }}"
                   title="jackery on Pinterest"
+                  aria-label="Pinterest"
                   data-name="Pinterest"
                   class="iconfont"
                 >
@@ -300,6 +351,7 @@
                 <a
                   href="{{ settings.social_reddit_link }}"
                   title="jackery on Reddit"
+                  aria-label="Reddit"
                   data-name="Reddit"
                   class="iconfont"
                 >
@@ -315,7 +367,7 @@
 
             {%- if settings.social_line_link != blank -%}
               <div class="footer-media-item icon-line-box">
-                <a href="{{ settings.social_line_link }}" title="jackery on LINE" data-name="LINE" class="iconfont">
+                <a href="{{ settings.social_line_link }}" title="jackery on LINE" aria-label="LINE" data-name="LINE" class="iconfont">
                   {% render 'icon-line-new',
                     class: 'iconfont icon-line-new',
                     width: 32,
@@ -331,6 +383,7 @@
                 <a
                   href="{{ settings.social_threads_link }}"
                   title="jackery on threads"
+                  aria-label="threads"
                   data-name="threads"
                   class="leading-none"
                 >
@@ -386,94 +439,17 @@
             <li class="icon--payment">{{ type | payment_type_svg_tag: class: 'icon icon--full-color' }}</li>
           {% endfor %}
         {% endunless %}
+        {% if section.settings.show_alma_icon %}
+          <li class="icon--payment">
+            {%- render 'icon-alma' -%}
+          </li>
+        {% endif %}
       </ul>
     </div>
   </div>
 </footer>
 
-{% comment %} 悬浮 icon {% endcomment %}
-{%- assign fixed_icons = section.blocks | where: 'type', 'fixed_icon' -%}
-{%- assign has_new_customer_plugin = false -%}
-
-{%- if fixed_icons.size > 0 -%}
-  {%- assign filter_icons_str = '' -%}
-  {%- assign full_page_url = request.origin | append: request.path -%}
-
-  {%- for block in fixed_icons -%}
-    {%- if block.settings.icon_type == 'new_customer_plugin' -%}
-      {%- assign has_new_customer_plugin = true -%}
-    {%- endif -%}
-
-    {%- assign all_exclude_page_url_str = block.settings.exclude_page_url -%}
-    {%- assign all_exclude_page_url = all_exclude_page_url_str | split: ',' -%}
-
-    {% comment %} 假设该 block 应该被包含 {% endcomment %}
-    {%- assign should_include = true -%}
-
-    {% comment %} 检查是否应该排除该 block {% endcomment %}
-    {%- if all_exclude_page_url.size > 0 -%}
-      {%- for exclude_url in all_exclude_page_url -%}
-        {%- assign exclude_url_trim = exclude_url | strip -%}
-        {%- if full_page_url contains exclude_url_trim -%}
-          {% comment %} 如果匹配到任何排除 URL，设置为不包含 {% endcomment %}
-          {%- assign should_include = false -%}
-          {% comment %} 找到匹配排除项后退出循环 {% endcomment %}
-          {%- break -%}
-        {%- endif -%}
-      {%- endfor -%}
-    {%- endif -%}
-
-    {% comment %} 将符合条件的 block 添加到过滤数组 {% endcomment %}
-    {%- if should_include -%}
-      {%- assign type_part = 'type:::' | append: block.settings.icon_type | append: ';' -%}
-      {%- assign icon_image = '' -%}
-      {%- if block.settings.icon_image != blank -%}
-        {%- assign icon_image = block.settings.icon_image | image_url: width: 44, height: 44 -%}
-      {%- endif -%}
-      {%- assign image_part = 'image:::' | append: icon_image | append: ';' -%}
-      {%- assign tips_part = 'tips:::' | append: block.settings.icon_tips | append: ';' -%}
-      {%- assign link_part = 'link:::' | append: block.settings.icon_link -%}
-
-      {%- if filter_icons_str == '' -%}
-        {%- assign filter_icons_str = type_part | append: image_part | append: tips_part | append: link_part -%}
-      {%- else -%}
-        {%- assign filter_icons_str = filter_icons_str
-          | append: '^+^'
-          | append: type_part
-          | append: image_part
-          | append: tips_part
-          | append: link_part
-        -%}
-      {%- endif -%}
-    {%- endif -%}
-  {%- endfor -%}
-
-  {%- assign filter_icons = filter_icons_str | split: '^+^' -%}
-  {%- if filter_icons.size > 0 -%}
-    {%- render 'fixed-icons', full_icons: fixed_icons, icons: filter_icons -%}
-
-    {% comment %} 拉新插件 {% endcomment %}
-    {%- if settings.open_new_customer -%}
-      {%- assign initShow = false -%}
-      {%- unless filter_icons_str contains 'type:::new_customer_plugin' and has_new_customer_plugin == true -%}
-        {%- assign initShow = true -%}
-      {%- endunless -%}
-      {% render 'new-customer-pop', initShow: initShow %}
-    {%- endif -%}
-  {%- else -%}
-    {% comment %} 拉新插件 {% endcomment %}
-    {%- if settings.open_new_customer -%}
-      {% render 'new-customer-pop', initShow: true %}
-    {%- endif -%}
-  {%- endif -%}
-{%- else -%}
-  {% comment %} 拉新插件 {% endcomment %}
-  {%- if settings.open_new_customer -%}
-    {% render 'new-customer-pop', initShow: true %}
-  {%- endif -%}
-{%- endif -%}
-
-<script>
+<script type="module">
   /**
    * 原生 JS 动画版 footerMenuToggle
    */
@@ -712,6 +688,10 @@
 {% schema %}
 {
   "name": "t:sections.footer.name",
+  "enabled_on": {
+    "groups": ["footer"]
+  },
+  "limit": 1,
   "blocks": [
     {
       "type": "contact_item",
@@ -723,37 +703,6 @@
           "label": "Contact info",
           "default": "<p>Add your own custom text here.</p>"
         }
-      ]
-    },
-    {
-      "type": "fixed_icon",
-      "name": "Fixed Icon",
-      "settings": [
-        {
-          "type": "select",
-          "id": "icon_type",
-          "options": [
-            {
-              "value": "other",
-              "label": "Other"
-            },
-            {
-              "value": "new_customer_plugin",
-              "label": "New Customer"
-            },
-            {
-              "value": "customer_service_zipchat",
-              "label": "Customer Service(Zipchat)"
-            }
-          ],
-          "default": "other",
-          "label": "Icon Type",
-          "info": "Zipchat插件的位置，请配置在前三（建议配置在第一个），配置在其它位置将不会被收纳"
-        },
-        { "type": "image_picker", "id": "icon_image", "label": "Icon Image" },
-        { "type": "textarea", "id": "icon_tips", "label": "Icon Tips" },
-        { "type": "url", "id": "icon_link", "label": "Icon Link" },
-        { "type": "textarea", "id": "exclude_page_url", "label": "不在哪些页面显示", "info": "用英文\",\"隔开" }
       ]
     }
   ],
@@ -801,6 +750,11 @@
       "label": "Privacy policy"
     },
     {
+      "type": "richtext",
+      "id": "privacy_notice",
+      "label": "隐私告知文案"
+    },
+    {
       "type": "textarea",
       "id": "footer_delivery_instructions",
       "label": "默认展示配送与服务说明Tab",
@@ -819,6 +773,12 @@
     },
     {
       "type": "checkbox",
+      "id": "show_alma_icon",
+      "label": "Show Alma Icon",
+      "default": false
+    },
+    {
+      "type": "checkbox",
       "id": "show_ideal_icon",
       "label": "Show iDeal Icon",
       "default": false
@@ -833,15 +793,3 @@
   ]
 }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: '{% render "jky-formField-phoneSelect", id: section.id, required: true, error_text:
-    {{''newsletter.phone_error_info'' | t}}, value: ''phone'' %}'
-  to: '{% render "jky-formField-phoneSelect", id: section.id, required: true, error_text:
-    newsletter.phone_error_info, value: ''phone'' %}'
-  position: 2631..2760
-{% endcomment %}

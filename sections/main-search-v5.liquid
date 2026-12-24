@@ -556,7 +556,7 @@
       {%- endif -%}
     {%- endif -%}
 
-    <div class="w-full flex items-center justify-between border-0 border-b-[1px] border-solid border-[#C6C7C8]">
+    <div class="w-full flex items-center justify-between border-0 border-b border-solid border-[#C6C7C8]">
       <div class="flex items-center gap-x-8 lg:gap-x-20">
         <li class="search-category-item font-semibold text-[#222226]/50 v5-search-type-underlines text-base lg:text-xl pb-3 {% if initial_type == 'product' %}active{% endif %}" data-cate="product">{{'templates.search.type_product' | t}}</li>
         <li class="search-category-item font-semibold text-[#222226]/50 v5-search-type-underlines text-base lg:text-xl pb-3 {% if initial_type == 'article' %}active{% endif %}" data-cate="article">{{'templates.search.type_blog' | t}}</li>
@@ -624,7 +624,7 @@
                   {%- for i in (1..4) -%}
                     <div class="focus-zoom-container flex flex-col w-full px-8 gap-y-4 lg:w-[26.25rem] lg:px-0 lg:gap-y-6">
                       <div class="skeleton w-full h-[23.375rem] lg:h-[35rem]"></div>
-                      <div class="w-full flex flex-col justify-center lg:justify-start pt-3 gap-y-2 lg:pt-4 lg:gap-y-4 border-0 border-t-[1px] border-primary border-solid">
+                      <div class="w-full flex flex-col justify-center lg:justify-start pt-3 gap-y-2 lg:pt-4 lg:gap-y-4 border-0 border-t border-primary border-solid">
                         <div class="skeleton w-4/5 h-4 lg:h-6"></div>
                         <div class="skeleton w-3/5 h-3 lg:h-4"></div>
                         <div class="skeleton w-2/5 h-4 lg:h-5"></div>
@@ -635,7 +635,7 @@
               {%- elsif initial_type != 'product' -%}
                 <div class="v5-skeleton-container">
                   {%- for i in (1..6) -%}
-                    <div class="focus-zoom-container flex items-center border-0 border-b-[1px] border-solid border-[#E8E8E5] gap-x-4 pb-4 lg:gap-x-10 lg:pb-6">
+                    <div class="focus-zoom-container flex items-center border-0 border-b border-solid border-[#E8E8E5] gap-x-4 pb-4 lg:gap-x-10 lg:pb-6">
                       <div class="skeleton w-20 h-20 lg:w-[10.375rem] lg:h-[10.375rem] shrink-0"></div>
                       <div class="flex-1 flex flex-col gap-y-3 lg:gap-y-4">
                         <div class="skeleton w-full h-6 lg:w-4/5 lg:h-5"></div>
@@ -663,7 +663,14 @@
                     {%- if product_handle != blank -%}
                       {%- assign current_product = all_products[product_handle] -%}
                       {%- if current_product != blank -%}
-                        {% render 'v5-search-product-result-item', product_item: current_product, lazy_load: rendered_product_count_on_page %}
+                        {%- assign render_lazy_load = false -%}
+                        {%- if rendered_product_count_on_page > 5 -%}
+                          {%- assign render_lazy_load = true -%}
+                        {%- endif -%}
+                        {% render 'v5-search-product-result-item',
+                          product_item: current_product,
+                          lazy_load: render_lazy_load
+                        %}
                         {%- assign rendered_product_count_on_page = rendered_product_count_on_page | plus: 1 -%}
                       {%- endif -%}
                     {%- endif -%}
@@ -717,7 +724,7 @@
             <ul class="w-full lg:max-h-[52.5rem] flex flex-row gap-4 lg:flex-col lg:gap-10 px-4 lg:px-6 overflow-x-auto lg:overflow-y-auto lg:overflow-x-hidden">
               {%- for block in support_blocks -%}
                 <li class="shrink-0 pt-3 pb-2 px-2 lg:p-3 flex flex-col items-center gap-4 lg:flex-row">
-                  <img class="w-6 h-6 lg:w-10 lg:h-10 object-contain shrink-0" src="{{ block.settings.support_icon | image_url: width: 80 }}" width="40" height="40" loading="lazy" fetchpriority="low" decoding="async" />
+                  <img class="w-6 h-6 lg:w-10 lg:h-10 object-contain shrink-0" src="{{ block.settings.support_icon | image_url: width: 80 }}" width="40" height="40" alt="" loading="lazy" fetchpriority="low" decoding="async" />
                   <div class="flex flex-col lg:gap-y-3">
                     {%- if block.settings.support_pc_title != blank -%}
                       <div class="hidden lg:block">
@@ -765,7 +772,7 @@
     "readTheStoryText": {{ 'general.action_text.read_the_story' | t | json }}
   }
 </script>
-<script src="{{ 'section-main-search-v5.js' | asset_url }}"></script>
+<script src="{{ 'section-main-search-v5.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
 {
@@ -795,18 +802,3 @@
   ]
 }
 {% endschema %}
-{% comment %}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {% render 'v5-search-product-result-item',
-                              product_item: current_product,
-                              lazy_load: rendered_product_count_on_page > 5
-                            %}
-  to: "{% render 'v5-search-product-result-item', product_item: current_product, lazy_load:
-    rendered_product_count_on_page %}"
-  position: 34573..34691
-{% endcomment %}

@@ -1,0 +1,114 @@
+{% liquid
+  assign layout = block.settings
+  assign background = layout.background_color | default: fallback_color
+  assign brightness = background | color_brightness
+  assign width_basis = layout.desktop_width_basis | default: 'viewport'
+%}
+<dialog
+  {{ block.shopify_attributes }}
+  class="game-card__dialog{% if dialog_kind == 'rules' %} game-card__rules-dialog{% endif %}{% if layout.mobile_full %} game-card__dialog--mobile-full{% endif %}"
+  {% if dialog_kind == 'rules' %}
+    id="game-rules-{{ section.id }}" data-game-rules-dialog aria-label="{{ dialog_label | default: 'How to Play' | escape }}"
+  {% elsif dialog_kind == 'results' %}
+    data-game-results-dialog aria-label="Leaderboard"
+  {% else %}
+    data-game-dialog aria-label="Game"
+  {% endif %}
+  style="
+    --dialog-background: {{ background }};
+    --game-dialog-text-color: {% if brightness < 128 %}#fff{% else %}#242f20{% endif %};
+    --dialog-close-background: {{ layout.close_background_color | default: '#091928' }};
+    --dialog-close-color: {{ layout.close_icon_color | default: '#ffffff' }};
+    --dialog-width: {% if width_basis == 'content' %}calc(var(--game-card-content-width, 100vw) * {{ layout.desktop_width | divided_by: 100.0 }}){% else %}{{ layout.desktop_width }}vw{% endif %};
+    {% if layout.desktop_max_width > 0 %}--dialog-pixel-limit: {{ layout.desktop_max_width }}px;{% endif %}
+    --dialog-max-height: {{ layout.desktop_max_height | default: 90 }}dvh;
+    --dialog-mobile-max-height: {{ layout.mobile_max_height | default: 90 }}dvh;
+    --dialog-mobile-width: {{ layout.mobile_width }}vw;
+    --dialog-padding: {{ layout.top }}px {{ layout.right }}px {{ layout.bottom }}px {{ layout.left }}px;
+    --dialog-mobile-padding: {{ layout.mobile_top }}px {{ layout.mobile_right }}px {{ layout.mobile_bottom }}px {{ layout.mobile_left }}px;
+    --dialog-mobile-safe-padding: calc({{ layout.mobile_top }}px + env(safe-area-inset-top)) calc({{ layout.mobile_right }}px + env(safe-area-inset-right)) calc({{ layout.mobile_bottom }}px + env(safe-area-inset-bottom)) calc({{ layout.mobile_left }}px + env(safe-area-inset-left));
+  "
+>
+  <div class="game-card__dialog-bar">
+    {% assign close_label = 'accessibility.close' | t | escape %}
+    <jds-button type="button" variant="text" data-game-dialog-close aria-label="{{ close_label }}" label="{{ close_label }}">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+        <path d="M9.33301 9.33325L22.6663 22.6666M9.33301 22.6666L22.6663 9.33325" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="round"/>
+      </svg>
+    </jds-button>
+  </div>
+  <div class="game-card__dialog-content">{{ dialog_content }}</div>
+</dialog>
+
+{% stylesheet %}
+  .game-card__dialog {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    width: fit-content;
+    max-width: min(var(--dialog-width), var(--dialog-pixel-limit, 100vw));
+    max-height: var(--dialog-max-height);
+    margin: auto;
+    --dialog-content-padding: var(--dialog-padding);
+    padding: var(--dialog-content-padding);
+    border: 0;
+    background-color: var(--dialog-background);
+  }
+  .game-card__dialog[open] { display: flex; flex-direction: column; }
+  .game-card__rules-dialog { color: var(--game-dialog-text-color); }
+  .game-card__dialog-bar {
+    position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    right: env(safe-area-inset-right, 0px);
+    z-index: 1;
+    display: flex;
+    padding: 4px;
+  }
+  .game-card__dialog-bar svg {
+    display: block;
+    box-sizing: border-box;
+    width: 26px;
+    height: 26px;
+    color: var(--dialog-close-color);
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: var(--dialog-close-background);
+  }
+  .game-card__dialog::backdrop { background: rgb(0 0 0 / 65%); }
+  .game-card__dialog-bar [data-game-dialog-close]::part(button) {
+    width: 44px;
+    height: 44px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .game-card__dialog-content { overflow: auto; overscroll-behavior: contain; }
+  .game-card__dialog[data-game-results-dialog] { padding: 0; }
+  [data-game-results-dialog] > .game-card__dialog-content { box-sizing: border-box; padding: var(--dialog-content-padding); }
+  .game-card__dialog .interactive-game-results__inner { box-sizing: border-box; width: 100%; }
+  [data-game-results-dialog] .interactive-game-results__inner { padding: 0; }
+  [data-game-results-dialog] .interactive-game-results__header { padding-inline-end: 60px; }
+  html:has(.game-card__dialog[open]) { overflow: hidden; }
+  @media (min-width: 601px) {
+    [data-game-dialog].game-card__dialog { width: var(--dialog-width); }
+  }
+  @media (max-width: 600px) {
+    [data-game-results-dialog] .interactive-game-results__header { padding-inline-end: 0; }
+    .game-card__dialog {
+      width: var(--dialog-mobile-width);
+      max-width: none;
+      max-height: var(--dialog-mobile-max-height);
+      --dialog-content-padding: var(--dialog-mobile-padding);
+    }
+    .game-card__dialog--mobile-full {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      max-height: none;
+      margin: 0;
+      --dialog-content-padding: var(--dialog-mobile-safe-padding);
+    }
+    .game-card__dialog--mobile-full .game-card__dialog-content { flex: 1; }
+  }
+{% endstylesheet %}

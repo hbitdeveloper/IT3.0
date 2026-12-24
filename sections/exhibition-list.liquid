@@ -195,16 +195,16 @@
 
 {% comment %} 当前年份的 upcoming 数量 {% endcomment %}
 {%- assign upcoming_count = 0 -%}
-{%- for id in sorted_all_upcoming_ids %}
-  {%- for block in section.blocks %}
-    {%- if block.id == id %}
-      {%- assign begin_time_year = block.settings.begin_time | date: '%Y' %}
-      {%- if begin_time_year == current_year %}
-        {%- assign upcoming_count = upcoming_count | plus: 1 %}
-      {%- endif %}
-    {% endif %}
-  {% endfor %}
-{% endfor %}
+{%- for id in sorted_all_upcoming_ids -%}
+  {%- for block in section.blocks -%}
+    {%- if block.id == id -%}
+      {%- assign begin_time_year = block.settings.begin_time | date: '%Y' -%}
+      {%- if begin_time_year == current_year -%}
+        {%- assign upcoming_count = upcoming_count | plus: 1 -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
 
 <div class="exhibition-list-section-wrap">
     {% comment %} 锚点，Contact Us 配置了才显示 {% endcomment %}
@@ -246,14 +246,50 @@
         </div>
 
         {% comment %} 未开始&进行中 展会 {% endcomment %}
-        {% render 'exhibition-list-content', cate: 'upcoming', blocks: section.blocks, sorted_ids: sorted_all_upcoming_ids, progress_text: section.settings.progress_text, coming_text: section.settings.coming_text, empty_img: section.settings.empty_img, empty_text: section.settings.empty_text, open_timeline: open_timeline %}
+        {%- assign render_open_timeline = false -%}
+        {%- if open_timeline and timeline_year.size > 0 -%}
+          {%- assign render_open_timeline = true -%}
+        {%- endif -%}
+        {%
+            render 'exhibition-list-content',
+            cate: 'upcoming',
+            blocks: section.blocks,
+            sorted_ids: sorted_all_upcoming_ids,
+            progress_text: section.settings.progress_text,
+            coming_text: section.settings.coming_text,
+            empty_img: section.settings.empty_img,
+            empty_text: section.settings.empty_text,
+            open_timeline: render_open_timeline,
+        %}
         
         {% comment %}过期 展会 {% endcomment %}
-        {% render 'exhibition-list-content', class: 'hide', cate: 'pastevents', blocks: section.blocks, sorted_ids: sorted_all_past_ids, progress_text: section.settings.progress_text, coming_text: section.settings.coming_text, empty_img: section.settings.empty_img, empty_text: section.settings.empty_text, open_timeline: open_timeline %}
+        {%
+            render 'exhibition-list-content',
+            class: 'hide',
+            cate: 'pastevents',
+            blocks: section.blocks,
+            sorted_ids: sorted_all_past_ids,
+            progress_text: section.settings.progress_text,
+            coming_text: section.settings.coming_text,
+            empty_img: section.settings.empty_img,
+            empty_text: section.settings.empty_text,
+            open_timeline: render_open_timeline,
+        %}
 
         {% comment %} 全部 展会，前置条件：开启了时间线 {% endcomment %}
-        {%- if open_timeline == true and timeline_year.size > 0 -%}
-          {% render 'exhibition-list-content', class: 'hide', cate: 'all', blocks: section.blocks, sorted_ids: sorted_all_ids, progress_text: section.settings.progress_text, coming_text: section.settings.coming_text, empty_img: section.settings.empty_img, empty_text: section.settings.empty_text, open_timeline: open_timeline %}
+        {%- if bool_open_timeline -%}
+          {%
+              render 'exhibition-list-content',
+              class: 'hide',
+              cate: 'all',
+              blocks: section.blocks,
+              sorted_ids: sorted_all_ids,
+              progress_text: section.settings.progress_text,
+              coming_text: section.settings.coming_text,
+              empty_img: section.settings.empty_img,
+              empty_text: section.settings.empty_text,
+              open_timeline: render_open_timeline,
+          %}
         {%- endif -%}
     </div>
 
@@ -272,7 +308,7 @@
     {%- endif -%}
 </div>
 
-<script src="{{ 'jquery-3.6.4.min.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'jquery-3.6.4.min.js' | asset_url }}"data-cookieconsent="ignore" defer></script>
 <script type="module">
   document.addEventListener("DOMContentLoaded", function() {
     setTimeout(() => {
@@ -361,63 +397,4 @@
             }
         ]
     }
-{% endschema %}{%- comment -%}
-
-This file has been rewritten to preserve the original behavior.
-
----
-Changes:
-- from: |-
-    {%
-                render 'exhibition-list-content',
-                cate: 'upcoming',
-                blocks: section.blocks,
-                sorted_ids: sorted_all_upcoming_ids,
-                progress_text: section.settings.progress_text,
-                coming_text: section.settings.coming_text,
-                empty_img: section.settings.empty_img,
-                empty_text: section.settings.empty_text,
-                open_timeline: open_timeline and timeline_year.size > 0,
-            %}
-  to: "{% render 'exhibition-list-content', cate: 'upcoming', blocks: section.blocks,
-    sorted_ids: sorted_all_upcoming_ids, progress_text: section.settings.progress_text,
-    coming_text: section.settings.coming_text, empty_img: section.settings.empty_img,
-    empty_text: section.settings.empty_text, open_timeline: open_timeline %}"
-  position: 11095..11412
-- from: |-
-    {%
-                render 'exhibition-list-content',
-                class: 'hide',
-                cate: 'pastevents',
-                blocks: section.blocks,
-                sorted_ids: sorted_all_past_ids,
-                progress_text: section.settings.progress_text,
-                coming_text: section.settings.coming_text,
-                empty_img: section.settings.empty_img,
-                empty_text: section.settings.empty_text,
-                open_timeline: open_timeline and timeline_year.size > 0,
-            %}
-  to: "{% render 'exhibition-list-content', class: 'hide', cate: 'pastevents', blocks:
-    section.blocks, sorted_ids: sorted_all_past_ids, progress_text: section.settings.progress_text,
-    coming_text: section.settings.coming_text, empty_img: section.settings.empty_img,
-    empty_text: section.settings.empty_text, open_timeline: open_timeline %}"
-  position: 11474..11804
-- from: |-
-    {%
-                  render 'exhibition-list-content',
-                  class: 'hide',
-                  cate: 'all',
-                  blocks: section.blocks,
-                  sorted_ids: sorted_all_ids,
-                  progress_text: section.settings.progress_text,
-                  coming_text: section.settings.coming_text,
-                  empty_img: section.settings.empty_img,
-                  empty_text: section.settings.empty_text,
-                  open_timeline: open_timeline and timeline_year.size > 0,
-              %}
-  to: "{% render 'exhibition-list-content', class: 'hide', cate: 'all', blocks: section.blocks,
-    sorted_ids: sorted_all_ids, progress_text: section.settings.progress_text, coming_text:
-    section.settings.coming_text, empty_img: section.settings.empty_img, empty_text:
-    section.settings.empty_text, open_timeline: open_timeline %}"
-  position: 11941..12259
-{%- endcomment -%}
+{% endschema %}

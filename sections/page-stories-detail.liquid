@@ -267,6 +267,49 @@
                             >
                                 {{ block.settings.youtube_video_code }}
                             </section>
+                        {% when 'article_single_video' %}
+                            {% liquid
+                              assign pc_video = block.settings.desktop_video
+                              assign pc_preview_image = block.settings.poster_pc
+                              if block.settings.poster_pc == blank and block.settings.desktop_source == 'uploaded'
+                                assign pc_preview_image = block.settings.desktop_video.preview_image
+                              endif
+                              if block.settings.desktop_source == 'url'
+                                assign pc_video = block.settings.desktop_video_url
+                              endif
+                              assign mb_video = block.settings.mobile_video
+                              assign mb_preview_image = block.settings.poster_mb
+                              if block.settings.poster_mb == blank and block.settings.mobile_source == 'uploaded'
+                                assign mb_preview_image = block.settings.mobile_video.preview_image
+                              endif
+                              if block.settings.mobile_source == 'url'
+                                assign mb_video = block.settings.mobile_video_url
+                              endif
+                            %}
+                            <section class="stories-video iframe-wrap w-full mx-auto px-40 my-64 lg:j-px-0 lg:j-my-40 xl:a-px-0 xl:a-my-40">
+                              <div class="pc-block w-full" style="height: {% if block.settings.pc_height_type == 'fill' %}100%{% else %}{{ block.settings.pc_height | default: 738 }}px{% endif %}; aspect-ratio: 16 / 9;">
+                                {% if pc_video != blank %}
+                                  {% if block.settings.desktop_source == 'url' %}
+                                    {% render 'viewport-youtube', video: pc_video.id, url: pc_video.url, observe: block.settings.autoplay, api: true, poster: pc_preview_image, autoplay: block.settings.autoplay, loop: block.settings.loop, controls: block.settings.controls %}
+                                  {% else %}
+                                    {% render 'viewport-video', url: pc_video, observe: block.settings.autoplay, poster: pc_preview_image, autoplay: block.settings.autoplay, loop: block.settings.loop, controls: block.settings.controls, show_muted_button: true, show_pause_button: true, show_origin: block.settings.show_origin %}
+                                  {% endif %}
+                                {% elsif pc_preview_image != blank %}
+                                  {% render 'responsive-image', image: pc_preview_image, mimage: pc_preview_image, image_class: 'w-full h-full object-cover' %}
+                                {% endif %}
+                              </div>
+                              <div class="mb-block w-full" style="height: {% if block.settings.mb_height_type == 'fill' %}100%{% else %}{{ block.settings.mb_height | default: 1000 }}px{% endif %}; aspect-ratio: 16 / 9;">
+                                {% if mb_video != blank %}
+                                  {% if block.settings.mobile_source == 'url' %}
+                                    {% render 'viewport-youtube', video: mb_video.id, url: mb_video.url, observe: block.settings.autoplay, api: true, poster: mb_preview_image, autoplay: block.settings.autoplay, loop: block.settings.loop, controls: block.settings.controls %}
+                                  {% else %}
+                                    {% render 'viewport-video', url: mb_video, observe: block.settings.autoplay, poster: mb_preview_image, autoplay: block.settings.autoplay, loop: block.settings.loop, controls: block.settings.controls, show_muted_button: true, show_pause_button: true, show_origin: block.settings.show_origin %}
+                                  {% endif %}
+                                {% elsif mb_preview_image != blank %}
+                                  {% render 'responsive-image', image: mb_preview_image, mimage: mb_preview_image, image_class: 'w-full h-full object-cover' %}
+                                {% endif %}
+                              </div>
+                            </section>
                     {% endcase %}
                 {% endfor %}
             </div>
@@ -316,6 +359,28 @@
         </div>
     </div>
 </div>
+
+
+{%- liquid
+  assign story_schema_image = blank
+  if section.settings.main_banner_style == 'image_type' and section.settings.pc_main_img != blank
+    assign story_schema_image = section.settings.pc_main_img
+  elsif section.settings.main_banner_style == 'video_type'
+    if section.settings.pc_main_video != blank
+      assign story_schema_image = section.settings.pc_main_video_img
+    endif
+    if story_schema_image == blank and section.settings.mb_main_video != blank
+      assign story_schema_image = section.settings.mb_main_video_img
+    endif
+  endif
+-%}
+{% render 'structure-data-page-article',
+  article_title: section.settings.article_title,
+  article_author_name: section.settings.article_author,
+  article_publish_time: blank,
+  article_image: story_schema_image,
+  include_organization_reference: settings.enable_organization_schema
+%}
 
 {% schema %}
 {
@@ -458,6 +523,31 @@
         {"type": "image_picker", "id": "mb_image_3", "label": "Mobile Image Three"}
       ]
     },
+    {
+      "type": "article_single_video", "name": "Article Single Video",
+      "settings": [
+        { "type": "header", "content": "PC端视频相关配置" },
+        { "type": "select", "id": "desktop_source", "label": "视频来源", "options": [{ "value": "uploaded", "label": "本地" }, { "value": "url", "label": "Youtube" }], "default": "uploaded" },
+        { "type": "video", "id": "desktop_video", "label": "视频", "visible_if": "{{ block.settings.desktop_source == 'uploaded' }}" },
+        { "type": "video_url", "id": "desktop_video_url", "label": "YouTube视频地址", "accept": ["youtube"], "info": "请使用 YouTube视频。如果需要使用短视频，请在 https://www.youtube.com/watch?v= 后拼接视频id", "visible_if": "{{ block.settings.desktop_source == 'url' }}" },
+        { "type": "image_picker", "id": "poster_pc", "label": "PC视频封面图", "info": "不配置默认取视频封面，推荐尺寸: 972xauto" },
+        { "type": "select", "id": "pc_height_type", "label": "PC端高度", "options": [{ "value": "custom", "label": "自定义高度" }, { "value": "fill", "label": "填充" }], "info": "选择【填充】后，视频高度会自动填充父容器高度。适用场景：将视频嵌入到一个容器内，并希望视频占满容器", "default": "fill" },
+        { "type": "number", "id": "pc_height", "label": "PC端自定义高度", "default": 738, "visible_if": "{{ block.settings.pc_height_type == 'custom' }}" },
+        { "type": "header", "content": "MB端视频相关配置" },
+        { "type": "select", "id": "mobile_source", "label": "视频来源", "options": [{ "value": "uploaded", "label": "本地" }, { "value": "url", "label": "Youtube" }], "default": "uploaded" },
+        { "type": "video", "id": "mobile_video", "label": "视频", "visible_if": "{{ block.settings.mobile_source == 'uploaded' }}" },
+        { "type": "video_url", "id": "mobile_video_url", "label": "YouTube视频地址", "accept": ["youtube"], "info": "请使用 YouTube视频。如果需要使用短视频，请在 https://www.youtube.com/watch?v= 后拼接视频id", "visible_if": "{{ block.settings.mobile_source == 'url' }}" },
+        { "type": "image_picker", "id": "poster_mb", "label": "MB视频封面图", "info": "不配置默认取视频封面，推荐尺寸: 686xauto" },
+        { "type": "select", "id": "mb_height_type", "label": "MB端高度", "options": [{ "value": "custom", "label": "自定义高度" }, { "value": "fill", "label": "填充" }], "info": "选择【填充】后，视频高度会自动填充父容器高度。适用场景：将视频嵌入到一个容器内，并希望视频占满容器", "default": "fill" },
+        { "type": "number", "id": "mb_height", "label": "MB端自定义高度", "default": 1000, "visible_if": "{{ block.settings.mb_height_type == 'custom' }}" },
+        { "type": "header", "content": "播放设置" },
+        { "type": "checkbox", "id": "autoplay", "label": "自动播放", "default": false, "info": "如果视频地址是Youtube链接，不启用自动播放，建议配置视频封面图" },
+        { "type": "checkbox", "id": "loop", "label": "循环播放", "default": true },
+        { "type": "checkbox", "id": "controls", "label": "显示播放控件", "default": true, "info": "仅对Shopify本地视频有效", "visible_if": "{{ block.settings.show_origin != true }}" },
+        { "type": "checkbox", "id": "show_origin", "label": "是否显示原视频（无压缩）", "default": false, "info": "仅对Shopify本地视频有效(只支持MP4格式，MOV格式不支持)" }
+      ]
+    },
+
     {
       "type": "article_video", "name": "Article Video",
       "settings": [

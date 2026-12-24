@@ -1,56 +1,21 @@
 
-<style>
-    .contact-us-form .form-wrap {
-        width: 100%;
-    }
-
-    .contact-us-form .form-box .form-wrap .row .form-item {
-        font-size: 1rem;
-        line-height: 120%;
-    }
-
-    .contact-us-form .form-box .submit span {
-        font-size: 1rem;
-        margin-top: 2rem;
-    }
-
-    .contact-us-form jds-dialog p {
-      padding-top: 0.75rem;
-      color: rgba(0, 0, 0, 0.65);
-    }
-    .contact-us-form jds-dialog .has-border {
-        padding-bottom: 0.75rem;
-        padding-top: 0.375rem;
-        border-bottom: 1px solid #C6C7C8;
-        font-weight: 600;
-        color: #242F20;
-    }
-    .contact-us-form .form-box .customer-support .form-wrap {
-        margin-top: 2rem;
-    }
-
-    @media screen and (max-width: 1024px) {
-
-      .contact-us-form .contact-info-item {
-        padding: 0 1rem;
-      }
-
-      .contact-us-form .form-box .customer-support .form-wrap {
-          padding: 0 1rem;
-          margin-top: 1.5rem;
-      }
-    }
-</style>
+{{ 'sections-de-cancel-contract-form.css' | asset_url | stylesheet_tag }}
 
 <div
   class="de-cancel-contract-form contact-us-form index-container py-18"
   data-success-message="{{ section.settings.success_message | escape }}"
   data-error-message="{{ section.settings.error_message | escape }}"
+  data-customer-logged-in="{% if customer %}true{% else %}false{% endif %}"
+  data-order-placeholder="{{ section.settings.order_placeholder | escape }}"
+  data-manual-order-label="{{ section.settings.manual_order_label | escape }}"
+  data-manual-order-placeholder="{{ section.settings.manual_order_placeholder | escape }}"
+  data-product-placeholder="{{ section.settings.product_placeholder | escape }}"
+  data-all-products-label="{{ section.settings.all_products_label | escape }}"
 >
   <div class="form-wrap" >
 
-    <div class="text-center text-2xl lg:text-[2rem] font-semibold mb-4 lg:mb-6 mx-4 lg:mx-0">{{ section.settings.tab_title | escape }}</div>
-    <div class="text-left text-base font-normal mx-4 lg:mx-0">{{ section.settings.tab_description | escape }}</div>
+    <div class="text-center text-2xl lg:text-[2rem] font-semibold mb-4 lg:mb-12 mx-4 lg:mx-0 text-[#242F20]">{{ section.settings.tab_title | escape }}</div>
+    <div class="text-left text-sm lg:text-base font-normal mx-4 lg:mx-0 text-black">{{ section.settings.tab_description | escape }}</div>
 
     <div class="form-box J-contact-form">
       <div class="customer-support J-customer-support active">
@@ -73,14 +38,22 @@
           <div class="row">
             <div class="form-item">
               <label for="Contact_Customer_Message">{{ section.settings.order_number_label | escape }}<span>*</span></label>
-              <input type="text" id="Contact_Customer_Message" name="Contact_Customer_Message" maxlength="50" />
+              <div class="cancel-contract-order-select{% unless customer %} cancel-contract-field--hidden{% endunless %}" id="Cancel_Contract_Order_Select" data-value="">
+                <button class="cancel-contract-order-select__trigger" type="button" aria-expanded="false" aria-haspopup="listbox">{{ section.settings.order_placeholder | escape }}</button>
+                <div class="cancel-contract-order-select__options cancel-contract-field--hidden" role="listbox"></div>
+              </div>
+              <input {% if customer %} class="cancel-contract-field--hidden"{% endif %} type="text" id="Contact_Customer_Message" name="Contact_Customer_Message" maxlength="50" placeholder="{{ section.settings.manual_order_placeholder | escape }}" />
             </div>
           </div>
 
           <div class="row">
             <div class="form-item">
               <label for="Contact_Customer_Product">{{ section.settings.product_label | escape }}<span>*</span></label>
-              <input type="text" id="Contact_Customer_Product" name="Contact_Customer_Product" maxlength="500" />
+              <div class="cancel-contract-multiselect{% unless customer %} cancel-contract-field--hidden{% endunless %}" id="Cancel_Contract_Product_Select">
+                <button class="cancel-contract-multiselect__trigger" type="button" aria-expanded="false">{{ section.settings.product_placeholder | escape }}</button>
+                <div class="cancel-contract-multiselect__options cancel-contract-field--hidden"></div>
+              </div>
+              <input {% if customer %} class="cancel-contract-field--hidden"{% endif %} type="text" id="Contact_Customer_Product" name="Contact_Customer_Product" maxlength="500" placeholder="{{ section.settings.product_placeholder | escape }}" />
               {% comment %}{% render 'tree-select', class: 'contact-us__tree_field' %}{% endcomment %}
             </div>
           </div>
@@ -113,25 +86,15 @@
             {% comment %} AI CHAT {% endcomment %}
             {% if block.settings.add_ai_chat == 'true' %}
               <div class="title">{{ block.settings.ai_chat_title }}</div>
-              <div class="text jds_zip_chat_click" style="cursor: pointer;" onClick="(window.pageInfo && (window.pageInfo.cr === 'ES' || window.pageInfo.cr === 'EU' || window.pageInfo.cr === 'IT')) ? window.Jackery.Utils.pullZipChat(event) : window.zE('messenger', 'open')">{{ block.settings.ai_chat_value }}</div>
-              {%- style -%}
-                .jds_zip_chat_click:hover{
-                text-decoration: underline;
-                }
-              {%- endstyle -%}
+              <div class="text jds_zip_chat_click cursor-pointer hover:underline" onClick="(window.pageInfo && (window.pageInfo.cr === 'ES' || window.pageInfo.cr === 'EU')) ? window.Jackery.Utils.pullZipChat(event) : window.zE('messenger', 'open')">{{ block.settings.ai_chat_value }}</div>
             {% else %}
               {% comment %} 普通文案 {% endcomment %}
               <div class="title">{{ block.settings.contact_item_title }}</div>
               <div class="text">
                 {% if block.settings.add_contact_item_url == 'true' %}
-                  <a href="{{ block.settings.contact_item_url | default: email_to }}" target="_blank" rel="noopener noreferrer">
+                  <a class="hover:underline" href="{{ block.settings.contact_item_url | default: email_to }}" target="_blank" rel="noopener noreferrer">
                     {{ block.settings.contact_item_value | newline_to_br }}
                   </a>
-                  {%- style -%}
-                    .contact-info-item a:hover{
-                    text-decoration: underline;
-                    }
-                  {%- endstyle -%}
                 {% else %}
                   {{ block.settings.contact_item_value | newline_to_br }}
                 {% endif %}
@@ -160,7 +123,7 @@
   </jds-dialog>
 </div>
 
-<script src="{{ 'sections-de-cancel-contract-form.js' | asset_url }}" defer></script>
+<script src="{{ 'sections-de-cancel-contract-form.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
 
 {% schema %}
   {
@@ -176,6 +139,11 @@
       { "type": "textarea", "id": "email_label", "label": "Email Label", "default": "Die von Ihnen anzugebende elektronische Kommunikationsmethode (z. B. E‑Mail-Adresse) für die Zusendung der Widerrufsbestätigung muss der bei Ihrer Bestellung hinterlegten E‑Mail-Adresse entsprechen." },
       { "type": "textarea", "id": "product_label", "label": "Product Label", "default": "Für welche Produkte möchten Sie den Widerruf erklären?(Mehrere Produkte durch Kommas getrennt.)" },
       { "type": "textarea", "id": "order_number_label", "label": "Order Number Label", "default": "Angaben zur Identifizierung des Vertrages (z.B. Bestellnummer)" },
+      { "type": "text", "id": "order_placeholder", "label": "Please select order notice", "default": "Bitte wählen Sie eine Bestellung aus" },
+      { "type": "text", "id": "manual_order_label", "label": "Enter order manually notice", "default": "Ältere Bestellung (Bestell- und Produktnummer manuell eingeben)" },
+      { "type": "text", "id": "manual_order_placeholder", "label": "Manual Order Placeholder", "default": "Bestellnummer eingeben" },
+      { "type": "text", "id": "product_placeholder", "label": "Product Placeholder", "default": "Bitte wählen Sie die zu widerrufenden Produkte aus" },
+      { "type": "text", "id": "all_products_label", "label": "All Products Option", "default": "Alle" },
       { "type": "textarea", "id": "policy_error_text", "label": "Policy Error Text", "default": "Please agree to the Privacy Policy." },
       { "type": "textarea", "id": "cancel_confirm_title", "label": "Cancel Confirm Title", "default": "Bitte bestätigen Sie Ihren Widerruf" },
       { "type": "textarea", "id": "cancel_confirm_description", "label": "Cancel Confirm Description", "default": "Bitte prüfen Sie die untenstehenden Informationen, die Sie durch die Nutzung der elektronischen Widerrufsfunktion eingegeben haben. Um den Widerruf zu bestätigen, klicken Sie auf die Schaltfläche „Widerruf bestätigen." },

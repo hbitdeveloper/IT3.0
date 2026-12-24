@@ -1,0 +1,309 @@
+{% doc %}
+  购物车商品列表
+  Renders the cart products list
+
+  @example
+  {% render 'jky-cart-products' %}
+{% enddoc %}
+
+{%- unless cart.empty? -%}
+    <form 
+        action="{{ routes.cart_url }}"
+        id="jky-cart-form"
+        method="post"
+    >
+        <div>
+            <table class="w-full" role="table">
+                <caption class="hidden" role="caption">
+                    {{ 'cart.subtotal' | t }}
+                    <span>{{ cart.total_price | money_with_currency }}</span>
+                </caption>
+
+                <thead class="hidden" role="rowgroup">
+                    <tr role="row" class="jky-cart-items__table-row">
+                    <th
+                        id="productImage"
+                        scope="col"
+                        role="columnheader"
+                    ></th>
+                    <th
+                        id="productInformation"
+                        scope="col"
+                        role="columnheader"
+                    ></th>
+                    <th
+                        id="quantity"
+                        scope="col"
+                        role="columnheader"
+                    ></th>
+                    <th
+                        id="productTotal"
+                        scope="col"
+                        role="columnheader"
+                    ></th>
+                    </tr>
+                </thead>
+
+                <tbody role="rowgroup" class="w-full flex flex-col gap-y-5">
+                    {%- for item in cart.items -%}
+                        <tr
+                            id="CartItem-{{ item.key }}"
+                            role="row"
+                            class="jky-CartItem jky-cart-items__table-row cart-border w-full flex flex-row gap-x-4 pb-5 border-b border-solid{% if item.parent_relationship.parent != null %} cart-items__nested-line{% endif %}"
+                            ref="cartItemRows[]"
+                            data-parent-key="{{ item.parent_relationship.parent.key }}"
+                            data-key="{{ item.key }}"
+                            data-num-unit="{{ item.properties._nums | default: 1 }}"
+                            {% if item.properties._buyXGetY != blank %}
+                            data-buyXGetY="{{ item.properties._buyXGetY }}"
+                            {% endif %}
+                        >
+                            <td
+                                class="jky-cart-items__media"
+                                role="cell"
+                                headers="productImage"
+                            >
+                            {% if item.image %}
+                                <a
+                                    href="{{ item.url }}"
+                                    class="jky-cart-items__media-container block w-20 h-20"
+                                >
+                                    {{ item.image | image_url: width: 250 | image_tag: class: 'jky-cart-items__media-image w-full h-full object-contain' }}
+                                </a>
+                            {% endif %}
+                            </td>
+
+                            <div class="flex-1 flex flex-col">
+                                <td
+                                    class="jky-cart-items__details flex flex-col flex-1"
+                                    role="cell"
+                                    headers="productInformation"
+                                >
+                                    {% comment %} 购物车行-商品信息 {% endcomment %}
+                                    <div class="jky-cart-items__product-info flex flex-col gap-y-3">
+                                        <div class="jky-cart-items__title-row">
+                                            <a
+                                                href="{{ item.url }}"
+                                                class="jky-cart-items__title cart-text-main font-semibold text-base line-clamp-3"
+                                                {% if item.parent_relationship.parent != null %}
+                                                aria-label="nested product-{{ item.product.title }}---{{ item.parent_relationship.parent.title }}"
+                                                {% endif %}
+                                            >
+                                                {{- item.product.title -}}
+                                            </a>
+                                        </div>
+
+                                        {%- if item.item_components.size != 0 -%}
+                                        <ul class="jky-cart-items__bundle cart-text-secondary flex flex-col gap-y-1 list-none font-normal text-sm">
+                                            {%- for component in item.item_components -%}
+                                            <li class="line-clamp-2">
+                                                {{- component.title -}}
+                                                {%- if component.quantity > 1 -%}
+                                                <span> × {{ component.quantity }}</span>
+                                                {%- endif -%}
+                                            </li>
+                                            {%- endfor -%}
+                                        </ul>
+                                        {%- endif -%}
+                                    </div>
+
+                                    {% comment %} 购物车行-商品属性/销售计划/变体option/应用折扣 {% endcomment %}
+                                    <div class="jky-cart-items__variants-wrapper flex flex-col gap-y-2 mb-3">
+                                        {%- if item.product.has_only_default_variant == false
+                                        or item.properties.size != 0
+                                        or item.selling_plan_allocation != null
+                                        -%}
+                                        {%- if item.product.has_only_default_variant == false and item.item_components.size == 0 -%}
+                                            <dl class="jky-cart-items__variants cart-text-secondary flex flex-col list-none font-normal text-sm">
+                                            {%- for option in item.options_with_values -%}
+                                                <div class="jky-cart-items__variant line-clamp-3">
+                                                    <dd>
+                                                        {{ option.name }}: {{ option.value }}
+                                                        {% if forloop.last != true %}&nbsp;{% endif %}
+                                                    </dd>
+                                                </div>
+                                            {%- endfor -%}
+                                            </dl>
+                                        {%- endif -%}
+
+                                        {%- liquid
+                                            assign has_visible_properties = false
+                                            for property in item.properties
+                                            assign property_first_char = property.first | slice: 0
+                                                if property.last != blank and property_first_char != '_'
+                                                    assign has_visible_properties = true
+                                                    break
+                                                endif
+                                            endfor
+                                        -%}
+                                        {%- if has_visible_properties -%}
+                                            <dl class="jky-cart-items__properties font-normal text-sm">
+                                            {%- for property in item.properties -%}
+                                                {%- assign property_first_char = property.first | slice: 0 -%}
+                                                {%- if property.last != blank and property_first_char != '_' -%}
+                                                <div class="jky-cart-items__property">
+                                                    <div class="flex flex-row gap-x-1 flex-wrap">
+                                                        <dt>{{ property.first }}:</dt>
+                                                        <dd>
+                                                            {%- if property.last contains '/uploads/' -%}
+                                                                <a href="{{ property.last }}">{{ property.last | split: '/' | last }}</a>
+                                                            {%- else -%}
+                                                                {{ property.last }}
+                                                            {%- endif -%}
+                                                        </dd>
+                                                    </div>
+                                                </div>
+                                                {%- endif -%}
+                                            {%- endfor -%}
+                                            </dl>
+                                        {%- endif -%}
+
+                                        {%- if item.selling_plan_allocation -%}
+                                            <p>{{ item.selling_plan_allocation.selling_plan.name }}</p>
+                                        {%- endif -%}
+
+                                        {%- if item.line_level_discount_allocations.size > 0 -%}
+                                            <ul class="list-none font-normal text-xs flex flex-col gap-y-1" role="list">
+                                            {%- for discount in item.line_level_discount_allocations -%}
+                                                <li class="flex flex-row items-center gap-x-1 text-primary">
+                                                    <svg focusable="false" role="presentation" class="w-3 inline-block" viewBox="0 0 12 12">
+                                                        <path fill-rule="evenodd" clip-rule="evenodd" d="M7 0h3a2 2 0 012 2v3a1 1 0 01-.3.7l-6 6a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4l6-6A1 1 0 017 0zm2 2a1 1 0 102 0 1 1 0 00-2 0z" fill="var(--brand-color)">
+                                                        </path>
+                                                    </svg>
+                                                    <span class="flex-1 line-clamp-1">{{ discount.discount_application.title | escape }}</span>
+                                                </li>
+                                            {%- endfor -%}
+                                            </ul>
+                                        {%- endif -%}
+                                        {%- endif -%}
+                                    </div>
+
+                                    {% comment %} 购物车行-商品售价/原价/折扣金额 {% endcomment %}
+                                    <div class="cart-items__unit-price-wrapper" final-price="{{ item.final_price }}" original-price="{{ item.original_price }}">
+                                        {%- if item.final_price != 0 or section.settings.show_line_free_tag != true -%}
+                                            <div ref="cartItemPrice-{{ item.index | plus: 1 }}" class="jky-cart-items__unit-price max-w-full w-fit flex flex-row flex-wrap items-center gap-x-2 text-sm">
+                                                {% comment %} {% if item.original_price != item.final_price %}
+                                                    {%- assign discount_save = blank -%}
+                                                    <span class="hidden">{{ 'products.product.price.sale_price' | t }}</span>
+                                                    <span class="font-semibold text-black">{{ item.final_price | times: item.quantity | money }}</span>
+                                                    <span class="hidden">{{ 'products.product.price.regular_price' | t }}</span>
+                                                    <s style="color: #777;" class="compare-at-price font-normal">
+                                                        {% if item.variant.compare_at_price > item.original_price %}
+                                                            {{ item.variant.compare_at_price | times: item.quantity | money }}
+                                                            {%- assign discount_save = item.variant.compare_at_price | minus: item.final_price | times: item.quantity | money_without_trailing_zeros -%}
+                                                        {% else %}
+                                                            {{ item.original_price | times: item.quantity | money }}
+                                                            {%- assign discount_save = item.original_price | minus: item.final_price | times: item.quantity | money_without_trailing_zeros -%}
+                                                        {% endif %}
+                                                    </s>
+                                                    {%- if discount_save != blank and section.settings.show_line_save == true -%}
+                                                        <span style="background-color: #FFF0E9;" class="font-semibold text-xs text-primary py-px px-1.5">{{ settings.discount_amount_format | replace: '()', discount_save}}</span>
+                                                    {%- endif -%}
+                                                {% else %}
+                                                    {% if item.variant.compare_at_price > item.original_price %}
+                                                    <span class="hidden">{{ 'products.product.price.sale_price' | t }}</span>
+                                                    {% else %}
+                                                    <span class="hidden">{{ 'products.product.price.sale_price' | t }}</span>
+                                                    {% endif %}
+
+                                                    <span dada class="text-black font-semibold">{{ item.original_price | times: item.quantity | money }}</span>
+
+                                                    {% if item.variant.compare_at_price > item.original_price %}
+                                                    {%- assign amount_save = item.variant.compare_at_price | minus: item.original_price | times: item.quantity | money_without_trailing_zeros -%}
+                                                    <span class="hidden">{{ 'products.product.price.regular_price' | t }}</span>
+                                                    <s style="color: #777;" class="compare-at-price font-normal">{{ item.variant.compare_at_price | times: item.quantity | money }}</s>
+                                                    
+                                                    {%- if section.settings.show_line_save == true -%}
+                                                    <span style="background-color: #FFF0E9;" class="font-semibold text-xs text-primary py-px px-1.5">{{ settings.discount_amount_format | replace: '()', amount_save}}</span>
+                                                    {% endif %}
+                                                    {% endif %}
+                                                {% endif %} {% endcomment %}
+
+                                                {% if item.original_line_price != item.final_line_price %}
+                                                    {%- assign discount_save = blank -%}
+                                                    <span class="hidden">{{ 'products.product.price.sale_price' | t }}</span>
+                                                    <span class="font-semibold text-black">{{ item.final_line_price | money }}</span>
+                                                    <span class="hidden">{{ 'products.product.price.regular_price' | t }}</span>
+                                                    <s style="color: #777;" class="compare-at-price font-normal">
+                                                        {{ item.original_line_price | money }}
+                                                        {%- assign discount_save = item.original_line_price | minus: item.final_line_price | money_without_trailing_zeros -%}
+                                                    </s>
+                                                    {%- if discount_save != blank and section.settings.show_line_save == true -%}
+                                                        <span style="background-color: #FFF0E9;" class="font-semibold text-xs text-primary py-px px-1.5">{{ settings.discount_amount_format | replace: '()', discount_save}}</span>
+                                                    {%- endif -%}
+                                                {% else %}
+                                                    <span class="hidden">{{ 'products.product.price.sale_price' | t }}</span>
+                                                    <span dada class="text-black font-semibold">{{ item.original_line_price | money }}</span>
+                                                {% endif %}
+                                            </div>
+                                        {%- else -%}
+                                            <div class="flex flex-col gap-y-1">
+                                                <span style="background-color: var(--cart-text-main);" class="jky-cart-items__free-tag w-fit text-xs font-semibold text-white py-0.5 px-1.5">{{- section.settings.line_free_tag | default: 'Free' -}}</span>
+                                                <span ref="cartItemPrice-{{ item.index | plus: 1 }}" style="color: #777;" class="font-normal text-sm line-through w-fit max-w-full">{{ item.original_price | times: item.quantity | money }}</span>
+                                            </div>
+                                        {%- endif -%}
+                                    </div>
+
+                                    {% comment %} 购物车行-商品数量选择器 {% endcomment %}
+                                    <div class="jky-cart-items__quantity w-full pt-5 justify-between">
+                                        {%- assign can_update_quantity = item.instructions.can_update_quantity | default: true, allow_false: true
+                                        -%}
+                                        {%- unless item.final_price != 0 -%}
+                                            {% comment %} 赠品不可更新数量 {% endcomment %}
+                                            {% assign can_update_quantity = false %}
+                                        {%- endunless -%}
+                                        <div class="jky-cart-items__quantity-controls flex flex-row items-center gap-x-2 w-full justify-between pr-2">
+                                            {%- render 'jky-quantity-selector',
+                                                product: item.product,
+                                                variant: item.variant,
+                                                in_cart_quantity: item.quantity,
+                                                line_index: item.index,
+                                                can_update_quantity: can_update_quantity
+                                            -%}
+                                            
+                                            <button
+                                                data-line-index="{{ item.index | plus: 1 }}"
+                                                class="jky-cart-items__remove bg-transparent h-8 flex items-center justify-center"
+                                                type="button"
+                                                aria-label="{{ 'cart.remove_title' | t: title: item.title }}"
+                                                on:click="/onLineItemRemove/{{ item.index | plus: 1 }}"
+                                            >
+
+                                                <svg class="jky-cart-items__remove-icon pointer-events-none" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                                                    <path d="M15.8333 6.66675V16.3334C15.8333 16.8638 15.6226 17.3726 15.2475 17.7476C14.8725 18.1227 14.3638 18.3334 13.8333 18.3334H6.16667C5.63623 18.3334 5.12753 18.1227 4.75245 17.7476C4.37738 17.3726 4.16667 16.8638 4.16667 16.3334V6.66675M13.3333 4.16675V2.66675C13.3333 2.11675 12.8833 1.66675 12.3333 1.66675H7.66667C7.11667 1.66675 6.66667 2.11675 6.66667 2.66675V4.16675M13.3333 4.16675H6.66667M13.3333 4.16675H17.5M6.66667 4.16675H2.5M10 9.16675V14.1667M12.5 9.16675V14.1667M7.5 9.16675V14.1667" stroke="currentColor" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+                                                </svg>
+
+                                                <span class="hidden">{{ 'cart.remove_title' | t: title: item.title }}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {% comment %} 购物车行-错误信息 {% endcomment %}
+                                    <div
+                                        class="jky-cart-items__error hidden pt-2"
+                                        ref="cartItemErrorContainer-{{ item.index | plus: 1 }}"
+                                    >
+                                        <div class="jky-cart-item__error flex flex-row items-center gap-x-2" role="alert">
+                                            <svg class="shrink-0 w-4 h-4" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                                <g clip-path="url(#clip0_694_2208)">
+                                                    <path d="M8.8 10.4L7.2 10.4L7.2 12L8.8 12M8 1.6C11.528 1.6 14.4 4.472 14.4 8C14.4 11.528 11.528 14.4 8 14.4C4.472 14.4 1.6 11.528 1.6 8C1.6 4.472 4.472 1.6 8 1.6ZM8 16C9.05057 16 10.0909 15.7931 11.0615 15.391C12.0321 14.989 12.914 14.3997 13.6569 13.6569C15.1571 12.1566 16 10.1217 16 8C16 5.87827 15.1571 3.84344 13.6569 2.34315C12.914 1.60028 12.0321 1.011 11.0615 0.608963C10.0909 0.206925 9.05058 -6.07538e-07 8 -6.99382e-07C5.87827 -8.8487e-07 3.84344 0.842853 2.34315 2.34314C0.842856 3.84343 8.8487e-07 5.87827 6.99382e-07 8C6.07538e-07 9.05057 0.206926 10.0909 0.608963 11.0615C1.011 12.0321 1.60028 12.914 2.34315 13.6569C3.08601 14.3997 3.96793 14.989 4.93853 15.391C5.90914 15.7931 6.94942 16 8 16ZM8.8 4L7.2 4L7.2 8.8L8.8 8.8L8.8 4Z" fill="var(--cart-text-error)" />
+                                                </g>
+                                                <defs>
+                                                    <clipPath id="clip0_694_2208">
+                                                        <rect width="16" height="16" fill="white"/>
+                                                    </clipPath>
+                                                </defs>
+                                            </svg>
+                                            <small ref="cartItemError-{{ item.index | plus: 1 }}" class="cart-text-error jky-cart-item__error-text text-sm"></small>
+                                        </div>
+                                    </div>
+                                </td>
+                            </div>
+                        </tr>
+                    {%- endfor -%}
+                </tbody>
+            </table>
+        </div>
+    </form>
+{%- endunless -%}
+

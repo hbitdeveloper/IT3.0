@@ -2,14 +2,56 @@
   公共head代码
 {%- enddoc -%}
 
+{% comment %} Noumena 归因承接脚本（物自体，受 settings.noumena_attribution_enable 管）{% endcomment %}
+{% render 'noumena-bootstrap' %}
+
 {% comment %} 特定页面识别并重定向 {% endcomment %}
 {% render 'url-redirect' %}
 
 {% comment %} 页面meta标签 {% endcomment %}
 {% render 'head-meta-tags' %}
 
+{% comment %} {%- if settings.use_new_cart == true and settings.cart_type == 'drawer' -%} {% endcomment %}
+  <script type="importmap">
+  {
+    "imports": {
+      "@shopify/events": "{{ 'shopify-standard-events.js' | asset_url }}",
+      "@jky/utilities": "{{ 'jky-utilities.js' | asset_url }}",
+      "@jky/events": "{{ 'jky-events.js' | asset_url }}",
+      "@jky/component": "{{ 'jky-component.js' | asset_url }}",
+      "@jky/cart-intercept": "{{ 'jky-cart-intercept.js' | asset_url }}",
+      "@jky/getPublicKeyAndEncode": "{{ 'jky-getPublicKeyAndEncode.js' | asset_url }}"
+    }
+  }
+  </script>
+  <link rel="modulepreload" href="{{ 'jky-utilities.js' | asset_url }}" fetchpriority="low">
+  <link rel="modulepreload" href="{{ 'jky-component.js' | asset_url }}" fetchpriority="low">
+  <link rel="modulepreload" href="{{ 'jky-events.js' | asset_url }}" fetchpriority="low">
+{% comment %} {%- endif -%} {% endcomment %}
+
 <link rel="preconnect" href="https://cdn.shopify.com" crossorigin>
-<link rel="canonical" href="{{ canonical_url }}">
+
+{%- if template == 'product' or template contains 'product.' -%}
+  {%- if product.metafields.custom.canonical != blank -%}
+    <link rel="canonical" href="{{ product.metafields.custom.canonical }}">
+  {%- else -%}
+    <link rel="canonical" href="{{ canonical_url }}">
+  {%- endif -%}
+{%- elsif template == 'collection' or template contains 'collection.' -%}
+  {%- if collection.metafields.custom.canonical != blank -%}
+    <link rel="canonical" href="{{ collection.metafields.custom.canonical }}">
+  {%- else -%}
+    <link rel="canonical" href="{{ canonical_url }}">
+  {%- endif -%}
+{%- elsif template == 'page' or template contains 'page.' -%}
+  {%- if page.metafields.custom.canonical != blank -%}
+    <link rel="canonical" href="{{ page.metafields.custom.canonical }}">
+  {%- else -%}
+    <link rel="canonical" href="{{ canonical_url }}">
+  {%- endif -%}
+{%- else -%}
+  <link rel="canonical" href="{{ canonical_url }}">
+{%- endif -%}
 
 {% comment %} 预加载关键资源 {% endcomment %}
 {% render 'v5-preload-critical-assets' %}
@@ -28,12 +70,18 @@
 {% comment %} module.json生成的 对应页面模板 样式文件 {% endcomment %}
 {% render 'style-tags' %}
 
+{% comment %} 发送到GA，靠的是GA直连  {% endcomment %}
+{% render 'ga-user' %}
+
 {% comment %} 全局JS变量 {% endcomment %}
 {% render 'head-global-js-variables' %}
 
+{% comment %} Google 首选来源脚本入口：仅文章模板加载，与默认 head 入口保持一致 {% endcomment %}
+{% render 'google-preferred-source-script' %}
+
 {% comment %} 公共JS文件 {% endcomment %}
 <script src="{{ 'global-core.js' | asset_url }}" data-cookieconsent="ignore"></script>
-<script src="{{ 'global-deferred.js' | asset_url }}" defer data-cookieconsent="ignore"></script>
+<script src="{{ 'global-deferred.js' | asset_url }}"data-cookieconsent="ignore" defer></script>
 
 {% comment %} jquery {% endcomment %}
 {% assign need_jquery =
@@ -43,10 +91,10 @@
   <script src="{{ 'jquery-3.6.4.min.js' | asset_url }}" data-cookieconsent="ignore"></script>
 {% endif %}
 
-<script src="{{ 'swiper-8.4.7.min.js' | asset_url }}" data-cookieconsent="ignore"></script>
+<script src="{{ 'swiper-8.4.7.min.js' | asset_url }}"data-cookieconsent="ignore" defer></script>
 
 {% comment %} 立即使用的全局自定义组件 {% endcomment %}
-<script src="{{ 'global.js' | asset_url }}" data-cookieconsent="ignore" defer></script>
+<script src="{{ 'global.js' | asset_url }}"data-cookieconsent="ignore" defer></script>
 
 {% comment %} GTM 管理 {% endcomment %}
 {% render 'ga-manger', shown_place: 'head' %}

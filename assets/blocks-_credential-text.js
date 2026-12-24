@@ -1,1 +1,46 @@
-!function(){const e=document.currentScript&&document.currentScript.closest(".credential-text");document.addEventListener("DOMContentLoaded",(function(){const t=e;if(!t)return;const n=4500,i=1500,s=window.innerWidth>1023?n:i,d=(e=!1)=>{t.classList.contains("changed")||(t.classList.add("changed"),setTimeout((()=>{t.classList.remove("changed")}),e?100:s))},o=()=>{window.Jackery.Utils.isElementInViewport(t)&&d(),window.Jackery.Utils.isElementOutOfViewport(t)&&t.classList.remove("changed")};/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)?(t.addEventListener("touchstart",(()=>d())),t.addEventListener("touchend",(()=>d(!0)))):(t.addEventListener("mouseover",(()=>d())),t.addEventListener("mouseleave",(()=>d(!0)))),o(),window.addEventListener("scroll",o)}))}();
+(function () {
+  const credentialTextRoot = document.currentScript && document.currentScript.closest('.credential-text');
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const credentialText = credentialTextRoot;
+    if (!credentialText) return;
+
+    const ANIMATION_DURATION = {
+      DESKTOP: 4500,
+      MOBILE: 1500
+    };
+
+    const animationDuration = window.innerWidth > 1023 ? ANIMATION_DURATION.DESKTOP : ANIMATION_DURATION.MOBILE;
+
+    const handleAnimation = (immediate = false) => {
+      if (!credentialText.classList.contains('changed')) {
+        credentialText.classList.add('changed');
+        setTimeout(() => {
+          credentialText.classList.remove('changed');
+        }, immediate ? 100 : animationDuration);
+      }
+    };
+
+    const handleViewportCheck = () => {
+      if (window.Jackery.Utils.isElementInViewport(credentialText)) {
+        handleAnimation();
+      }
+      if (window.Jackery.Utils.isElementOutOfViewport(credentialText)) {
+        credentialText.classList.remove('changed');
+      }
+    };
+
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      credentialText.addEventListener('touchstart', () => handleAnimation());
+      credentialText.addEventListener('touchend', () => handleAnimation(true));
+    } else {
+      credentialText.addEventListener('mouseover', () => handleAnimation());
+      credentialText.addEventListener('mouseleave', () => handleAnimation(true));
+    }
+
+    handleViewportCheck();
+    window.addEventListener('scroll', handleViewportCheck);
+  });
+})();
