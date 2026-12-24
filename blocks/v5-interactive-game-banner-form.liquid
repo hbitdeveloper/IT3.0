@@ -1,0 +1,621 @@
+{% liquid
+  assign banner_id = section.id | append: '-' | append: block.id
+  assign start_text = block.settings.start_text
+  assign initial_start_text = start_text
+  unless request.design_mode
+    assign initial_start_text = block.settings.loading_text | default: start_text
+  endunless
+  assign entry_mode = block.settings.entry_mode | default: 'subscription'
+  assign retry_text = block.settings.activity_retry_text | default: 'Try again'
+  assign show_sms = false
+  if section.settings.is_interactive_game_card != true and block.settings.enable_sms
+    assign show_sms = true
+  endif
+%}
+
+<form
+  class="interactive-game-banner__form"
+  id="game-subscribe-{{ section.id }}"
+  style="--game-banner-form-max-width: {{ block.settings.form_max_width }}px; --game-banner-form-gap: {{ block.settings.form_gap }}px; --game-banner-button-color: {{ block.settings.button_color }}; --game-banner-input-background: {{ block.settings.input_background_color }}; --game-banner-input-border: {{ block.settings.input_border_color }}; --game-banner-input-radius: {{ block.settings.input_radius }}px; --game-banner-notice-color: {{ block.settings.notice_color }};"
+  data-game-entry-form
+  data-shop-id="{{ shop.id }}"
+  data-entry-mode="{{ entry_mode }}"
+  data-force-completion-email="{{ block.settings.force_completion_email }}"
+  {% if entry_mode == 'account' and customer %}data-customer-email="{{ customer.email | escape }}"{% endif %}
+  data-start-label="{{ start_text | escape }}"
+  data-upcoming-label="{{ block.settings.upcoming_text | escape }}"
+  data-ended-label="{{ block.settings.ended_text | escape }}"
+  data-loading-label="{{ block.settings.loading_text | escape }}"
+  data-unavailable-text="{{ block.settings.unavailable_text | escape }}"
+  data-activity-failure-text="{{ block.settings.activity_failure_text | escape }}"
+  data-start-failure-text="{{ block.settings.start_failure_text | escape }}"
+  {{ block.shopify_attributes }}
+>
+  {% comment %} 禁止入口脚本接管前通过回车隐式提交表单。 {% endcomment %}
+  <input type="submit" hidden disabled>
+  {% unless entry_mode == 'account' %}
+  <div class="interactive-game-banner__email">
+    {% if block.settings.email_label != blank %}
+      <label
+        class="interactive-game-banner__email-label interactive-game-banner__type"
+        for="game-email-{{ banner_id }}"
+        style="--game-text-size-desktop: {{ block.settings.email_label_size_desktop }}px; --game-text-size-mobile: {{ block.settings.email_label_size_mobile }}px; color: {{ block.settings.email_label_color }}; font-weight: {{ block.settings.email_label_weight }}; margin-bottom: {{ block.settings.email_label_gap }}px;"
+      >{{ block.settings.email_label | escape }}</label>
+    {% endif %}
+    <input
+      class="interactive-game-banner__type"
+      id="game-email-{{ banner_id }}"
+      name="email"
+      type="email"
+      {% if block.settings.email_label == blank %}aria-label="Email address"{% endif %}
+      autocomplete="email"
+      placeholder="{{ block.settings.email_placeholder | escape }}"
+      style="--game-text-size-desktop: {{ block.settings.email_size_desktop }}px; --game-text-size-mobile: {{ block.settings.email_size_mobile }}px; font-weight: {{ block.settings.email_weight }}; --game-input-color: {{ block.settings.email_color }}; --game-placeholder-size-desktop: {{ block.settings.email_placeholder_size_desktop }}px; --game-placeholder-size-mobile: {{ block.settings.email_placeholder_size_mobile }}px; --game-placeholder-weight: {{ block.settings.email_placeholder_weight }}; --game-placeholder-color: {{ block.settings.email_placeholder_color }};"
+      required
+    >
+    <p id="game-email-error-{{ banner_id }}" class="interactive-game-banner__notice interactive-game-banner__field-error" data-game-field-error="email" role="status" hidden>{{ block.settings.invalid_email_text | escape }}</p>
+  </div>
+
+  {% if show_sms %}
+    <div
+      class="interactive-game-banner__sms"
+      style="--game-phone-size-desktop: {{ block.settings.phone_size_desktop }}px; --game-phone-size-mobile: {{ block.settings.phone_size_mobile }}px;"
+    >
+      {% assign phone_input_id = 'game-phone-' | append: banner_id %}
+      {% capture phone_input_style %}--game-text-size: var(--game-phone-size); font-weight: {{ block.settings.phone_weight }}; --game-input-color: {{ block.settings.phone_color }}; --game-placeholder-size-desktop: {{ block.settings.sms_placeholder_size_desktop }}px; --game-placeholder-size-mobile: {{ block.settings.sms_placeholder_size_mobile }}px; --game-placeholder-weight: {{ block.settings.sms_placeholder_weight }}; --game-placeholder-color: {{ block.settings.sms_placeholder_color }};{% endcapture %}
+      {% render 'jky-formField-phoneSelect',
+        id: banner_id,
+        value: 'phone',
+        input_id: phone_input_id,
+        input_class: 'interactive-game-banner__type',
+        input_style: phone_input_style,
+        input_placeholder: block.settings.sms_placeholder
+      %}
+      <p
+        id="game-phone-error-{{ banner_id }}"
+        class="interactive-game-banner__notice interactive-game-banner__field-error"
+        data-game-field-error="phone"
+        role="status"
+        hidden
+      >{{ block.settings.invalid_phone_text | escape }}</p>
+    </div>
+  {% endif %}
+  {% capture agreement_rows %}
+    {% assign agreements = 'privacy,email_consent,sms_consent' | split: ',' %}
+    {% for agreement in agreements %}
+      {% liquid
+        if agreement == 'sms_consent' and show_sms == false
+          continue
+        endif
+        assign text_setting = agreement | append: '_text'
+        assign checked_setting = agreement | append: '_default_checked'
+        assign agreement_copy = block.settings[text_setting]
+        assign agreement_text = agreement_copy | strip_html | remove: '&nbsp;' | strip
+        if agreement_text == blank
+          continue
+        endif
+      %}
+      <div class="interactive-game-banner__check">
+        <input id="game-{{ agreement }}-{{ banner_id }}" name="{{ agreement }}" type="checkbox" aria-labelledby="game-{{ agreement }}-text-{{ banner_id }}"{% if agreement == 'privacy' %} required{% endif %}{% if block.settings[checked_setting] %} checked{% endif %}>
+        <div id="game-{{ agreement }}-text-{{ banner_id }}" class="interactive-game-banner__privacy-copy interactive-game-banner__type">{{ agreement_copy }}</div>
+      </div>
+    {% endfor %}
+  {% endcapture %}
+  {% assign agreement_rows = agreement_rows | strip %}
+  {% if agreement_rows != blank %}
+    <div
+      class="interactive-game-banner__agreements"
+      style="--game-text-size-desktop: {{ block.settings.privacy_size_desktop }}px; --game-text-size-mobile: {{ block.settings.privacy_size_mobile }}px; --game-privacy-weight: {{ block.settings.privacy_weight }}; --game-privacy-color: {{ block.settings.privacy_color }}; --game-privacy-line-height: {{ block.settings.privacy_line_height }}%; --game-privacy-gap: {{ block.settings.privacy_gap | default: 6 }}px; --game-privacy-gap-mobile: {{ block.settings.privacy_gap_mobile | default: 4 }}px;"
+    >
+      {{ agreement_rows }}
+    </div>
+  {% endif %}
+  {% endunless %}
+
+  <jds-button
+    class="interactive-game-banner__start"
+    type="submit"
+    variant="primary"
+    kind="custom"
+    {% if start_text == blank %}label="Start game"{% endif %}
+    style="--game-banner-button-text-color: {{ block.settings.button_text_color }}; --game-banner-button-disabled-color: {{ block.settings.button_disabled_color }}; --game-banner-button-disabled-text-color: {{ block.settings.button_disabled_text_color }};"
+    data-game-start
+    disabled
+    {% unless request.design_mode %}loading aria-busy="true"{% endunless %}
+  >
+    <span
+      class="interactive-game-banner__start-content interactive-game-banner__type"
+      style="--game-text-size-desktop: {{ block.settings.button_size_desktop }}px; --game-text-size-mobile: {{ block.settings.button_size_mobile }}px; font-weight: {{ block.settings.button_weight }};"
+    >
+      <span data-game-start-text>{{ initial_start_text | escape }}</span>
+      <span aria-hidden="true">→</span>
+    </span>
+  </jds-button>
+  <p
+    class="interactive-game-banner__notice interactive-game-banner__type"
+    style="--game-text-size-desktop: {{ block.settings.notice_size_desktop }}px; --game-text-size-mobile: {{ block.settings.notice_size_mobile }}px; font-weight: {{ block.settings.notice_weight }}; color: {{ block.settings.notice_color }};"
+    data-game-entry-notice
+    role="status"
+    hidden
+  ></p>
+  <jds-button
+    class="interactive-game-retry-button"
+    type="button"
+    kind="custom"
+    variant="primary"
+    style="justify-self: {% if section.settings.is_interactive_game_card %}start{% else %}center{% endif %}; max-width: 100%; --jds-btn-border-radius: {{ block.settings.activity_retry_radius }}px; --jds-btn-custom-color: {{ block.settings.retry_background_color }}; --jds-btn-primary-custom-text-color: {{ block.settings.retry_color }};"
+    data-game-activity-retry
+    hidden
+  >{{ retry_text | escape }}</jds-button>
+</form>
+
+{% style %}
+.interactive-game-banner__form:has(> [data-game-activity-retry]:not([hidden])) > :not([data-game-entry-notice], [data-game-activity-retry]) {
+  display: none;
+}
+
+.interactive-game-banner__form,
+.interactive-game-banner__sms {
+  display: grid;
+  gap: var(--game-banner-form-gap);
+  min-width: 0;
+}
+
+.interactive-game-banner__form {
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--game-banner-form-max-width);
+  max-width: 100%;
+}
+
+.interactive-game-banner__sms {
+  --game-phone-size: var(--game-phone-size-desktop);
+  width: 100%;
+  font-size: 13px;
+}
+
+.interactive-game-banner__sms .jky-phoneselect {
+  --input-h: 44px;
+  --input-padding-x: 12px;
+  --input-font-size: var(--game-phone-size);
+  --text-main-color: #0a1522;
+  --duration-default: 300ms;
+  min-width: 0;
+}
+
+.interactive-game-banner__sms .form-item_phone_select {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  height: var(--input-h);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.interactive-game-banner__form .interactive-game-banner__sms .form-item_phone_select > input[type='tel'] {
+  display: block;
+  height: 100%;
+  padding-block: 0;
+}
+
+.interactive-game-banner__sms .form-item_phone_select > details-disclosure {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  height: 0;
+}
+
+.interactive-game-banner__sms .phone_select_prefix {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  left: var(--input-padding-x);
+  height: var(--input-h);
+  color: #0a1522;
+}
+
+.interactive-game-banner__sms .phone_select_prefix_flag {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.interactive-game-banner__sms details-disclosure .list-menu--disclosure {
+  bottom: calc(100% + 4px);
+}
+
+.interactive-game-banner__sms .jky-phoneselect[data-iso=""] details-disclosure {
+  visibility: hidden;
+}
+
+.interactive-game-banner__sms .phone_select_search_wrapper input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #cad7df;
+  border-radius: 4px;
+}
+
+.interactive-game-banner__email-label {
+  display: block;
+  line-height: 1.4;
+}
+
+.interactive-game-banner__form input[type='email'],
+.interactive-game-banner__form input[type='tel'] {
+  box-sizing: border-box;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--game-banner-input-border);
+  border-radius: var(--game-banner-input-radius);
+  background: var(--game-banner-input-background);
+  color: var(--game-input-color);
+  font: inherit;
+  font-size: var(--game-text-size);
+}
+
+.interactive-game-banner__form input[type='email']::placeholder,
+.interactive-game-banner__form input[type='tel']::placeholder {
+  color: var(--game-placeholder-color);
+  font-size: var(--game-placeholder-size-desktop, inherit);
+  font-weight: var(--game-placeholder-weight, inherit);
+  opacity: 1;
+}
+
+.interactive-game-banner__form input[type='email']:focus,
+.interactive-game-banner__form input[type='tel']:focus {
+  border-color: transparent;
+  outline: none;
+}
+
+.interactive-game-banner__check input:focus-visible,
+.interactive-game-banner__sms .phone_select_prefix:focus-visible,
+.interactive-game-banner__form a:focus-visible,
+.interactive-game-banner__start::part(button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.interactive-game-banner__sms .phone_select_country_item:focus-visible,
+.interactive-game-banner__sms .phone_select_search_wrapper input:focus-visible {
+  outline: 2px solid #0a1522;
+  outline-offset: -2px;
+}
+
+.interactive-game-banner__check input {
+  flex-shrink: 0;
+  margin-top: 2px;
+  accent-color: var(--game-banner-button-color);
+}
+
+.interactive-game-banner__check p,
+.interactive-game-banner__notice {
+  margin: 0;
+}
+
+.interactive-game-banner__email,
+.interactive-game-banner__sms {
+  position: relative;
+}
+
+.interactive-game-banner__field-error {
+  position: absolute;
+  inset: 100% 0 auto;
+  max-height: var(--game-banner-form-gap);
+  color: var(--game-banner-notice-color);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: min(1.4em, var(--game-banner-form-gap));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.interactive-game-banner__check a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.interactive-game-banner__agreements {
+  display: grid;
+  gap: var(--game-privacy-gap);
+}
+
+.interactive-game-banner__privacy-copy {
+  font-weight: var(--game-privacy-weight);
+  color: var(--game-privacy-color);
+  line-height: var(--game-privacy-line-height);
+}
+
+.interactive-game-banner__privacy-copy :is(p, ul, ol, li, a, strong, em) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.interactive-game-banner__start {
+  --jds-btn-display: block;
+  --jds-btn-max-width: 100%;
+  --jds-btn-border-radius: var(--game-banner-input-radius);
+  --jds-btn-custom-color: var(--game-banner-button-color);
+  --jds-btn-primary-custom-text-color: var(--game-banner-button-text-color);
+}
+
+.interactive-game-banner__start::part(label) {
+  width: 100%;
+}
+
+.interactive-game-banner__start-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.interactive-game-banner__start-content [data-game-start-text] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.interactive-game-banner__start[disabled]::part(button) {
+  background-color: var(--game-banner-button-disabled-color);
+  color: var(--game-banner-button-disabled-text-color);
+  opacity: 1;
+}
+
+.interactive-game-banner__start::part(button) {
+  padding-inline: 16px;
+}
+
+@media (max-width: 600px) {
+  .interactive-game-banner__sms {
+    --game-phone-size: var(--game-phone-size-mobile);
+  }
+
+  .interactive-game-banner__agreements {
+    gap: var(--game-privacy-gap-mobile);
+  }
+
+  .interactive-game-banner__form input[type='email']::placeholder,
+  .interactive-game-banner__form input[type='tel']::placeholder {
+    font-size: var(--game-placeholder-size-mobile, inherit);
+  }
+}
+{% endstyle %}
+
+{% if section.settings.is_interactive_game_card %}
+{% style %}
+  #shopify-section-{{ section.id }} .game-card [data-game-entry-form] {
+    --form-top: {{ block.settings.form_top }}px;
+    --form-bottom: {{ block.settings.form_bottom }}px;
+  }
+  @media (min-width: 601px) {
+    #shopify-section-{{ section.id }} .game-card [data-entry-mode="subscription"] {
+      --game-entry-control-height: max(48px, {{ block.settings.email_size_desktop | times: block.settings.email_height | divided_by: 100.0 | plus: 22 }}px, {{ block.settings.button_size_desktop | times: block.settings.start_height | divided_by: 100.0 | plus: 24 }}px);
+    }
+    #shopify-section-{{ section.id }} .game-card [data-entry-mode="subscription"] input[type="email"],
+    #shopify-section-{{ section.id }} .game-card [data-entry-mode="subscription"] [data-game-start]::part(button) {
+      height: var(--game-entry-control-height);
+    }
+  }
+  @media (max-width: 600px) {
+    #shopify-section-{{ section.id }} .game-card [data-game-entry-form] {
+      --form-top: {{ block.settings.form_top_mobile }}px;
+      --form-bottom: {{ block.settings.form_bottom_mobile }}px;
+    }
+  }
+  {% assign groups = 'email,privacy,start,notice,retry' | split: ',' %}
+  {% for group in groups %}
+    {% case group %}
+      {% when 'email' %}{% assign selector = '.interactive-game-banner__email' %}
+      {% when 'privacy' %}{% assign selector = '.interactive-game-banner__agreements' %}
+      {% when 'start' %}{% assign selector = '[data-game-start]' %}
+      {% when 'notice' %}{% assign selector = '[data-game-entry-notice]' %}
+      {% when 'retry' %}{% assign selector = '[data-game-activity-retry]' %}
+    {% endcase %}
+    {% assign top = group | append: '_top' %}
+    {% assign bottom = group | append: '_bottom' %}
+    #shopify-section-{{ section.id }} .game-card {{ selector }} {
+      margin-block: {{ block.settings[top] }}px {{ block.settings[bottom] }}px;
+    }
+    @media (max-width: 600px) {
+      {% assign top = top | append: '_mobile' %}
+      {% assign bottom = bottom | append: '_mobile' %}
+      #shopify-section-{{ section.id }} .game-card {{ selector }} {
+        margin-block: {{ block.settings[top] }}px {{ block.settings[bottom] }}px;
+      }
+    }
+  {% endfor %}
+  #shopify-section-{{ section.id }} .game-card .interactive-game-banner__email-label {
+    line-height: {{ block.settings.email_label_height }}%;
+  }
+  #shopify-section-{{ section.id }} .game-card input[type="email"] {
+    line-height: {{ block.settings.email_height }}%;
+  }
+  #shopify-section-{{ section.id }} .game-card input[type="email"]::placeholder {
+    line-height: {{ block.settings.email_hint_height }}%;
+  }
+  #shopify-section-{{ section.id }} .game-card .interactive-game-banner__start-content {
+    line-height: {{ block.settings.start_height }}%;
+  }
+  #shopify-section-{{ section.id }} .game-card [data-game-entry-notice] {
+    line-height: {{ block.settings.notice_height }}%;
+  }
+  #shopify-section-{{ section.id }} .game-card [data-game-field-error] {
+    line-height: {{ block.settings.error_height }}%;
+    font-size: {{ block.settings.error_size }}px;
+    font-weight: {{ block.settings.error_weight }};
+    color: {{ block.settings.error_color }};
+    position: static;
+    max-height: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #shopify-section-{{ section.id }} .game-card [data-game-field-error="email"] {
+    position: absolute;
+    inset: 100% auto auto 0;
+    z-index: 1;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 2px 6px;
+    pointer-events: none;
+  }
+  @media (max-width: 600px) {
+    #shopify-section-{{ section.id }} .game-card [data-game-field-error] { font-size: {{ block.settings.error_mobile_size }}px; }
+  }
+  #shopify-section-{{ section.id }} .game-card [data-game-activity-retry]::part(label) {
+    line-height: {{ block.settings.retry_height }}%;
+    font-size: {{ block.settings.retry_size }}px;
+    font-weight: {{ block.settings.retry_weight }};
+  }
+  @media (max-width: 600px) {
+    #shopify-section-{{ section.id }} .game-card [data-game-activity-retry]::part(label) { font-size: {{ block.settings.retry_mobile_size }}px; }
+  }
+{% endstyle %}
+{% endif %}
+
+{% schema %}
+{
+  "name": "Banner 表单排版",
+  "tag": null,
+  "settings": [
+    { "type": "select", "id": "entry_mode", "label": "游戏进入方式", "options": [
+      { "value": "subscription", "label": "邮箱订阅" },
+      { "value": "account", "label": "账号登录" }
+    ], "default": "subscription" },
+    { "type": "header", "content": "游戏入口布局" },
+    { "type": "range", "id": "form_max_width", "label": "入口内容最大宽度", "min": 200, "max": 1500, "step": 20, "unit": "px", "default": 420 },
+    { "type": "range", "id": "form_gap", "label": "入口内容间距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 18, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "header", "content": "输入框外观", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "input_background_color", "label": "输入框背景色", "default": "#f3f8fb", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "input_border_color", "label": "输入框边框色", "default": "#cad7df", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "header", "content": "邮箱输入框", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "text", "id": "email_label", "label": "邮箱上方文案", "default": "Enter your email to light up the night", "info": "留空时隐藏。", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_label_size_desktop", "label": "上方文案 PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_label_size_mobile", "label": "上方文案移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 14, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_label_weight", "label": "上方文案字重", "min": 100, "max": 900, "step": 100, "default": 600, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "email_label_color", "label": "上方文案颜色", "default": "#f4f8fb", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_label_gap", "label": "上方文案与输入框间距", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 8, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_size_desktop", "label": "输入文字 PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_size_mobile", "label": "输入文字移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_weight", "label": "输入文字字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "email_color", "label": "输入文字颜色", "default": "#0a1522", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "text", "id": "email_placeholder", "label": "邮箱输入提示", "default": "*Email address", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_placeholder_size_desktop", "label": "输入提示 PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_placeholder_size_mobile", "label": "输入提示移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "email_placeholder_weight", "label": "输入提示字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "email_placeholder_color", "label": "输入提示颜色", "default": "#626f7a", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "text", "id": "invalid_email_text", "label": "邮箱格式错误提示", "default": "Enter a valid email address.", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "header", "content": "SMS 输入框", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' }}" },
+    { "type": "checkbox", "id": "enable_sms", "label": "显示 SMS", "default": false, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "phone_size_desktop", "label": "输入文字 PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "range", "id": "phone_size_mobile", "label": "输入文字移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "range", "id": "phone_weight", "label": "输入文字字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "color", "id": "phone_color", "label": "输入文字颜色", "default": "#0a1522", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "text", "id": "sms_placeholder", "label": "SMS 输入提示", "default": "Enter Your Mobile Phone Number", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "range", "id": "sms_placeholder_size_desktop", "label": "输入提示 PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "range", "id": "sms_placeholder_size_mobile", "label": "输入提示移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "range", "id": "sms_placeholder_weight", "label": "输入提示字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "color", "id": "sms_placeholder_color", "label": "输入提示颜色", "default": "#626f7a", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "text", "id": "invalid_phone_text", "label": "手机号校验失败提示", "default": "Enter a valid phone number.", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' and block.settings.enable_sms == true }}" },
+    { "type": "header", "content": "协议文案", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "richtext", "id": "privacy_text", "label": "游戏参与协议", "default": "<p>I agree to the terms of participation.</p>", "info": "显示时必选，留空时隐藏。", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "checkbox", "id": "privacy_default_checked", "label": "游戏参与协议默认勾选", "default": false, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "richtext", "id": "email_consent_text", "label": "邮箱订阅和完赛邮件协议", "default": "<p>(Optional) I agree to receive marketing emails from Jackery, including product updates, special offers, promotions, and exclusive deals. I can unsubscribe at any time by clicking the \"Unsubscribe\" link in any email.</p>", "info": "选填。留空时隐藏。", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "checkbox", "id": "email_consent_default_checked", "label": "邮箱订阅和完赛邮件协议默认勾选", "default": false, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "select", "id": "force_completion_email", "label": "是否强制触发完赛邮件发送", "options": [
+      { "value": "true", "label": "是" },
+      { "value": "false", "label": "否" }
+    ], "default": "false", "info": "选择是时，调用创券接口会携带 isForceSending: true，订阅接口仍由邮箱协议控制。", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "richtext", "id": "sms_consent_text", "label": "短信订阅协议", "default": "<p>(Optional) I agree to receive recurring marketing text messages from Jackery. Consent is not a condition of purchase. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help.</p>", "info": "选填。开启 SMS 且填写文案后显示。", "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' }}" },
+    { "type": "checkbox", "id": "sms_consent_default_checked", "label": "短信订阅协议默认勾选", "default": false, "visible_if": "{{ section.settings.is_interactive_game_card != true and block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_size_desktop", "label": "PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 13, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_size_mobile", "label": "移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 13, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "color", "id": "privacy_color", "label": "文字颜色", "default": "#f4f8fb", "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_line_height", "label": "行高", "min": 100, "max": 200, "step": 5, "unit": "%", "default": 140, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_gap", "label": "桌面端协议间距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 6, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "range", "id": "privacy_gap_mobile", "label": "移动端协议间距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 4, "visible_if": "{{ block.settings.entry_mode != 'account' }}" },
+    { "type": "header", "content": "开始游戏按钮" },
+    { "type": "range", "id": "input_radius", "label": "按钮圆角", "min": 0, "max": 24, "step": 1, "unit": "px", "default": 6, "info": "邮箱订阅模式下也应用于输入框。" },
+    { "type": "text", "id": "start_text", "label": "开始游戏按钮文案", "default": "Start Game" },
+    { "type": "text", "id": "upcoming_text", "label": "活动未开始按钮文案", "default": "Coming Soon" },
+    { "type": "text", "id": "ended_text", "label": "活动已结束按钮文案", "default": "Event Ended" },
+    { "type": "text", "id": "loading_text", "label": "游戏加载中按钮文案", "default": "Loading game…" },
+    { "type": "color", "id": "button_color", "label": "可点击背景色", "default": "#a23442" },
+    { "type": "color", "id": "button_text_color", "label": "可点击文字颜色", "default": "#ffffff" },
+    { "type": "color", "id": "button_disabled_color", "label": "禁用背景色", "default": "#445767" },
+    { "type": "color", "id": "button_disabled_text_color", "label": "禁用文字颜色", "default": "#ffffff" },
+    { "type": "range", "id": "button_size_desktop", "label": "PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16 },
+    { "type": "range", "id": "button_size_mobile", "label": "移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 16 },
+    { "type": "range", "id": "button_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 600 },
+    { "type": "header", "content": "表单状态提示" },
+    { "type": "text", "id": "unavailable_text", "label": "游戏暂不可用提示", "default": "The game is not available yet." },
+    { "type": "text", "id": "activity_failure_text", "label": "活动信息加载失败提示", "default": "Unable to load event details. Please try again." },
+    { "type": "text", "id": "activity_retry_text", "label": "活动信息重试按钮文案", "default": "Try again" },
+    { "type": "color", "id": "retry_background_color", "label": "重试按钮背景色", "default": "#bd4000" },
+    { "type": "color", "id": "retry_color", "label": "重试按钮文字颜色", "default": "#ffffff" },
+    { "type": "range", "id": "activity_retry_radius", "label": "重试按钮圆角", "min": 0, "max": 24, "step": 1, "unit": "px", "default": 6 },
+    { "type": "text", "id": "start_failure_text", "label": "游戏启动失败提示", "default": "Unable to start the game. Please try again." },
+    { "type": "range", "id": "notice_size_desktop", "label": "PC 字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 13 },
+    { "type": "range", "id": "notice_size_mobile", "label": "移动端字号", "min": 10, "max": 32, "step": 1, "unit": "px", "default": 13 },
+    { "type": "range", "id": "notice_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400 },
+    { "type": "color", "id": "notice_color", "label": "文字颜色", "default": "#ff9b9b" },
+    {"type": "header", "content": "活动卡片表单区域", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "form_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 30, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "form_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "form_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 30, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "form_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 邮箱输入区", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "header", "content": "活动卡片 · 条款", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "privacy_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "privacy_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "privacy_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "privacy_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "header", "content": "活动卡片 · 开始按钮", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "start_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "start_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "start_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "start_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 表单状态提示", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "notice_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "notice_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "notice_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "notice_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 重试按钮", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_top", "label": "桌面端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_bottom", "label": "桌面端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_top_mobile", "label": "移动端上间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_bottom_mobile", "label": "移动端下间距", "min": 0, "max": 160, "step": 2, "unit": "px", "default": 0, "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 邮箱上方文案", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' and block.settings.email_label != blank }}"},
+    {"type": "range", "id": "email_label_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' and block.settings.email_label != blank }}"},
+    {"type": "header", "content": "活动卡片 · 邮箱输入文字", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "header", "content": "活动卡片 · 邮箱占位文案", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "email_hint_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "header", "content": "活动卡片 · 开始及活动状态按钮", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "start_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 活动状态提示", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "notice_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "header", "content": "活动卡片 · 输入校验提示", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "error_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "error_size", "label": "桌面端字号", "min": 10, "max": 64, "step": 1, "default": 13, "unit": "px", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "error_mobile_size", "label": "移动端字号", "min": 10, "max": 64, "step": 1, "default": 13, "unit": "px", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "range", "id": "error_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 400, "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "color", "id": "error_color", "label": "文字颜色", "default": "#a12a20", "visible_if": "{{ section.settings.is_interactive_game_card and block.settings.entry_mode != 'account' }}"},
+    {"type": "header", "content": "活动卡片 · 重试按钮", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_height", "label": "行高", "min": 80, "max": 250, "step": 5, "default": 140, "unit": "%", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_size", "label": "桌面端字号", "min": 10, "max": 64, "step": 1, "default": 16, "unit": "px", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_mobile_size", "label": "移动端字号", "min": 10, "max": 64, "step": 1, "default": 16, "unit": "px", "visible_if": "{{ section.settings.is_interactive_game_card }}"},
+    {"type": "range", "id": "retry_weight", "label": "字重", "min": 100, "max": 900, "step": 100, "default": 600, "visible_if": "{{ section.settings.is_interactive_game_card }}"}
+  ]
+}
+{% endschema %}

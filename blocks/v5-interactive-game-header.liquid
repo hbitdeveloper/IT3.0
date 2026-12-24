@@ -1,0 +1,311 @@
+{% liquid
+  assign show_left_link = false
+  assign show_leaderboard = false
+  if block.settings.show_leaderboard and block.settings.leaderboard_text != blank
+    assign show_leaderboard = true
+  endif
+  if block.settings.header_left_link_text != blank and block.settings.header_left_link_url != blank
+    assign show_left_link = true
+  endif
+%}
+
+{% if show_left_link or show_leaderboard %}
+    {% style %}
+      .game-container-header__inner {
+        --game-header-entry-font-size: 14px;
+        display: grid;
+        grid-template-areas: 'left right';
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 8px;
+        margin-inline: auto;
+        padding: 7px var(--game-container-content-gutter);
+        box-sizing: border-box;
+        height: 64px;
+      }
+
+      .game-container-header__link {
+        --jds-btn-label-underline-display: none;
+        --jds-btn-underline-display: none;
+        max-width: 100%;
+      }
+
+      .game-container-header__link::part(button) {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        height: auto;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 6px 14px;
+        border: 1px solid var(--game-header-link-border);
+        border-radius: var(--game-header-link-radius);
+        background: var(--game-header-link-background);
+        color: inherit;
+        font-size: var(--game-header-entry-font-size);
+        font-weight: 600;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        text-decoration: none;
+      }
+
+      .game-container-header__link:not([disabled]):hover::part(label) {
+        text-decoration: underline;
+      }
+
+      .game-container-header__link[aria-busy="true"] {
+        cursor: progress;
+      }
+
+      .game-container-header__link > jds-spinner {
+        margin-inline-start: 6px;
+      }
+
+      .game-container-header__link:not([aria-busy="true"]) > jds-spinner {
+        display: none;
+      }
+
+      .game-container-header__link::part(button):focus-visible,
+      .game-container-header__leaderboard::part(button):focus-visible {
+        outline: 2px solid #f4f8fb;
+        outline-offset: 2px;
+      }
+
+      .game-container-header__link--left {
+        grid-area: left;
+        justify-self: start;
+      }
+
+      .game-container-header__link--right {
+        grid-area: right;
+        justify-self: end;
+      }
+
+      .game-container-header__leaderboard {
+        --jds-btn-label-underline-display: none;
+        --jds-btn-underline-display: none;
+      }
+
+      .game-container-header__leaderboard[hidden] {
+        display: none;
+      }
+
+      .game-container-header__leaderboard::part(button) {
+        min-height: 44px;
+        height: auto;
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      .game-container-header__leaderboard-content {
+        font-size: var(--game-header-leaderboard-size-desktop);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        text-underline-offset: 2px;
+      }
+
+      .game-container-header__link > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      @media (max-width: 600px) {
+        .game-container-header__inner {
+          --game-header-entry-font-size: 12px;
+          height: auto;
+          min-height: 60px;
+        }
+
+        .game-container-header__link::part(button),
+        .game-container-header__leaderboard::part(button) {
+          min-height: 40px;
+        }
+
+        .game-container-header__link > span:first-child {
+          overflow: visible;
+          white-space: normal;
+        }
+
+        .game-container-header__leaderboard::part(label) {
+          white-space: normal;
+        }
+
+        .game-container-header__leaderboard-content {
+          font-size: var(--game-header-leaderboard-size-mobile);
+        }
+      }
+    {% endstyle %}
+
+    <header class="game-container-header" style="background-color: {{ block.settings.header_background_color }}; border-bottom: 1px solid {{ block.settings.header_border_color }}; --game-header-link-radius: {{ block.settings.header_link_radius }}px;" {{ block.shopify_attributes }}>
+      <div class="game-container-header__inner game-entry__content section-container-lg">
+        {% if show_left_link %}
+          <jds-button
+            class="game-container-header__link game-container-header__link--left"
+            type="button"
+            variant="text"
+            {% unless request.design_mode %}disabled aria-busy="true"{% endunless %}
+            data-ga-event="pages_games_click"
+            data-ga-action="click"
+            data-ga-params-position="header"
+            data-ga-params-button_name="{{ block.settings.header_left_link_text | escape }}"
+            data-href="{{ block.settings.header_left_link_url | escape }}"
+            data-game-shop-link
+            data-game-header-shop-link
+            style="color: {{ block.settings.header_left_link_text_color }}; --game-header-link-border: {{ block.settings.header_left_link_border_color }}; --game-header-link-background: {{ block.settings.header_left_link_background_color }};"
+          >
+            <span>{{ block.settings.header_left_link_text | escape }}</span>
+            <jds-spinner color="currentColor" aria-hidden="true"></jds-spinner>
+          </jds-button>
+        {% endif %}
+
+        {% if show_leaderboard %}
+          <jds-button class="game-container-header__link--right game-container-header__leaderboard" variant="text" data-game-open-leaderboard data-game-header-label="{{ block.settings.leaderboard_text | escape }}" {% unless request.design_mode %}loading aria-busy="true"{% endunless %}>
+            <span
+              class="game-container-header__leaderboard-content"
+              style="--game-header-leaderboard-size-desktop: {{ block.settings.leaderboard_size_desktop }}px; --game-header-leaderboard-size-mobile: {{ block.settings.leaderboard_size_mobile }}px; color: {{ block.settings.leaderboard_color }}; font-weight: {{ block.settings.leaderboard_weight }}; text-decoration: {% if block.settings.leaderboard_underline == false %}none{% else %}underline{% endif %};"
+            >{{ block.settings.leaderboard_text | escape }}</span>
+          </jds-button>
+        {% endif %}
+      </div>
+    </header>
+{% elsif request.design_mode %}
+    <div {{ block.shopify_attributes }}>请配置左侧跳转，或打开排行榜入口。</div>
+{% endif %}
+
+{% javascript %}
+  document.addEventListener('jds-click', event => {
+    if (event.target?.matches?.('jds-button[data-game-open-leaderboard]:not([loading])')) {
+      event.target.dispatchEvent(new CustomEvent('leaderboard:public:open', { bubbles: true }));
+    }
+  });
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "互动游戏页头",
+  "tag": null,
+  "settings": [
+    {
+      "type": "color",
+      "id": "header_background_color",
+      "label": "页头背景色",
+      "default": "#0a1522"
+    },
+    {
+      "type": "color",
+      "id": "header_border_color",
+      "label": "页头底部分隔线颜色",
+      "default": "#2a4457"
+    },
+    {
+      "type": "range",
+      "id": "header_link_radius",
+      "label": "跳转按钮圆角",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 6
+    },
+    {
+      "type": "header",
+      "content": "左侧跳转"
+    },
+    {
+      "type": "text",
+      "id": "header_left_link_text",
+      "label": "文案",
+      "default": "Shop deals"
+    },
+    {
+      "type": "url",
+      "id": "header_left_link_url",
+      "label": "链接"
+    },
+    {
+      "type": "color",
+      "id": "header_left_link_text_color",
+      "label": "文字颜色",
+      "default": "#f4f8fb"
+    },
+    {
+      "type": "color",
+      "id": "header_left_link_border_color",
+      "label": "边框颜色",
+      "default": "#748f9e"
+    },
+    {
+      "type": "color",
+      "id": "header_left_link_background_color",
+      "label": "背景色",
+      "default": "#152c3d"
+    },
+    {
+      "type": "header",
+      "content": "右侧入口"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_leaderboard",
+      "label": "显示排行榜入口",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "leaderboard_text",
+      "label": "入口文案",
+      "default": "LEADERBOARD",
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    },
+    {
+      "type": "range",
+      "id": "leaderboard_size_desktop",
+      "label": "PC 字号",
+      "min": 10,
+      "max": 32,
+      "step": 1,
+      "unit": "px",
+      "default": 14,
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    },
+    {
+      "type": "range",
+      "id": "leaderboard_size_mobile",
+      "label": "移动端字号",
+      "min": 10,
+      "max": 32,
+      "step": 1,
+      "unit": "px",
+      "default": 12,
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    },
+    {
+      "type": "range",
+      "id": "leaderboard_weight",
+      "label": "字重",
+      "min": 100,
+      "max": 900,
+      "step": 100,
+      "default": 600,
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    },
+    {
+      "type": "color",
+      "id": "leaderboard_color",
+      "label": "文字颜色",
+      "default": "#abc5e5",
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "leaderboard_underline",
+      "label": "显示下划线",
+      "default": true,
+      "visible_if": "{{ block.settings.show_leaderboard == true }}"
+    }
+  ]
+}
+{% endschema %}

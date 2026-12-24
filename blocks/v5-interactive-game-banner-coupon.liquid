@@ -1,0 +1,32 @@
+{% if block.settings.coupon_image != blank %}
+  {% liquid
+    assign coupon_max_width = block.settings.coupon_max_width
+    assign banner_content_width = section.settings.content_max_width | remove: 'px' | plus: 0
+    assign coupon_display_width = coupon_max_width | at_most: banner_content_width
+    assign coupon_mobile_viewport_width = coupon_display_width | plus: 32 | at_most: 600
+    assign coupon_source_width = coupon_display_width | times: 2
+  %}
+  {% capture coupon_image_sizes %}(max-width: {{ coupon_mobile_viewport_width }}px) calc(100vw - 32px), (max-width: {{ coupon_display_width }}px) 100vw, {{ coupon_display_width }}px{% endcapture %}
+  <div
+    class="interactive-game-banner__coupon"
+    style="--game-banner-coupon-max-width: {{ coupon_max_width }}px; --game-banner-coupon-margin-top: {{ block.settings.coupon_margin_top }}px; --game-banner-coupon-margin-bottom: {{ block.settings.coupon_margin_bottom }}px;"
+    {{ block.shopify_attributes }}
+  >
+    {{ block.settings.coupon_image | image_url: width: coupon_source_width | image_tag: sizes: coupon_image_sizes }}
+  </div>
+{% elsif request.design_mode %}
+  <div {{ block.shopify_attributes }}>请上传 Coupon 图片。</div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Banner Coupon 图片",
+  "tag": null,
+  "settings": [
+    { "type": "image_picker", "id": "coupon_image", "label": "Coupon 图片" },
+    { "type": "range", "id": "coupon_max_width", "label": "Coupon 图片最大宽度", "min": 200, "max": 1500, "step": 20, "unit": "px", "default": 520 },
+    { "type": "range", "id": "coupon_margin_top", "label": "Coupon 图片上外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 0 },
+    { "type": "range", "id": "coupon_margin_bottom", "label": "Coupon 图片下外边距", "min": 0, "max": 64, "step": 1, "unit": "px", "default": 24 }
+  ]
+}
+{% endschema %}
